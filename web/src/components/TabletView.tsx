@@ -4,6 +4,7 @@ import { crossfade } from '../utils/crossfade';
 import { useSpotifyPlayer } from '../hooks/useSpotifyPlayer';
 import { useAlongVolume } from '../hooks/useAlongVolume';
 import { useSonosPlayer } from '../hooks/useSonosPlayer';
+import { useTimezone } from '../hooks/useTimezone';
 import { useSpotifyCooldown } from '../hooks/useSpotifyCooldown';
 import { useKioskUpdate } from '../hooks/useKioskUpdate';
 import { useSpotifyPolling } from '../hooks/useSpotifyPolling';
@@ -56,7 +57,7 @@ import { DYNAMIC_LINGER_MS, useLingers } from '../hooks/useLingers';
 import { usePodcastPlayer } from '../hooks/usePodcastPlayer';
 import { usePodcasts, usePodcastsTab } from '../hooks/usePodcasts';
 import { DEFAULT_CLOCK_FORMAT } from '../utils/clockFormat';
-import { DEFAULT_LANGUAGE, LanguageContext, LOCALES } from '../i18n/language';
+import { DEFAULT_LANGUAGE, LanguageContext, localeOf, setCountry } from '../i18n/language';
 import type { Language } from '../i18n/language';
 import { translate } from '../i18n/translate';
 import type { PlayingOn } from '../speakers/useSpeakerSelection';
@@ -283,10 +284,15 @@ export default function TabletView() {
   const ownedConfig = deviceConfig.owned ? deviceConfig.config : null;
   const style = ownedConfig?.style;
   // The language everything on the tablet is in, and the page's own (lang), which Chromium's hyphenation and voices go by.
+  // The country (the notice board's) picks English's locale before anything below writes a date: en-US in the US.
   const language = ownedConfig?.language ?? DEFAULT_LANGUAGE;
+  const country = ownedConfig?.notice_board.country ?? null;
+  setCountry(country);
   useEffect(() => {
-    document.documentElement.lang = LOCALES[language];
-  }, [language]);
+    document.documentElement.lang = localeOf(language, country);
+  }, [language, country]);
+  // The Pi's time zone follows the config's (countdown-server's, from the kiosk's place), which the clock goes by.
+  useTimezone(ownedConfig?.timezone ?? null);
   const display = ownedConfig?.display;
   // The time format applies across the tablet: the tab bar's clock and the Dashboard's times.
   const clockFormat = ownedConfig?.clock_format ?? DEFAULT_CLOCK_FORMAT;

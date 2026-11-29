@@ -1,4 +1,4 @@
-// Stop and place search for the Dashboard settings: countdown-server's GET /api/stops/search (TfL and Entur) and
+// Stop and place search for the Dashboard settings: countdown-server's GET /api/stops/search (TfL, Entur and the MTA) and
 // GET /api/places/search (Open-Meteo), with the device secret. A build that sets VITE_COUNTDOWN_CONFIG=mock searches
 // countdown-api's example answers instead. The config keeps only a stop's source and id, so the kiosk keeps the name
 // and line under it of each stop it adds, to show in the list, and learns the names of stops added elsewhere (the
@@ -163,13 +163,16 @@ export function rememberStop(result: StopResult): void {
   }
 }
 
+/** Each source as the departures list names it. */
+const SOURCE_NAMES: Record<DepartureStop['source'], string> = { tfl: 'TfL', entur: 'Entur', mta: 'MTA' };
+
 /**
  * A saved stop's name, the line under it and (a London bus stop's) letter, when this kiosk added it or learnt its name;
  * otherwise its id stands in for the name. The name is without the kind of station ("Kennington", not "Kennington
  * Underground Station"), as the search lists it.
  */
 export function describeStop(stop: DepartureStop): { name: string; detail: string; letter?: string } {
-  const source = stop.source === 'tfl' ? 'TfL' : 'Entur';
+  const source = SOURCE_NAMES[stop.source];
   const known = storedStopNames()[stopKey(stop)];
   if (!known) return { name: stop.id, detail: source };
   return {

@@ -1,25 +1,54 @@
 import { useId } from 'react';
+import { TrainFront } from 'lucide-react';
 import roundel from '../../assets/dashboard/tfl-roundel.png';
 import ruter from '../../assets/dashboard/ruter-mark.svg';
 import type { Departure, Network, StopBoardProps } from '../../dashboard/props';
 import AnimatedRows from './AnimatedRows';
 import { byVehicle, Destination, Minutes, routeRows, ScheduledTime, visibleDepartures } from './DepartureRows';
 import EtaStack from './EtaStack';
-import { FALLBACK_LINE_COLOURS, LINE_COLOURS, lineMark, minutesUntil } from './icons';
+import { FALLBACK_LINE_COLOURS, LINE_COLOURS, lineMark, minutesUntil, MTA_LINE_COLOURS, mtaBullet } from './icons';
 
-/** Each network's mark, which heads its stops' boards. */
-const MARKS: Record<Network, { src: string; name: string; className: string }> = {
+/** Each network's mark, which heads its stops' boards: New York's is a plain train, not the MTA's own logo. */
+const MARKS: Record<Network, { src: string | null; name: string; className: string }> = {
   tfl: { src: roundel, name: 'TfL', className: 'dashboard-roundel' },
-  entur: { src: ruter, name: 'Ruter', className: 'dashboard-ruter' }
+  entur: { src: ruter, name: 'Ruter', className: 'dashboard-ruter' },
+  mta: { src: null, name: 'Subway', className: 'dashboard-subway' }
 };
+
+/** The network's mark, named for screen readers and by `id` for the board's label. */
+function Mark({ id, network }: Readonly<{ id: string; network: Network }>) {
+  const { src, name, className } = MARKS[network];
+  return src ? (
+    <img id={id} className={className} src={src} alt={name} />
+  ) : (
+    <span id={id} className={className} role="img" aria-label={name}>
+      <TrainFront className="lucide" aria-hidden="true" />
+    </span>
+  );
+}
 
 /**
  * A departure's line, the way its network signs it: TfL's buses as a red route number and its Tube lines as a square in
  * the line's colour holding its first letter, or a short form where a letter wouldn't name it ("H&C"); Norway's lines as a route number in
  * its mode's colour (Ruter's red bus, orange T-bane, blue tram and dark blue train), squeezed rather than widened when
- * the number is long ("VY190").
+ * the number is long ("VY190"); New York's subway lines as a round bullet in their trunk line's colour ("A" in blue), an
+ * express's as a diamond.
  */
 function Line({ departure, network }: Readonly<{ departure: Departure; network: Network }>) {
+  if (network === 'mta') {
+    const bullet = mtaBullet(departure.line);
+    const [background, text] = MTA_LINE_COLOURS[bullet.text] ?? FALLBACK_LINE_COLOURS;
+    return (
+      <span
+        className="dashboard-line-mark dashboard-line-bullet"
+        data-length={Math.min(bullet.text.length, 3)}
+        data-express={bullet.express || undefined}
+        style={{ background, color: text }}
+      >
+        <span>{bullet.text}</span>
+      </span>
+    );
+  }
   if (network === 'entur') {
     const length = Math.min(departure.line.length, 6);
     return (
@@ -62,12 +91,11 @@ export default function DepartureBoard({
   groupByRoute = false
 }: Readonly<StopBoardProps>) {
   const id = useId();
-  const mark = MARKS[network];
   const labelledBy = [`${id}-mark`, `${id}-stop`, ...(stopLetter ? [`${id}-letter`] : [])].join(' ');
   return (
     <section className="dashboard-board" aria-labelledby={labelledBy}>
       <div className="dashboard-board-head">
-        <img id={`${id}-mark`} className={mark.className} src={mark.src} alt={mark.name} />
+        <Mark id={`${id}-mark`} network={network} />
         <h2 id={`${id}-stop`}>{stopName}</h2>
         {stopLetter && (
           <span id={`${id}-letter`} className="dashboard-stop-letter">

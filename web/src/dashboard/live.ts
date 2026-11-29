@@ -107,6 +107,9 @@ export function mergeNotices(
     bins: next.country === 'NO' ? keep(next.bins ?? null, previous.bins) : (next.bins ?? null),
     // An older countdown-server leaves it out.
     tfl_network: keep(next.tfl_network ?? null, previous.tfl_network),
+    // And these two: the NWS's alerts are for a US postcode; the MTA's for the kiosk's New York stations.
+    nws: next.country === 'US' ? keep(next.nws ?? null, previous.nws) : (next.nws ?? null),
+    mta_alerts: keep(next.mta_alerts ?? null, previous.mta_alerts),
     entur_stops: enturStops
   };
   return { notices, held };

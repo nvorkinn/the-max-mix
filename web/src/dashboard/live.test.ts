@@ -9,7 +9,7 @@ import { EMPTY_SNAPSHOT, LiveDashboard, mergeArrivals, mergeNotices, mergeWeathe
 
 const ARRIVALS = panels.arrivals as DeviceArrivals;
 // A London board's: it has no bins (the example predates them).
-const NOTICES = { ...panels.notices, bins: null } as unknown as DeviceNotices;
+const NOTICES = { ...panels.notices, bins: null, nws: null, mta_alerts: null } as unknown as DeviceNotices;
 const WEATHER = panels.weather as unknown as DeviceWeather;
 const CLIENT: Client = { baseUrl: 'https://api.countdown.build', secret: 'device-secret' };
 
@@ -89,6 +89,19 @@ describe('merging an answer into the last', () => {
       notices: { ...NOTICES, floods: null, metalerts: null, bins: null },
       held: false
     });
+  });
+
+  it("keeps a US board's NWS alerts and the MTA's alerts that lapsed, and no other board's NWS alerts", () => {
+    const nws = { fetched_at: '2026-12-01T17:00:00Z', postcode: '10036', alerts: [] };
+    const mta = { fetched_at: '2026-12-01T17:00:00Z', alerts: [] };
+    const newYork: DeviceNotices = { ...NOTICES, postcode: '10036', country: 'US', nws, mta_alerts: mta };
+    expect(mergeNotices(newYork, { ...newYork, nws: null, mta_alerts: null })).toEqual({
+      notices: newYork,
+      held: true
+    });
+    expect(mergeNotices({ ...NOTICES, nws }, { ...NOTICES, nws: null }).notices.nws).toBeNull();
+    const older = { ...newYork, nws: undefined, mta_alerts: undefined } as unknown as DeviceNotices;
+    expect(mergeNotices(newYork, older)).toEqual({ notices: newYork, held: true });
   });
 
   it("keeps a Norwegian board's bin collection days that lapsed, and no other board's", () => {

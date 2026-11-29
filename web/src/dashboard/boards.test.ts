@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceArrivals, StopDepartures } from 'countdown-api';
 import panels from '../../../vendor/countdown-api/src/countdown_api/fixtures/device_panels.json';
+import mta from '../../../vendor/countdown-api/src/countdown_api/fixtures/departures_mta.json';
 import { translate } from '../i18n/translate';
 import { lineIdOf, platformOf, toBoards } from './boards';
 import type { Board } from './boards';
@@ -236,6 +237,29 @@ describe('timetabled departures', () => {
     expect(live).not.toHaveProperty('scheduledAt');
     expect(scheduled?.scheduledAt).toBe('13:42');
     expect(toBoards(answer, NOW, '12h')[0]?.departures[1]?.scheduledAt).toMatch(/^1:42\s?PM$/);
+  });
+});
+
+describe('a New York subway station', () => {
+  // countdown-api's example: Times Sq-42 St on the 1, 2 and 3, both directions, at 17:00 UTC on 1 December 2026.
+  const [timesSquare] = mta.stops;
+  const answer = {
+    stops: [{ source: 'mta' as const, id: 'MTA:127', departures: timesSquare?.value ?? null }]
+  } as DeviceArrivals;
+
+  it("is the MTA's board, each train with its line and the MTA's direction under its destination", () => {
+    const [board] = toBoards(answer, new Date('2026-12-01T17:00:00Z'));
+    expect(board).toMatchObject({ id: 'MTA:127', network: 'mta', stopName: 'Times Sq-42 St', stopLetter: null });
+    expect(board?.departures.slice(0, 2)).toEqual([
+      expect.objectContaining({
+        mode: 'subway',
+        line: '1',
+        destination: 'Van Cortlandt Park-242 St',
+        detail: 'Uptown & The Bronx',
+        tracked: true
+      }),
+      expect.objectContaining({ line: '2', detail: 'Downtown & Brooklyn' })
+    ]);
   });
 });
 

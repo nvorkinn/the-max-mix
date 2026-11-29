@@ -12,7 +12,7 @@ import type { DeviceWeather, TouchscreenHolidays } from 'countdown-api';
 import { getBackgroundImageUrl } from '../../../vendor/countdown-api/src/countdown_api/client';
 import type { DashboardProps } from '../components/Dashboard';
 import { countdownApi } from '../countdown/server';
-import { DEFAULT_LANGUAGE } from '../i18n/language';
+import { DEFAULT_LANGUAGE, inUs } from '../i18n/language';
 import type { Language } from '../i18n/language';
 import type { ClockFormat } from '../utils/clockFormat';
 import { toBoards } from './boards';
@@ -124,7 +124,8 @@ export function dashboardProps(
   const boardStale = (stopId: string) =>
     down || snapshot.heldStops.has(stopId) || olderThan(fetchedAt.get(stopId), DEPARTURES_STALE_MS, now);
 
-  const weather = toWeather(snapshot.weather, now, language);
+  // The US reads its temperatures in Fahrenheit.
+  const weather = toWeather(snapshot.weather, now, language, inUs() ? 'fahrenheit' : 'celsius');
   const weatherRead = snapshot.weather?.forecast?.fetched_at;
 
   return {

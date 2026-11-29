@@ -5,17 +5,21 @@ import { useT } from '../../i18n/translate';
 import Modal from '../Modal';
 import CountryFlag from './CountryFlag';
 
-// Norway's postcodes are four digits; the UK's are an outward code of letters and digits, then a digit and two letters.
+// Norway's postcodes are four digits; the US's ZIP codes five (ZIP+4 adds a dash and four more); the UK's are an
+// outward code of letters and digits, then a digit and two letters.
 const NO_POSTCODE = /^\d{4}$/;
+const US_ZIP = /^(\d{5})(?:-?\d{4})?$/;
 const GB_POSTCODE = /^([A-Z]{1,2}\d[A-Z\d]?) ?(\d[A-Z]{2})$/;
 
 /**
- * The notice board for a postcode as typed: its country told by its form, and a UK one spaced as usual, with no address.
- * Null when it is neither a UK nor a Norwegian postcode.
+ * The notice board for a postcode as typed: its country told by its form, a UK one spaced as usual and a ZIP+4 cut to
+ * its five-digit ZIP code, with no address. Null when it is neither a UK, a Norwegian nor a US one.
  */
 export function noticeBoardFor(typed: string): NoticeBoard | null {
   const postcode = typed.trim().toUpperCase().replaceAll(/\s+/g, ' ');
   if (NO_POSTCODE.test(postcode)) return { postcode, country: 'NO', address: null };
+  const zip = US_ZIP.exec(postcode);
+  if (zip?.[1]) return { postcode: zip[1], country: 'US', address: null };
   const uk = GB_POSTCODE.exec(postcode);
   return uk ? { postcode: `${uk[1]} ${uk[2]}`, country: 'GB', address: null } : null;
 }
@@ -31,13 +35,15 @@ export function savedBoard(board: NoticeBoard, wanted: NoticeBoard | null): Noti
 }
 
 /** The notice board's postcode and its country, or null when it is off. Its country shows as a flag beside it. */
-export function noticeBoardPlace(board: NoticeBoard): { postcode: string; country: 'GB' | 'NO' } | null {
+export function noticeBoardPlace(
+  board: NoticeBoard
+): { postcode: string; country: NonNullable<NoticeBoard['country']> } | null {
   return board.postcode && board.country ? { postcode: board.postcode, country: board.country } : null;
 }
 
 /**
- * Asks for the notice board's postcode, a UK or a Norwegian one, which tells its country; an empty postcode turns the
- * local notices off.
+ * Asks for the notice board's postcode, a UK, a Norwegian or a US one (a ZIP code), which tells its country; an empty
+ * postcode turns the local notices off.
  */
 export default function NoticeBoardDialog({
   board,

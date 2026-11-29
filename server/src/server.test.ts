@@ -103,6 +103,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
   const removed: string[] = [];
   const performed: Action[] = [];
   const brightnesses: (number | { percent: number; fade: boolean })[] = [];
+  const zones: string[] = [];
   const soloistRequests: SoloistRequest[] = [];
   const soloistStops: true[] = [];
   const lightCalls: unknown[] = [];
@@ -206,6 +207,10 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
       brightnesses.push(isFaded ? { percent, fade: isFaded } : percent);
       return Promise.resolve(1);
     },
+    setTimezone: zone => {
+      zones.push(zone);
+      return Promise.resolve(zone === 'Mars/Olympus_Mons' ? 'unknown' : 'changed');
+    },
     soloist: request => {
       soloistRequests.push(request);
       return Promise.resolve(request.person === 'no-key-person' ? 'no-key' : 'playing');
@@ -301,6 +306,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
     removed,
     performed,
     brightnesses,
+    zones,
     soloistRequests,
     soloistStops,
     lightCalls,
@@ -566,6 +572,29 @@ describe('POST /display/brightness', () => {
   it('says when the screen has no backlight', async () => {
     const base = await start(fakes({ setBrightness: () => Promise.resolve(0) }).deps);
     expect((await post(base, '/display/brightness', { body: { percent: 40 } })).status).toBe(404);
+  });
+});
+
+describe('POST /clock/timezone', () => {
+  it("sets the Pi's time zone to the one asked for", async () => {
+    const { deps, zones } = fakes();
+    const base = await start(deps);
+    expect((await post(base, '/clock/timezone', { body: { timezone: 'America/New_York' } })).status).toBe(204);
+    expect(zones).toEqual(['America/New_York']);
+  });
+
+  it("refuses a body that names no zone, one tzdata doesn't have, and another origin", async () => {
+    const { deps, zones } = fakes();
+    const base = await start(deps);
+    expect((await post(base, '/clock/timezone', { body: { timezone: '../../etc/passwd' } })).status).toBe(400);
+    expect((await post(base, '/clock/timezone', { body: {} })).status).toBe(400);
+    expect((await post(base, '/clock/timezone', { body: { timezone: 'Mars/Olympus_Mons' } })).status).toBe(422);
+    const elsewhere = await post(base, '/clock/timezone', {
+      origin: 'https://evil.example',
+      body: { timezone: 'America/New_York' }
+    });
+    expect(elsewhere.status).toBe(403);
+    expect(zones).toEqual(['Mars/Olympus_Mons']);
   });
 });
 

@@ -8,7 +8,7 @@
 
 import type { Parcel } from 'countdown-api';
 import type { Language } from '../i18n/language';
-import { DEFAULT_LANGUAGE, LOCALES } from '../i18n/language';
+import { DEFAULT_LANGUAGE, localeOf } from '../i18n/language';
 import { translate } from '../i18n/translate';
 import type { StringId } from '../i18n/strings';
 import type { Notice } from './data';
@@ -27,7 +27,7 @@ function arrivingWhen(day: string, now: Date, language: Language): string {
   if (day === localDay(tomorrow)) return say('notice.day.tomorrow', {}, language).toLowerCase();
   const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
   return new Date(year, month - 1, date)
-    .toLocaleDateString(LOCALES[language], { weekday: 'short', day: 'numeric', month: 'short' })
+    .toLocaleDateString(localeOf(language), { weekday: 'short', day: 'numeric', month: 'short' })
     .replace(',', '');
 }
 

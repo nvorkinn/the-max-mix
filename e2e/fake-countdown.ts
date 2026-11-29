@@ -739,7 +739,9 @@ function otherNoticesAt(now: Date) {
       }
     },
     metalerts: null,
-    bins: null
+    bins: null,
+    nws: null,
+    mta_alerts: null
   };
 }
 

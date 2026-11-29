@@ -70,7 +70,8 @@ const STOP_POLE_MODES = new Set(['bus', 'tram', 'coach', 'water']);
 
 /**
  * What a departure's row says under its destination: a train's platform; a bus's (or Entur's tram's) stop letter
- * where it isn't the stop's own, as at a hub whose departures leave from its several stops.
+ * where it isn't the stop's own, as at a hub whose departures leave from its several stops; a New York subway train's
+ * direction, as the MTA words it ("Uptown & The Bronx").
  */
 function detailOf(
   stop: StopDepartures,
@@ -79,6 +80,7 @@ function detailOf(
   platform: string | null,
   language: Language
 ): string | null {
+  if (network === 'mta') return platform;
   const isPole = mode === 'bus' || (network === 'entur' && STOP_POLE_MODES.has(mode));
   if (!isPole) return platformOf(platform, language);
   const letter = platform ?? stop.stop_letter;
@@ -92,7 +94,7 @@ function board(
   clockFormat: ClockFormat,
   language: Language
 ): Board {
-  const network: Network = source === 'tfl' ? 'tfl' : 'entur';
+  const network: Network = source;
   const sorted = departures.toSorted(soonestFirst);
   const ids = vehicleIds(stop, sorted);
   return {

@@ -20,10 +20,13 @@ export function placeName(name: string): string {
   return kind ? name.slice(0, -kind.length) : name;
 }
 
+/** Metros whose `platform` is a direction ("Northbound - Platform 1", "Uptown & The Bronx") rather than a platform. */
+const DIRECTION_MODES = new Set(['tube', 'subway']);
+
 /** Where at the stop a departure leaves from: a London bus stop's letter, or the platform the source gives. */
 function stopOf(stop: StopDepartures, departure: StopDepartures['departures'][number]): string | null {
-  // TfL's Tube platforms ("Northbound - Platform 1") are for the redesigned boards (boards.ts); this card never had them.
-  if (departure.platform && stop.mode !== 'tube') return `Platform ${departure.platform}`;
+  // TfL's Tube platforms and the MTA's directions are for the redesigned boards (boards.ts); this card never had them.
+  if (departure.platform && !DIRECTION_MODES.has(stop.mode)) return `Platform ${departure.platform}`;
   return stop.stop_letter ? `Stop ${stop.stop_letter}` : null;
 }
 

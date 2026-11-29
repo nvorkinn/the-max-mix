@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceWeather } from 'countdown-api';
 import { translate } from '../i18n/translate';
-import { conditionFor, skyFor, toWeather } from './weatherViews';
+import { conditionFor, skyFor, toWeather, wholeDegrees } from './weatherViews';
 
 // Tuesday 17 November 2026, 09:20 in London (UTC, so the place's local time is UTC too).
 const NOW = new Date('2026-11-17T09:20:00Z');
@@ -56,6 +56,32 @@ describe('toWeather', () => {
       ['now', 9, 'partly-cloudy', 'Partly cloudy'],
       ['tomorrow', 13, 'partly-cloudy', 'Partly cloudy']
     ]);
+  });
+
+  it('gives every temperature in Fahrenheit when asked, as the US reads them', () => {
+    const celsius = toWeather(answer(), NOW);
+    const fahrenheit = toWeather(answer(), NOW, 'en', 'fahrenheit');
+    const temperatures = (weather: typeof celsius) => [
+      ...(weather?.views ?? []).flatMap(view => [
+        view.temperature,
+        ...(view.hours ?? []).map(hour => hour.temperature)
+      ]),
+      ...(weather?.days ?? []).flatMap(day => [day.low, day.high])
+    ];
+    // Each within a degree of its whole Celsius converted: converted from the forecast's own, it can differ by one.
+    const converted = temperatures(celsius).map(degrees => degrees * 1.8 + 32);
+    expect(temperatures(fahrenheit)).toHaveLength(converted.length);
+    for (const [index, degrees] of temperatures(fahrenheit).entries()) {
+      expect(Math.abs(degrees - (converted[index] ?? 0))).toBeLessThanOrEqual(1);
+    }
+    expect(fahrenheit?.views[1]?.temperature).toBe(55);
+  });
+
+  it('converts before it rounds, so a temperature is never a degree out', () => {
+    expect([wholeDegrees(-40, 'fahrenheit'), wholeDegrees(0, 'fahrenheit'), wholeDegrees(20.4, 'fahrenheit')]).toEqual([
+      -40, 32, 69
+    ]);
+    expect(wholeDegrees(20.4, 'celsius')).toBe(20);
   });
 
   it('gives Tomorrow its own sky and words, in Norwegian too', () => {

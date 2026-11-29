@@ -2,7 +2,7 @@
 // from the request). The service runs as the kiosk user, so polkit (50-kiosk-power.rules) still decides what it may do.
 import { execFile } from 'node:child_process';
 
-export type Action = 'restart' | 'reboot' | 'reset' | 'wake';
+export type Action = 'restart' | 'reboot' | 'reset' | 'wake' | 'session';
 
 const SYSTEMCTL = '/usr/bin/systemctl';
 const COMMANDS: Record<Action, string[]> = {
@@ -12,7 +12,9 @@ const COMMANDS: Record<Action, string[]> = {
   // The factory reset (kiosk-reset.service, the debug console's button): it wipes /data and reboots.
   reset: [SYSTEMCTL, 'start', '--no-block', 'kiosk-reset.service'],
   // Turns the screen back on; it needs Cage's Wayland socket.
-  wake: ['/usr/local/bin/kiosk-display', 'on']
+  wake: ['/usr/local/bin/kiosk-display', 'on'],
+  // Starts Cage and Chromium afresh (and kiosk-server with them), so they take a new time zone (timezone.ts).
+  session: [SYSTEMCTL, 'restart', '--no-block', 'kiosk.service']
 };
 
 export type Execute = (argv: string[]) => Promise<void>;

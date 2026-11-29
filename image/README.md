@@ -100,6 +100,9 @@ Left out, because the image replaces them:
 The read-only root: `/tmp`, `/var/tmp` and `/var/cache` are in memory, and `/var/lib` is an overlay whose changes stay
 in memory (logind, the backlight level, udisks2), with `persist.list`'s binds from `/data` on top. Swap is zram only
 (`/etc/rpi/swap.conf.d`), and the radios' rfkill state is not restored, so Wi-Fi is never left blocked.
+`timedatectl set-timezone` cannot replace `/etc/localtime` on it, so `/etc/localtime` and `/etc/timezone` link into
+`/etc/the-max-mix/zone` (bound from `/data`, Europe/London at first), where kiosk-server sets the zone countdown-server
+gives the kiosk's config (`server/src/timezone.ts`) and restarts the session.
 
 Proven on a Pi 5 with the Touch Display 2 (the spike, 2026-11-24): booting from either slot on the read-only root with
 Wi-Fi, SSH, Cage, Chromium and kiosk-server up; adaptive installs that download under a tenth of the bundle; a healthy
