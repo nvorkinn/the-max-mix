@@ -147,8 +147,8 @@ function ShowEpisodes({
 
 /** Where the episodes play and how loud, as the Spotify player shows them; TabletView's speakers and volume. */
 export interface PodcastOutput {
-  /** The speakers chosen, as the Spotify player names them. */
-  speakerLabel: string;
+  /** The speakers chosen, as the Spotify player names them; undefined while none is known. */
+  speakerLabel: string | undefined;
   speakersOpen: boolean;
   onOpenSpeakers: () => void;
   /** 0 to 100. */
@@ -159,7 +159,8 @@ export interface PodcastOutput {
 /** The speakers an episode plays on, opening the speaker choice, and its volume. */
 function OutputRow({ output }: Readonly<{ output: PodcastOutput }>) {
   const t = useT();
-  const state = t('player.playing_on', { device: output.speakerLabel });
+  const label = output.speakerLabel;
+  const state = label ? t('player.playing_on', { device: label }) : t('player.select_device');
   return (
     <div className="podcast-output">
       <button
@@ -171,7 +172,7 @@ function OutputRow({ output }: Readonly<{ output: PodcastOutput }>) {
         aria-label={t('player.speakers', { state })}
       >
         <Speaker size={18} aria-hidden="true" />
-        <span>{output.speakerLabel}</span>
+        <span>{label ?? t('player.select_device')}</span>
         <ChevronUp size={16} className="player-device-chevron" aria-hidden="true" />
       </button>
       <label className="volume-control podcast-volume">
