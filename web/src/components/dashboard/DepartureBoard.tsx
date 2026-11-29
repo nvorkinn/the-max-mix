@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { TrainFront } from 'lucide-react';
+import mta from '../../assets/dashboard/mta-logo.svg';
 import roundel from '../../assets/dashboard/tfl-roundel.png';
 import ruter from '../../assets/dashboard/ruter-mark.svg';
 import type { Departure, Network, StopBoardProps } from '../../dashboard/props';
@@ -8,23 +8,17 @@ import { byVehicle, Destination, Minutes, routeRows, ScheduledTime, visibleDepar
 import EtaStack from './EtaStack';
 import { FALLBACK_LINE_COLOURS, LINE_COLOURS, lineMark, minutesUntil, MTA_LINE_COLOURS, mtaBullet } from './icons';
 
-/** Each network's mark, which heads its stops' boards: New York's is a plain train, not the MTA's own logo. */
-const MARKS: Record<Network, { src: string | null; name: string; className: string }> = {
+/** Each network's mark, which heads its stops' boards. */
+const MARKS: Record<Network, { src: string; name: string; className: string }> = {
   tfl: { src: roundel, name: 'TfL', className: 'dashboard-roundel' },
   entur: { src: ruter, name: 'Ruter', className: 'dashboard-ruter' },
-  mta: { src: null, name: 'Subway', className: 'dashboard-subway' }
+  mta: { src: mta, name: 'MTA', className: 'dashboard-mta' }
 };
 
 /** The network's mark, named for screen readers and by `id` for the board's label. */
 function Mark({ id, network }: Readonly<{ id: string; network: Network }>) {
   const { src, name, className } = MARKS[network];
-  return src ? (
-    <img id={id} className={className} src={src} alt={name} />
-  ) : (
-    <span id={id} className={className} role="img" aria-label={name}>
-      <TrainFront className="lucide" aria-hidden="true" />
-    </span>
-  );
+  return <img id={id} className={className} src={src} alt={name} />;
 }
 
 /**
