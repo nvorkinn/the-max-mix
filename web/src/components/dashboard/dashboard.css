@@ -127,6 +127,7 @@
   padding: 0 16px;
 }
 .dashboard-brand {
+  justify-self: start;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -140,6 +141,7 @@
   place-items: center;
 }
 .dashboard-brand-name {
+  white-space: nowrap;
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.04em;
@@ -181,6 +183,32 @@
 
 .dashboard-tabs-place {
   --tab-gap: 5px;
+
+  position: relative;
+}
+
+/* Too narrow for every name (TabBar measures): the other tabs are their icon in a round pill. */
+.dashboard-tabs[data-narrow] .dashboard-tab[aria-selected='false'] {
+  padding: 0 10px;
+}
+.dashboard-tabs[data-narrow] .dashboard-tab[aria-selected='false'] .dashboard-tab-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.dashboard-tabs-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.dashboard-tabs-measure [data-label]::after {
+  content: attr(data-label);
 }
 
 /*
