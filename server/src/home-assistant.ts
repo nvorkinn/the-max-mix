@@ -129,6 +129,12 @@ export const refreshAccess = (session: Session, fetchIt: Fetch = fetch) =>
   );
 
 /** A light as the app shows it. */
+/** A light's colour: a hue (0 to 360) and saturation (0 to 100), or a white by its temperature in kelvin. */
+export type LightColour = { hue: number; saturation: number } | { kelvin: number };
+
+/** The colour modes Home Assistant can set a colour in (`hs_color` or `color_temp_kelvin`, which it converts). */
+const COLOUR_MODES = new Set(['hs', 'xy', 'rgb', 'rgbw', 'rgbww', 'color_temp' /* cspell:disable-line */]);
+
 export interface LightState {
   /** Whether it is on. */
   on: boolean;
@@ -136,6 +142,10 @@ export interface LightState {
   brightness: number | null;
   /** Whether its brightness can be set. */
   dimmable: boolean;
+  /** Its colour while it is on, or null when it is off or has none. */
+  colour: LightColour | null;
+  /** Whether its colour can be set. */
+  colourful: boolean;
   /** Whether Home Assistant can reach it. */
   available: boolean;
   /** Home Assistant's own name for it, or null when it has none. */
@@ -148,17 +158,31 @@ export interface Entity {
   a: Record<string, unknown>;
 }
 
+/** The colour Home Assistant reports for a light that is on: a white in kelvin in color_temp mode, else its hue. */
+function colourOf(attributes: Record<string, unknown>): LightColour | null {
+  const { color_mode: mode, color_temp_kelvin: kelvin, hs_color: hs } = attributes;
+  if (mode === 'color_temp' && typeof kelvin === 'number') return { kelvin: Math.round(kelvin) };
+  if (!Array.isArray(hs) || hs.length !== 2) return null;
+  const [hue, saturation] = hs as unknown[];
+  return typeof hue === 'number' && typeof saturation === 'number'
+    ? { hue: Math.round(hue), saturation: Math.round(saturation) }
+    : null;
+}
+
 /** What the app shows for an entity. */
 export function lightState(entity: Entity): LightState {
   const { brightness, friendly_name: name, supported_color_modes: modes } = entity.a;
   const isOn = entity.s === 'on';
+  const supported: unknown[] = Array.isArray(modes) ? modes : [];
   return {
     on: isOn,
     brightness:
       isOn && typeof brightness === 'number'
         ? Math.min(100, Math.max(1, Math.round((brightness / FULL_BRIGHTNESS) * 100)))
         : null,
-    dimmable: Array.isArray(modes) && modes.some(mode => mode !== 'onoff'),
+    dimmable: supported.some(mode => mode !== 'onoff'),
+    colour: isOn ? colourOf(entity.a) : null,
+    colourful: supported.some(mode => typeof mode === 'string' && COLOUR_MODES.has(mode)),
     available: entity.s !== 'unavailable' && entity.s !== 'unknown',
     name: typeof name === 'string' && name ? name : null
   };

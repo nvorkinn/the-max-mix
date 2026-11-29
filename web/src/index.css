@@ -2582,6 +2582,13 @@ body:has(.app-dialog[open]) {
   box-shadow: var(--glow);
   transition: height 0.2s ease-out;
 }
+/* A light in a colour fills in it, with the value kept readable on any colour. */
+.light[data-tinted] .light-fill {
+  background: var(--light-tint);
+}
+.light[data-tinted] .light-value {
+  text-shadow: 0 1px 8px rgb(0 0 0 / 55%);
+}
 /* A light that is on keeps enough fill behind its value for the value to be read on it, however dim it is. */
 .light[data-on] .light-fill {
   min-height: 58px;
@@ -2638,6 +2645,61 @@ body:has(.app-dialog[open]) {
 }
 .light-power:disabled {
   cursor: default;
+}
+.light-buttons {
+  display: flex;
+  gap: 12px;
+}
+/* The colours of one light: the Tapo app's presets as large round swatches, the light's own ticked. */
+.light-colours {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  padding: 32px 36px;
+}
+.light-colours-title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 24px;
+  font-weight: 700;
+}
+.light-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px 24px;
+  max-width: 640px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.light-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 84px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 16px;
+}
+.light-swatch-colour {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--swatch);
+  color: #fff;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 45%));
+}
+.light-swatch[aria-pressed='true'] .light-swatch-colour {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
 }
 .light-name {
   max-width: 100%;

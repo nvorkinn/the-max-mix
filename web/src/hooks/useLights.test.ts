@@ -10,6 +10,8 @@ const KITCHEN: Light = {
   on: true,
   brightness: 40,
   dimmable: true,
+  colour: null,
+  colourful: true,
   available: true
 };
 const READY: LightsStatus = { state: 'ready', lights: [KITCHEN] };
@@ -75,7 +77,7 @@ describe('useLights', () => {
     act(() => {
       result.current.change(KITCHEN, { on: false });
     });
-    expect(kiosk.setLight).toHaveBeenCalledWith('light.kitchen', false, undefined);
+    expect(kiosk.setLight).toHaveBeenCalledWith('light.kitchen', false, {});
     expect(result.current.status?.lights[0]).toMatchObject({ on: false, brightness: null });
     act(() => {
       vi.advanceTimersByTime(2500);
@@ -114,11 +116,25 @@ describe('useLights', () => {
     act(() => {
       vi.advanceTimersByTime(150);
     });
-    expect(kiosk.setLight).toHaveBeenCalledExactlyOnceWith('light.kitchen', true, 70);
+    expect(kiosk.setLight).toHaveBeenCalledExactlyOnceWith('light.kitchen', true, { brightness: 70 });
     act(() => {
       result.current.change(KITCHEN, { brightness: 0 });
       vi.advanceTimersByTime(150);
     });
-    expect(kiosk.setLight).toHaveBeenLastCalledWith('light.kitchen', false, undefined);
+    expect(kiosk.setLight).toHaveBeenLastCalledWith('light.kitchen', false, {});
+  });
+
+  it('turns a light on in a colour at once, and shows the colour', async () => {
+    const { result } = renderHook(() => useLights(true, {}));
+    await waitFor(() => {
+      expect(result.current.status).toEqual(READY);
+    });
+    act(() => {
+      result.current.change({ ...KITCHEN, on: false }, { colour: { hue: 120, saturation: 100 } });
+    });
+    expect(kiosk.setLight).toHaveBeenCalledExactlyOnceWith('light.kitchen', true, {
+      colour: { hue: 120, saturation: 100 }
+    });
+    expect(result.current.status?.lights[0]).toMatchObject({ on: true, colour: { hue: 120, saturation: 100 } });
   });
 });

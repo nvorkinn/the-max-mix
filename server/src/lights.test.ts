@@ -155,18 +155,41 @@ describe('the requests', () => {
     expect(validSetRequest({ id: 'light.kitchen', on: false })).toEqual({
       id: 'light.kitchen',
       on: false,
-      brightness: null
+      brightness: null,
+      colour: null
     });
     expect(validSetRequest({ id: 'light.kitchen', on: true, brightness: 100 })).toEqual({
       id: 'light.kitchen',
       on: true,
-      brightness: 100
+      brightness: 100,
+      colour: null
     });
     expect(validSetRequest({ id: 'light.kitchen', on: true, brightness: 0 })).toBeNull();
     expect(validSetRequest({ id: 'light.kitchen', on: false, brightness: 50 })).toBeNull();
     expect(validSetRequest({ id: 'switch.kettle', on: true, brightness: 50 })).toBeNull();
     expect(validSetRequest({ id: 'light.kitchen', on: 'yes' })).toBeNull();
     expect(validSetRequest({ id: 'cover.garage', on: true })).toBeNull();
+  });
+
+  it('takes a colour for a light being turned on, as a hue or a white', () => {
+    expect(validSetRequest({ id: 'light.kitchen', on: true, colour: { hue: 240, saturation: 100 } })).toEqual({
+      id: 'light.kitchen',
+      on: true,
+      brightness: null,
+      colour: { hue: 240, saturation: 100 }
+    });
+    expect(validSetRequest({ id: 'light.kitchen', on: true, brightness: 50, colour: { kelvin: 2700 } })).toEqual({
+      id: 'light.kitchen',
+      on: true,
+      brightness: 50,
+      colour: { kelvin: 2700 }
+    });
+    expect(validSetRequest({ id: 'light.kitchen', on: false, colour: { kelvin: 2700 } })).toBeNull();
+    expect(validSetRequest({ id: 'switch.kettle', on: true, colour: { kelvin: 2700 } })).toBeNull();
+    expect(validSetRequest({ id: 'light.kitchen', on: true, colour: { hue: 400, saturation: 100 } })).toBeNull();
+    expect(validSetRequest({ id: 'light.kitchen', on: true, colour: { hue: 10 } })).toBeNull();
+    expect(validSetRequest({ id: 'light.kitchen', on: true, colour: { kelvin: 2700, hue: 10 } })).toBeNull();
+    expect(validSetRequest({ id: 'light.kitchen', on: true, colour: 'red' })).toBeNull();
   });
 });
 
@@ -220,8 +243,26 @@ describe('Lights', () => {
     expect(subject.status()).toEqual({
       state: 'ready',
       lights: [
-        { id: 'light.kitchen', name: 'Worktop', on: true, brightness: 50, dimmable: true, available: true },
-        { id: 'switch.kettle', name: 'switch.kettle', on: false, brightness: null, dimmable: false, available: false }
+        {
+          id: 'light.kitchen',
+          name: 'Worktop',
+          on: true,
+          brightness: 50,
+          dimmable: true,
+          colour: null,
+          colourful: false,
+          available: true
+        },
+        {
+          id: 'switch.kettle',
+          name: 'switch.kettle',
+          on: false,
+          brightness: null,
+          dimmable: false,
+          colour: null,
+          colourful: false,
+          available: false
+        }
       ]
     });
     followings[0]?.handlers.onEvent({ c: { 'light.kitchen': { '+': { s: 'off' } } } });
@@ -281,18 +322,24 @@ describe('Lights', () => {
     expect((await subject.configure(REQUEST)).state).toBe('signed-out');
     expect(session()).toBeNull();
     expect(followings).toEqual([]);
-    expect(await subject.set({ id: 'light.kitchen', on: true, brightness: null })).toBe('not-ready');
+    expect(await subject.set({ id: 'light.kitchen', on: true, brightness: null, colour: null })).toBe('not-ready');
   });
 
   it('switches only the allowed lights', async () => {
     const { subject, called } = lights();
     await subject.configure(REQUEST);
-    expect(await subject.set({ id: 'light.kitchen', on: true, brightness: 60 })).toBe('done');
-    expect(await subject.set({ id: 'switch.kettle', on: false, brightness: null })).toBe('done');
-    expect(await subject.set({ id: 'light.bedroom', on: true, brightness: null })).toBe('not-allowed');
+    expect(await subject.set({ id: 'light.kitchen', on: true, brightness: 60, colour: null })).toBe('done');
+    expect(await subject.set({ id: 'switch.kettle', on: false, brightness: null, colour: null })).toBe('done');
+    expect(await subject.set({ id: 'light.bedroom', on: true, brightness: null, colour: null })).toBe('not-allowed');
+    expect(
+      await subject.set({ id: 'light.kitchen', on: true, brightness: null, colour: { hue: 240, saturation: 100 } })
+    ).toBe('done');
+    expect(await subject.set({ id: 'light.kitchen', on: true, brightness: 50, colour: { kelvin: 2700 } })).toBe('done');
     expect(called).toEqual([
       ['access-1', 'light/turn_on', { entity_id: 'light.kitchen', brightness_pct: 60 }],
-      ['access-1', 'homeassistant/turn_off', { entity_id: 'switch.kettle' }]
+      ['access-1', 'homeassistant/turn_off', { entity_id: 'switch.kettle' }],
+      ['access-1', 'light/turn_on', { entity_id: 'light.kitchen', hs_color: [240, 100] }],
+      ['access-1', 'light/turn_on', { entity_id: 'light.kitchen', brightness_pct: 50, color_temp_kelvin: 2700 }]
     ]);
   });
 
@@ -303,11 +350,11 @@ describe('Lights', () => {
     ];
     const retried = lights({ tokens, calls: ['unauthorized', 'done'] });
     await retried.subject.configure(REQUEST);
-    expect(await retried.subject.set({ id: 'light.kitchen', on: true, brightness: null })).toBe('done');
+    expect(await retried.subject.set({ id: 'light.kitchen', on: true, brightness: null, colour: null })).toBe('done');
     expect(retried.called.map(([token]) => token)).toEqual(['access-1', 'access-2']);
     const refused = lights({ calls: ['unauthorized'] });
     await refused.subject.configure(REQUEST);
-    expect(await refused.subject.set({ id: 'light.kitchen', on: true, brightness: null })).toBe('failed');
+    expect(await refused.subject.set({ id: 'light.kitchen', on: true, brightness: null, colour: null })).toBe('failed');
     expect(refused.called).toHaveLength(2);
   });
 

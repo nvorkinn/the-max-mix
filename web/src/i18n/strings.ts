@@ -32,6 +32,14 @@ export const STRINGS = {
 
   // The Lights tab.
   'lights.brightness': { en: 'Brightness of {name}', nb: 'Lysstyrke for {name}' },
+  'lights.colour': { en: 'Colour of {name}', nb: 'Farge på {name}' },
+  'lights.colour.warm_white': { en: 'Warm white', nb: 'Varmhvit' },
+  'lights.colour.blue': { en: 'Blue', nb: 'Blå' },
+  'lights.colour.red': { en: 'Red', nb: 'Rød' },
+  'lights.colour.green': { en: 'Green', nb: 'Grønn' },
+  'lights.colour.purple': { en: 'Purple', nb: 'Lilla' },
+  'lights.colour.yellow': { en: 'Yellow', nb: 'Gul' },
+  'lights.colour.magenta': { en: 'Magenta', nb: 'Magenta' },
   'lights.none': {
     en: 'No lights have been chosen for this screen yet.',
     nb: 'Ingen lys er valgt for denne skjermen ennå.'

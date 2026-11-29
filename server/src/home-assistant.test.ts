@@ -159,7 +159,15 @@ describe('lightState', () => {
       s: 'on',
       a: { brightness: 255, friendly_name: 'Kitchen', supported_color_modes: ['color_temp', 'xy'] }
     };
-    expect(lightState(entity)).toEqual({ on: true, brightness: 100, dimmable: true, available: true, name: 'Kitchen' });
+    expect(lightState(entity)).toEqual({
+      on: true,
+      brightness: 100,
+      dimmable: true,
+      colour: null,
+      colourful: true,
+      available: true,
+      name: 'Kitchen'
+    });
     expect(lightState({ s: 'on', a: { brightness: 1 } }).brightness).toBe(1);
   });
 
@@ -168,10 +176,24 @@ describe('lightState', () => {
       on: false,
       brightness: null,
       dimmable: false,
+      colour: null,
+      colourful: false,
       available: true,
       name: null
     });
     expect(lightState({ s: 'unavailable', a: {} }).available).toBe(false);
+  });
+
+  it('reads the colour of a light that is on: a white in color_temp mode, else its hue', () => {
+    const modes = ['color_temp', 'hs'];
+    expect(
+      lightState({ s: 'on', a: { supported_color_modes: modes, color_mode: 'color_temp', color_temp_kelvin: 2702.4 } })
+    ).toMatchObject({ colour: { kelvin: 2702 }, colourful: true });
+    expect(
+      lightState({ s: 'on', a: { supported_color_modes: modes, color_mode: 'hs', hs_color: [239.6, 99.8] } })
+    ).toMatchObject({ colour: { hue: 240, saturation: 100 } });
+    expect(lightState({ s: 'off', a: { supported_color_modes: modes, hs_color: [240, 100] } }).colour).toBeNull();
+    expect(lightState({ s: 'on', a: { supported_color_modes: ['brightness'] } }).colourful).toBe(false);
   });
 });
 

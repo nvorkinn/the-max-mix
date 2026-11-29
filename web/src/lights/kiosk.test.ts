@@ -6,7 +6,18 @@ import type { LightsStatus } from './kiosk';
 const CLIENT = { baseUrl: 'https://countdown.build', secret: 'a-device-secret' };
 const STATUS: LightsStatus = {
   state: 'ready',
-  lights: [{ id: 'light.kitchen', name: 'Worktop', on: true, brightness: 40, dimmable: true, available: true }]
+  lights: [
+    {
+      id: 'light.kitchen',
+      name: 'Worktop',
+      on: true,
+      brightness: 40,
+      dimmable: true,
+      colour: { kelvin: 2700 },
+      colourful: true,
+      available: true
+    }
+  ]
 };
 
 afterEach(() => {
@@ -19,7 +30,7 @@ describe('parseLightsStatus', () => {
     expect(parseLightsStatus({ ...STATUS, lights: [...STATUS.lights, { id: 'light.hall' }, null] })).toEqual(STATUS);
     const plain = { id: 'switch.kettle', name: 'Kettle', on: false };
     expect(parseLightsStatus({ state: 'ready', lights: [plain] })?.lights).toEqual([
-      { ...plain, brightness: null, dimmable: false, available: false }
+      { ...plain, brightness: null, dimmable: false, colour: null, colourful: false, available: false }
     ]);
   });
 
@@ -93,11 +104,16 @@ describe('setLight', () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetchMock);
     setLight('light.kitchen', false);
-    setLight('light.kitchen', true, 60);
+    setLight('light.kitchen', true, { brightness: 60 });
+    setLight('light.kitchen', true, { colour: { hue: 240, saturation: 100 } });
     const bodies = fetchMock.mock.calls.map(call => [call[0], call[1]?.body]);
     expect(bodies).toEqual([
       ['http://127.0.0.1:7341/lights/set', JSON.stringify({ id: 'light.kitchen', on: false })],
-      ['http://127.0.0.1:7341/lights/set', JSON.stringify({ id: 'light.kitchen', on: true, brightness: 60 })]
+      ['http://127.0.0.1:7341/lights/set', JSON.stringify({ id: 'light.kitchen', on: true, brightness: 60 })],
+      [
+        'http://127.0.0.1:7341/lights/set',
+        JSON.stringify({ id: 'light.kitchen', on: true, colour: { hue: 240, saturation: 100 } })
+      ]
     ]);
   });
 });

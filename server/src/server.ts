@@ -81,11 +81,12 @@
 //   Home Assistant's lights (lights.ts), the ones the kiosk's config allows; the app's origin only:
 //   POST /lights/config     {"server", "secret"}   read the kiosk's config from countdown-server for its lights: 200, the
 //                           status: {"state": "off" | "signed-out" | "connecting" | "ready" | "unreachable",
-//                           "lights": [{"id", "name", "on", "brightness", "dimmable", "available"}]}
+//                           "lights": [{"id", "name", "on", "brightness", "dimmable", "colour", "colourful", "available"}]}
 //   GET  /lights            the status
 //   GET  /lights/events     server-sent events: the status now, and again after every change
-//   POST /lights/set        {"id", "on", "brightness"?: 1-100}   switch a light: 204, 403 for one that is not allowed,
-//                           409 while not signed in, 502 when Home Assistant did not do it
+//   POST /lights/set        {"id", "on", "brightness"?: 1-100, "colour"?: {"hue", "saturation"} | {"kelvin"}}
+//                           switch a light: 204, 403 for one that is not allowed, 409 while not signed in, 502 when
+//                           Home Assistant did not do it
 //   POST /lights/sign-in    start a sign-in to Home Assistant: 200 {"url"}, its login page for the kiosk's browser to
 //                           go to (the watchdog then gives the app ten minutes to come back); 409 without lights
 //   GET  /lights/callback?code=&state=   where that login comes back to, from Home Assistant's page and so from no
