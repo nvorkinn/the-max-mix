@@ -79,7 +79,21 @@ jobs:
           key: node-modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
+      # ESLint's cache skips files whose content and config have not changed. Its type-aware rules can also depend on
+      # other files' types, which the cache does not track, so a push to main lints everything afresh and saves the
+      # cache that pull requests then start from. The key's hash covers what changes the rules or the TypeScript setup.
+      - if: matrix.check == 'lint' && github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .eslintcache
+          key: eslint-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'tsconfig*.json') }}-${{ github.run_id }}
+          restore-keys: eslint-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'tsconfig*.json') }}-
       - run: npm run ${{ matrix.check }}
+      - if: matrix.check == 'lint' && github.event_name == 'push'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .eslintcache
+          key: eslint-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'tsconfig*.json') }}-${{ github.run_id }}
 
   shellcheck:
     needs: plan
