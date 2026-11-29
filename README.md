@@ -14,6 +14,7 @@ resolution, shape or way round, so long as it is tablet-sized; phone and desktop
   - [Native Spotify Jam limitations](#native-spotify-jam-limitations)
   - [Choosing music](#choosing-music)
   - [Lyrics](#lyrics)
+  - [Messages](#messages)
   - [Debug console](#debug-console)
 - [Hosting and releases](#hosting-and-releases)
 - [Local development](#local-development)
@@ -123,6 +124,20 @@ Tapping one starts it on this tablet (or on the speaker picked under Speakers); 
 or playlist it was played from. This needs the
 `user-read-recently-played` and `playlist-read-private` scopes, so a login from before them has to sign in again in
 Settings.
+
+### Messages
+
+Friends' tablets send each other short voice and video messages. On a kiosk whose countdown-server has messages set up
+(it keeps them on its Matrix server), a **Messages** tab lists those sent to this tablet for 7 days, newest first, with a
+red badge of how many are new; the badge is read every 30 seconds. Tap one to play it full screen, which marks it heard;
+the bin deletes it on a second tap. **New message** records a **Voice** message, or a **Video** one on a kiosk with a
+camera, for up to 60 seconds (it stops by itself), plays it back, and sends it to the other tablets you tick. Nothing is
+typed anywhere. Recording or playing a message pauses the music this tablet plays.
+
+The voice comes from a USB microphone, which Chromium reads through PipeWire's Pulse server (the kiosk's Chromium policy
+allows the app the microphone without asking); a video is the camera's picture from the Pi's service
+(`/camera/stream?mode=clip`) drawn onto a canvas and recorded with it. The page records WebM itself with
+MediaRecorder (Opus, and VP8 at no more than a megabit a second), so the Pi needs nothing new.
 
 ### Lyrics
 

@@ -257,6 +257,7 @@ to `POST /log` (at most 30 lines a minute reach the journal). Both are in the jo
 | `POST /lights/sign-out`                | Forgets the sign-in to Home Assistant                                                                        |
 | `GET /camera`                          | `{"available": true}`: whether the screen has a camera (the app's origin only)                               |
 | `GET /camera/stream`                   | The camera's picture as JPEG frames while the request is open (the app's origin only)                        |
+| `GET /camera/stream?mode=clip`         | The same, 640x480 at 15 frames a second, for a video message (the Messages tab)                              |
 | `GET /wifi/status`                     | `{"ssid"}`: the network the Wi-Fi is on, or null (the app only)                                              |
 | `GET /wifi/networks`                   | The Wi-Fi networks in range, strongest first                                                                 |
 | `POST /wifi/connect`                   | Joins one (`{"ssid", "password", "hidden", "security"}`)                                                     |

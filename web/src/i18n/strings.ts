@@ -30,6 +30,77 @@ export const STRINGS = {
   'common.added': { en: 'Added', nb: 'Lagt til' },
   'common.nothing_found': { en: 'Nothing found.', nb: 'Fant ingenting.' },
 
+  // The Messages tab: voice and video clips between the friends' tablets.
+  'messages.new': { en: 'New message', nb: 'Ny melding' },
+  'messages.loading': { en: 'Loading messages…', nb: 'Henter meldinger …' },
+  'messages.empty': {
+    en: 'No messages yet. Voice and video messages sent to this tablet show here for 7 days.',
+    nb: 'Ingen meldinger ennå. Tale- og videomeldinger sendt til dette nettbrettet vises her i 7 dager.'
+  },
+  'messages.voice_from': { en: 'Voice message from {name}', nb: 'Talemelding fra {name}' },
+  'messages.video_from': { en: 'Video message from {name}', nb: 'Videomelding fra {name}' },
+  'messages.unheard': { en: 'New', nb: 'Ny' },
+  'messages.age_now': { en: 'Just now', nb: 'Akkurat nå' },
+  'messages.age_minutes': { en: '{minutes} min ago', nb: '{minutes} min siden' },
+  'messages.age_hours': {
+    en: '{hours, plural, one {# hour ago} other {# hours ago}}',
+    nb: '{hours, plural, one {# time siden} other {# timer siden}}'
+  },
+  'messages.age_days': {
+    en: '{days, plural, one {Yesterday} other {# days ago}}',
+    nb: '{days, plural, one {I går} other {# dager siden}}'
+  },
+  'messages.play': { en: 'Play', nb: 'Spill av' },
+  'messages.pause': { en: 'Pause', nb: 'Pause' },
+  'messages.delete': { en: 'Delete', nb: 'Slett' },
+  'messages.delete_from': { en: 'Delete the message from {name}', nb: 'Slett meldingen fra {name}' },
+  'messages.delete_confirm': { en: 'Tap again to delete', nb: 'Trykk igjen for å slette' },
+  'messages.loading_clip': { en: 'Loading…', nb: 'Henter …' },
+  'messages.media_failed': { en: 'This message couldn’t be loaded.', nb: 'Denne meldingen kunne ikke hentes.' },
+  'messages.choose_kind': { en: 'What would you like to send?', nb: 'Hva vil du sende?' },
+  'messages.voice': { en: 'Voice', nb: 'Tale' },
+  'messages.video': { en: 'Video', nb: 'Video' },
+  'messages.camera_picture': { en: 'What the camera sees', nb: 'Det kameraet ser' },
+  'messages.record': { en: 'Record', nb: 'Ta opp' },
+  'messages.stop': { en: 'Stop', nb: 'Stopp' },
+  'messages.left': { en: '{time} left', nb: '{time} igjen' },
+  'messages.mic_level': { en: 'Microphone level', nb: 'Mikrofonnivå' },
+  'messages.no_microphone': {
+    en: 'No microphone found. Plug one into the tablet and try again.',
+    nb: 'Fant ingen mikrofon. Koble en til nettbrettet og prøv igjen.'
+  },
+  'messages.mic_not_allowed': {
+    en: 'The tablet isn’t allowed to use the microphone.',
+    nb: 'Nettbrettet har ikke lov til å bruke mikrofonen.'
+  },
+  'messages.mic_failed': { en: 'The microphone couldn’t be started.', nb: 'Mikrofonen kunne ikke startes.' },
+  'messages.no_camera_picture': { en: 'The camera isn’t showing a picture.', nb: 'Kameraet viser ikke noe bilde.' },
+  'messages.record_again': { en: 'Record again', nb: 'Ta opp på nytt' },
+  'messages.next': { en: 'Choose who gets it', nb: 'Velg hvem som får den' },
+  'messages.choose_recipients': { en: 'Send to', nb: 'Send til' },
+  'messages.loading_tablets': { en: 'Finding the other tablets…', nb: 'Finner de andre nettbrettene …' },
+  'messages.recipients_failed': {
+    en: 'The other tablets couldn’t be found.',
+    nb: 'Fant ikke de andre nettbrettene.'
+  },
+  'messages.no_recipients': {
+    en: 'There are no other tablets to send to yet.',
+    nb: 'Det er ingen andre nettbrett å sende til ennå.'
+  },
+  'messages.pick_all': { en: 'Everyone', nb: 'Alle' },
+  'messages.pick_none': { en: 'No one', nb: 'Ingen' },
+  'messages.send': {
+    en: '{count, plural, =0 {Send} one {Send to 1 tablet} other {Send to # tablets}}',
+    nb: '{count, plural, =0 {Send} one {Send til 1 nettbrett} other {Send til # nettbrett}}'
+  },
+  'messages.sending': { en: 'Sending…', nb: 'Sender …' },
+  'messages.sent': { en: 'Sent to {names}', nb: 'Sendt til {names}' },
+  'messages.send_failed': { en: 'The message couldn’t be sent.', nb: 'Meldingen kunne ikke sendes.' },
+  'messages.send_too_big': {
+    en: 'The message is too big to send. Record a shorter one.',
+    nb: 'Meldingen er for stor til å sendes. Ta opp en kortere en.'
+  },
+
   // The Lights tab.
   'lights.brightness': { en: 'Brightness of {name}', nb: 'Lysstyrke for {name}' },
   'lights.colour': { en: 'Colour of {name}', nb: 'Farge på {name}' },
@@ -108,6 +179,11 @@ export const STRINGS = {
   'tabs.podcasts': { en: 'Podcasts', nb: 'Podkaster' },
   'tabs.dashboard': { en: 'Dashboard', nb: 'Oversikt' },
   'tabs.lights': { en: 'Lights', nb: 'Lys' },
+  'tabs.messages': { en: 'Messages', nb: 'Meldinger' },
+  'tabs.unread_messages': {
+    en: '{count, plural, one {# new message} other {# new messages}}',
+    nb: '{count, plural, one {# ny melding} other {# nye meldinger}}'
+  },
   'tabs.settings': { en: 'Settings', nb: 'Innstillinger' },
   'tabs.choose_music': { en: 'Choose music', nb: 'Velg musikk' },
   'tabs.signed_in_as': { en: 'Signed in as {name}', nb: 'Logget inn som {name}' },

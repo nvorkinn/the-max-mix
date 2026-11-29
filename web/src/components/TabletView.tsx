@@ -53,6 +53,8 @@ import {
   toThemeColour
 } from '../utils/themeColour';
 import { useLights } from '../hooks/useLights';
+import { useClipInbox } from '../hooks/useClipInbox';
+import { hasCamera as askHasCamera } from '../utils/kioskCamera';
 import { DYNAMIC_LINGER_MS, useLingers } from '../hooks/useLingers';
 import { usePodcastPlayer } from '../hooks/usePodcastPlayer';
 import { usePodcasts, usePodcastsTab } from '../hooks/usePodcasts';
@@ -71,6 +73,7 @@ import SpotifySetup from './SpotifySetup';
 import TrackQueue, { type QueueStatus } from './TrackQueue';
 import { describePlayback, PlayerProblem, type PlaybackNoticeState, type PlayerNotice } from './PlaybackNotice';
 import LightsView from './LightsView';
+import MessagesView from './MessagesView';
 import LyricsPanel from './LyricsPanel';
 import PodcastsView from './PodcastsView';
 import PanelNav from './PanelNav';
@@ -251,7 +254,9 @@ export default function TabletView() {
     if (isPlaying && !musicWasPlayingRef.current) pausePodcast();
     musicWasPlayingRef.current = isPlaying;
   }, [isPlaying, pausePodcast]);
-  const listening = isPlaying || podcastPlayer.isPlaying;
+  // A message being recorded or played (the Messages tab) keeps the kiosk on its tab and awake, as music does.
+  const [isClipBusy, setIsClipBusy] = useState(false);
+  const listening = isPlaying || podcastPlayer.isPlaying || isClipBusy;
 
   // Left alone with nothing playing, the kiosk shows the Dashboard, which dims after a while and then sleeps the chosen
   // minutes later (see useScreenSleep). The screen stays on and bright while music plays. In quiet hours it sleeps a
@@ -380,6 +385,22 @@ export default function TabletView() {
   const hasLights = lights.status !== null && lights.status.state !== 'off';
   // A kiosk whose lights were taken away while their tab was open goes back to the Dashboard.
   if (screen === 'lights' && !hasLights) setScreen('dashboard');
+  // Voice and video messages between the friends' tablets: the inbox is read every half minute for the tab's badge, on
+  // the kiosk (it needs the Pi's microphone) or a build that mocks the server. The tab is there once the server has
+  // answered that it has clips for this kiosk.
+  const clips = useClipInbox(onKiosk || import.meta.env.VITE_COUNTDOWN_CONFIG === 'mock', screen === 'messages');
+  const hasMessages = clips.available;
+  if (screen === 'messages' && !hasMessages) setScreen('dashboard');
+  // Video messages need the screen's camera, asked about each time the tab opens.
+  const [clipCamera, setClipCamera] = useState(false);
+  useEffect(() => {
+    if (screen !== 'messages' || !onKiosk) return;
+    const controller = new AbortController();
+    void askHasCamera(controller.signal).then(found => {
+      if (!controller.signal.aborted) setClipCamera(found);
+    });
+    return () => controller.abort();
+  }, [screen, onKiosk]);
   const brightness = display ? brightnessOf(display) : BRIGHTNESS_MAX;
   const changeBrightness = (percent: number) => {
     if (display) deviceConfig.save('display', { ...display, brightness: percent });
@@ -724,7 +745,9 @@ export default function TabletView() {
     // Holding the clock opens the debug console, on every tab.
     onClockHold: () => setIsDebugOpen(true),
     hasPodcasts,
-    hasLights
+    hasLights,
+    hasMessages,
+    unreadMessages: clips.unread
   };
 
   // A playback problem is listed under the tab bar's warning, and one with a fix is said in the player too, in the
@@ -901,6 +924,32 @@ export default function TabletView() {
             holidayDaysAhead={ownedConfig?.holidays?.days_ahead}
           />
         </section>
+        {hasMessages && (
+          <section
+            className="app-tab-panel on-photo"
+            role="tabpanel"
+            id={tabPanelId('messages')}
+            aria-label={translate('tabs.messages', language)}
+            hidden={screen !== 'messages'}
+          >
+            {screen === 'messages' && <TabBackdrop now={tabBar.now} />}
+            <div className="floating-bar">
+              <TabBar {...tabBar} onSearch={null} />
+            </div>
+            {screen === 'messages' && (
+              <MessagesView
+                inbox={clips}
+                hasCamera={clipCamera}
+                now={minute * 60_000}
+                onBusy={setIsClipBusy}
+                onSound={() => {
+                  pauseMusicRef.current();
+                  pausePodcast();
+                }}
+              />
+            )}
+          </section>
+        )}
         {hasLights && (
           <section
             className="app-tab-panel on-photo"
