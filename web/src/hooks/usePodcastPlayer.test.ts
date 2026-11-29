@@ -246,4 +246,45 @@ describe('usePodcastPlayer, as the audio goes', () => {
     expect(result.current.current?.episode.id).toBe(PLAYED.id);
     expect(audio().currentTime).toBe(0);
   });
+
+  it('keeps its own volume, kept across reloads, and plays at full level while something after it sets the level', () => {
+    localStorage.removeItem('maxmix.podcastVolume');
+    const first = renderHook(() => usePodcastPlayer(vi.fn()));
+    expect(first.result.current.volume).toBe(70);
+    expect(audio().volume).toBeCloseTo(0.7);
+    act(() => {
+      first.result.current.setVolume(140);
+    });
+    expect(first.result.current.volume).toBe(100);
+    act(() => {
+      first.result.current.setVolume(25.4);
+    });
+    expect(audio().volume).toBeCloseTo(0.25);
+    act(() => {
+      first.result.current.setFullLevel(true);
+    });
+    expect(audio().volume).toBe(1);
+    act(() => {
+      first.result.current.setFullLevel(false);
+    });
+    expect(audio().volume).toBeCloseTo(0.25);
+    first.unmount();
+    expect(renderHook(() => usePodcastPlayer(vi.fn())).result.current.volume).toBe(25);
+    localStorage.removeItem('maxmix.podcastVolume');
+  });
+
+  it('plays at the usual volume when storage refuses', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const { result } = renderHook(() => usePodcastPlayer(vi.fn()));
+    expect(result.current.volume).toBe(70);
+    act(() => {
+      result.current.setVolume(30);
+    });
+    expect(result.current.volume).toBe(30);
+  });
 });

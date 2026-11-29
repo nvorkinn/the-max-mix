@@ -52,6 +52,10 @@ pi-bluetooth
 rfkill
 pipewire
 wireplumber
+# The browser's sound: Chromium plays through PulseAudio, which pipewire-pulse serves from PipeWire, so the Podcasts
+# tab's episodes reach the chosen speakers as Soloist's music does (server/src/pipewire.ts). Without it Chromium finds
+# no sound server and its ALSA fallback fails.
+pipewire-pulse
 # AirPlay: PipeWire's RAOP modules find speakers over mDNS (Avahi); pw-dump and pw-link route the sound to them.
 avahi-daemon
 libpipewire-0.3-modules

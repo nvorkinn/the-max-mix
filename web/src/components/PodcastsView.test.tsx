@@ -27,6 +27,9 @@ function player(overrides: Partial<PodcastPlayer> = {}): PodcastPlayer {
     pause: vi.fn(),
     seek: vi.fn(),
     skip: vi.fn(),
+    volume: 70,
+    setVolume: vi.fn(),
+    setFullLevel: vi.fn(),
     ...overrides
   };
 }
@@ -78,6 +81,26 @@ describe('PodcastsView', () => {
     expect(screen.getByText('17:07')).toBeInTheDocument();
     expect(screen.getByText('−41:52')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+  });
+
+  it('shows where the episode plays and its volume under the player, and opens the speaker choice', () => {
+    const output = {
+      speakerLabel: 'Kitchen',
+      speakersOpen: false,
+      onOpenSpeakers: vi.fn(),
+      volume: 40,
+      onVolumeChange: vi.fn()
+    };
+    render(<PodcastsView podcasts={PODCASTS} player={player({ current: CHOICE, duration: 3539 })} output={output} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Dagsnytt 18 – 27. november in the player' }));
+    const speakers = screen.getByRole('button', { name: 'Speakers: Playing on Kitchen' });
+    expect(speakers).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(speakers);
+    expect(output.onOpenSpeakers).toHaveBeenCalledOnce();
+    const volume = screen.getByRole('slider', { name: 'Volume' });
+    expect(volume).toHaveValue('40');
+    fireEvent.change(volume, { target: { value: '65' } });
+    expect(output.onVolumeChange).toHaveBeenCalledWith(65);
   });
 
   it('plays, jumps and seeks from the player, the seek made when the finger lets go', () => {

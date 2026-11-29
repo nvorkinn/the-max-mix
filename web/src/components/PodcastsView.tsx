@@ -1,6 +1,17 @@
 import { useState } from 'react';
 import type { CSSProperties } from 'react';
-import { Check, ChevronLeft, Pause, Play, Podcast, RotateCcw, RotateCw } from 'lucide-react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronUp,
+  Pause,
+  Play,
+  Podcast,
+  RotateCcw,
+  RotateCw,
+  Speaker,
+  Volume2
+} from 'lucide-react';
 import type { PodcastShow, StoredPodcasts } from 'countdown-api';
 import { BACK_S, FORWARD_S } from '../hooks/usePodcastPlayer';
 import type { PodcastPlayer } from '../hooks/usePodcastPlayer';
@@ -134,8 +145,58 @@ function ShowEpisodes({
   );
 }
 
+/** Where the episodes play and how loud, as the Spotify player shows them; TabletView's speakers and volume. */
+export interface PodcastOutput {
+  /** The speakers chosen, as the Spotify player names them. */
+  speakerLabel: string;
+  speakersOpen: boolean;
+  onOpenSpeakers: () => void;
+  /** 0 to 100. */
+  volume: number;
+  onVolumeChange: (volume: number) => void;
+}
+
+/** The speakers an episode plays on, opening the speaker choice, and its volume. */
+function OutputRow({ output }: Readonly<{ output: PodcastOutput }>) {
+  const t = useT();
+  const state = t('player.playing_on', { device: output.speakerLabel });
+  return (
+    <div className="podcast-output">
+      <button
+        type="button"
+        className={`player-device podcast-device${output.speakersOpen ? ' is-open' : ''}`}
+        onClick={output.onOpenSpeakers}
+        aria-haspopup="dialog"
+        aria-expanded={output.speakersOpen}
+        aria-label={t('player.speakers', { state })}
+      >
+        <Speaker size={18} aria-hidden="true" />
+        <span>{output.speakerLabel}</span>
+        <ChevronUp size={16} className="player-device-chevron" aria-hidden="true" />
+      </button>
+      <label className="volume-control podcast-volume">
+        <Volume2 size={20} aria-hidden="true" />
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={output.volume}
+          aria-label={t('player.volume')}
+          onChange={event => output.onVolumeChange(Number(event.target.value))}
+          className="range-control volume-range"
+          style={{ '--range-progress': `${output.volume}%` } as CSSProperties}
+        />
+      </label>
+    </div>
+  );
+}
+
 /** The episode playing: its picture, a scrubbable position and large controls. */
-function Player({ player, onBack }: Readonly<{ player: PodcastPlayer; onBack: () => void }>) {
+function Player({
+  player,
+  output,
+  onBack
+}: Readonly<{ player: PodcastPlayer; output: PodcastOutput | undefined; onBack: () => void }>) {
   const t = useT();
   // While a finger drags the position, it shows where it would go; the seek is made when it lets go.
   const [scrub, setScrub] = useState<number | null>(null);
@@ -223,6 +284,7 @@ function Player({ player, onBack }: Readonly<{ player: PodcastPlayer; onBack: ()
               <span aria-hidden="true">{FORWARD_S}</span>
             </button>
           </div>
+          {output && <OutputRow output={output} />}
         </div>
       </div>
     </div>
@@ -272,8 +334,9 @@ function MiniPlayer({ player, onExpand }: Readonly<{ player: PodcastPlayer; onEx
  */
 export default function PodcastsView({
   podcasts,
-  player
-}: Readonly<{ podcasts: StoredPodcasts | null; player: PodcastPlayer }>) {
+  player,
+  output
+}: Readonly<{ podcasts: StoredPodcasts | null; player: PodcastPlayer; output?: PodcastOutput }>) {
   type Page = { kind: 'home' } | { kind: 'show'; showId: string } | { kind: 'player' };
   const [page, setPage] = useState<Page>({ kind: 'home' });
   const shows = podcasts?.shows ?? [];
@@ -290,6 +353,7 @@ export default function PodcastsView({
     content = (
       <Player
         player={player}
+        output={output}
         onBack={() => (backTo && shows.some(s => s.id === backTo) ? setPage({ kind: 'show', showId: backTo }) : home())}
       />
     );

@@ -81,6 +81,7 @@ import SpeakersView from './SpeakersView';
 import MusicPicker from './MusicPicker';
 import DebugConsole from './DebugConsole';
 import SleepScreen from './SleepScreen';
+import PodcastSpeakersSheet from './PodcastSpeakersSheet';
 import PairPhoneSheet from './PairPhoneSheet';
 import { tabPanelId } from './AppTabs';
 import DashboardScreen from './DashboardScreen';
@@ -632,9 +633,11 @@ export default function TabletView() {
   };
   const speakersShown = panel.view === 'speakers';
   const chooseSpeaker = () => showPanel('speakers');
+  // The Podcasts player opens the same speaker choice in a sheet of its own.
+  const [podcastSpeakersOpen, setPodcastSpeakersOpen] = useState(false);
   const speakers = useSpeakerSelection({
     onKiosk,
-    open: speakersShown && !needsConnection,
+    open: (speakersShown || podcastSpeakersOpen) && !needsConnection,
     browserDeviceId: browserDeviceId ?? null,
     playingDeviceId: playbackState?.device?.id ?? null,
     sonosName: sonos.name ?? null,
@@ -646,6 +649,18 @@ export default function TabletView() {
   // While Sonos rooms play along with this tablet, its slider moves their volume (useAlongVolume).
   const along = useAlongVolume(onKiosk && !followingSonos ? speakers.alongRoom : null);
   const alongVolume = along.volume;
+  // As Soloist's, an episode plays at full level while Sonos rooms play along, and the slider moves their volume.
+  const setPodcastFullLevel = podcastPlayer.setFullLevel;
+  useEffect(() => {
+    setPodcastFullLevel(alongVolume !== null);
+  }, [alongVolume, setPodcastFullLevel]);
+  const podcastOutput = {
+    speakerLabel: playingOnLabel(speakers.playingOn, language),
+    speakersOpen: podcastSpeakersOpen,
+    onOpenSpeakers: () => setPodcastSpeakersOpen(true),
+    volume: alongVolume ?? podcastPlayer.volume,
+    onVolumeChange: (vol: number) => (alongVolume === null ? podcastPlayer.setVolume(vol) : along.setVolume(vol))
+  };
   const playerPlayback =
     alongVolume !== null && shownPlayback?.device
       ? { ...shownPlayback, device: { ...shownPlayback.device, volume_percent: alongVolume, supports_volume: true } }
@@ -853,7 +868,17 @@ export default function TabletView() {
             <div className="floating-bar">
               <TabBar {...tabBar} onSearch={null} />
             </div>
-            {screen === 'podcasts' && <PodcastsView podcasts={podcasts} player={podcastPlayer} />}
+            {screen === 'podcasts' && (
+              <PodcastsView podcasts={podcasts} player={podcastPlayer} output={podcastOutput} />
+            )}
+            {screen === 'podcasts' && podcastSpeakersOpen && (
+              <PodcastSpeakersSheet
+                selection={speakers}
+                onKiosk={onKiosk}
+                browserDeviceId={browserDeviceId ?? null}
+                onClose={() => setPodcastSpeakersOpen(false)}
+              />
+            )}
           </section>
         )}
         <section
