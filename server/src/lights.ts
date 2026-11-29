@@ -116,7 +116,7 @@ const isWhole = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 
 /** A colour as the app sends it, or null when it is not one (hue 0 to 360, saturation 0 to 100, 1000 to 12000 K). */
-export function validColour(value: unknown): LightColour | null {
+function validColour(value: unknown): LightColour | null {
   if (typeof value !== 'object' || value === null) return null;
   const { hue, saturation, kelvin } = value as Record<string, unknown>;
   if (kelvin !== undefined) return hue === undefined && isWhole(kelvin, 1000, 12_000) ? { kelvin } : null;
