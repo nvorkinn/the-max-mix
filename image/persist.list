@@ -33,3 +33,6 @@ dir  /var/lib/systemd/timers                 timers
 # The last time the clock was set: the Pi 4 has no clock of its own, and without it boots in the past until it reaches
 # a time server.
 dir  /var/lib/systemd/timesync               timesync
+# The time zone: /etc/localtime and /etc/timezone link into this folder, which kiosk-server changes to the config's zone
+# (server/src/timezone.ts); the image's is Europe/London
+dir  /etc/the-max-mix/zone                   timezone

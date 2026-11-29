@@ -127,15 +127,25 @@ export interface WeatherProps {
   days: DayForecast[];
 }
 
+/** The scale temperatures are given in: Celsius, as the forecast has them, or Fahrenheit, as the US reads them. */
+export type TemperatureUnit = 'celsius' | 'fahrenheit';
+
+/** A temperature in degrees Celsius in `unit`, whole: converted before it is rounded, so it is never a degree out. */
+export function wholeDegrees(celsius: number, unit: TemperatureUnit): number {
+  return Math.round(unit === 'fahrenheit' ? (celsius * 9) / 5 + 32 : celsius);
+}
+
 /**
- * The weather block's views and the outlook's days at `now`, in `language`, or null when the forecast is missing or
- * can't be read.
+ * The weather block's views and the outlook's days at `now`, in `language`, with the temperatures in `unit`, or null
+ * when the forecast is missing or can't be read.
  */
 export function toWeather(
   answer: DeviceWeather | null,
   now: Date,
-  language: Language = DEFAULT_LANGUAGE
+  language: Language = DEFAULT_LANGUAGE,
+  unit: TemperatureUnit = 'celsius'
 ): WeatherProps | null {
+  const degrees = (celsius: number) => wholeDegrees(celsius, unit);
   const stored = answer?.forecast;
   if (!stored) return null;
   const fields = readFields(stored.forecast);
@@ -169,7 +179,7 @@ export function toWeather(
   const views: WeatherView[] = [];
   const toForecast = (hour: Hour): HourForecast => ({
     time: `${hour.local.slice(0, 13)}:00:00${offsetText(fields.utc_offset_seconds)}`,
-    temperature: Math.round(hour.temperature),
+    temperature: degrees(hour.temperature),
     sky: hour.sky,
     isDay: isDay(hour)
   });
@@ -179,7 +189,7 @@ export function toWeather(
   const trend = ahead.filter(hour => localHour(hour) % TREND_STEP === 0).slice(0, TREND_HOURS);
   views.push({
     period: 'now',
-    temperature: Math.round(fields.current.temperature),
+    temperature: degrees(fields.current.temperature),
     sky: nowSky,
     isDay: isDay({ at: nowMs, local: fields.current.time, temperature: 0, code: 0, sky: nowSky }),
     condition: conditionFor(fields.current.weather_code, language),
@@ -194,7 +204,7 @@ export function toWeather(
   if (tomorrowHigh !== undefined && tomorrowCode !== undefined) {
     views.push({
       period: 'tomorrow',
-      temperature: Math.round(tomorrowHigh),
+      temperature: degrees(tomorrowHigh),
       sky: skyFor(tomorrowCode),
       condition: conditionFor(tomorrowCode, language),
       hours: hours
@@ -211,7 +221,7 @@ export function toWeather(
     const low = fields.daily.temperature_min[index];
     const code = fields.daily.weather_code[index];
     if (high === undefined || low === undefined || code === undefined) break;
-    days.push({ date, high: Math.round(high), low: Math.round(low), sky: skyFor(code) });
+    days.push({ date, high: degrees(high), low: degrees(low), sky: skyFor(code) });
   }
   return { views, days };
 }

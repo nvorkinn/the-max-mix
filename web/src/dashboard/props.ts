@@ -57,7 +57,7 @@ export type WeatherPeriod = 'now' | 'tomorrow';
 /** @public One view of the weather block. */
 export interface WeatherView {
   period: WeatherPeriod;
-  /** Degrees Celsius, whole: now's temperature; tomorrow's high. */
+  /** Whole degrees, Celsius or (in the US) Fahrenheit: now's temperature; tomorrow's high. */
   temperature: number;
   sky: Sky;
   /** Whether its sky is drawn by day (a sun) or by night (a moon); by day when left out. */
@@ -84,7 +84,7 @@ export interface OutlookProps {
 export interface HourForecast {
   /** The start of the hour, as an ISO time in the place's offset. */
   time: string;
-  /** Degrees Celsius, whole. */
+  /** Whole degrees, Celsius or (in the US) Fahrenheit. */
   temperature: number;
   sky: Sky;
   isDay: boolean;
@@ -94,7 +94,7 @@ export interface HourForecast {
 export interface DayForecast {
   /** The place's date, "2026-11-20". */
   date: string;
-  /** Degrees Celsius, whole. */
+  /** Whole degrees, Celsius or (in the US) Fahrenheit. */
   high: number;
   low: number;
   sky: Sky;
@@ -173,11 +173,12 @@ export interface Departure extends DepartureBase {
 }
 
 /**
- * @public The network a stop belongs to, which heads its board with its mark (TfL's roundel, Ruter's hash) and picks
- * how its lines are drawn: TfL's Tube lines as lettered squares in their colours and its buses as red route numbers; Norway's (Entur's)
- * lines as route numbers coloured by mode.
+ * @public The network a stop belongs to, which heads its board with its mark (TfL's roundel, Ruter's hash, a train for
+ * New York's subway) and picks how its lines are drawn: TfL's Tube lines as lettered squares in their colours and its
+ * buses as red route numbers; Norway's (Entur's) lines as route numbers coloured by mode; the MTA's subway lines as
+ * round bullets in their trunk line's colour.
  */
-export type Network = 'tfl' | 'entur';
+export type Network = 'tfl' | 'entur' | 'mta';
 
 /** @public A stop's board: its next departures, whatever their modes, soonest first. */
 export interface StopBoardProps {

@@ -72,12 +72,12 @@ export const STRINGS = {
     nb: 'Bestemmer de lokale oppslagene på oppslagstavlen.'
   },
   'general.postcode_hint': {
-    en: 'A UK or Norwegian postcode. Leave it empty for none.',
-    nb: 'Et norsk eller britisk postnummer. La feltet stå tomt for ingen.'
+    en: 'A UK or Norwegian postcode, or a US ZIP code. Leave it empty for none.',
+    nb: 'Et norsk eller britisk postnummer, eller et amerikansk ZIP-nummer. La feltet stå tomt for ingen.'
   },
   'general.postcode_wrong': {
-    en: 'Enter a UK or Norwegian postcode.',
-    nb: 'Skriv et norsk eller britisk postnummer.'
+    en: 'Enter a UK or Norwegian postcode, or a US ZIP code.',
+    nb: 'Skriv et norsk eller britisk postnummer, eller et amerikansk ZIP-nummer.'
   },
   'general.locating': { en: 'Locating...', nb: 'Finner posisjonen...' },
   'general.current_location': { en: 'Current location', nb: 'Nåværende posisjon' },
@@ -100,6 +100,7 @@ export const STRINGS = {
   'quiet.now_awake': { en: 'awake now, at {time}', nb: 'våken nå, klokken {time}' },
   'country.GB': { en: 'United Kingdom', nb: 'Storbritannia' },
   'country.NO': { en: 'Norway', nb: 'Norge' },
+  'country.US': { en: 'United States', nb: 'USA' },
 
   // The tab bar.
   'tabs.screens': { en: 'Screens', nb: 'Skjermer' },
@@ -210,6 +211,13 @@ export const STRINGS = {
     en: '{weeks, plural, one {# week before} other {# weeks before}}',
     nb: '{weeks, plural, one {# uke før} other {# uker før}}'
   },
+  // The US's federal holidays on the notice board, which the kiosk works out itself (dashboard/notices.ts usHolidays):
+  // countdown-api's catalog names only Norway's.
+  'us_holiday.name': {
+    en: "{holiday, select, new_year {New Year's Day} mlk_day {Martin Luther King Jr. Day} presidents_day {Presidents' Day} memorial_day {Memorial Day} juneteenth {Juneteenth} independence_day {Independence Day} labor_day {Labor Day} columbus_day {Columbus Day} veterans_day {Veterans Day} thanksgiving {Thanksgiving Day} christmas_day {Christmas Day} other {Federal holiday}}",
+    nb: '{holiday, select, new_year {Nyttårsdag} mlk_day {Martin Luther King-dagen} presidents_day {Presidentdagen} memorial_day {Memorial Day} juneteenth {Juneteenth} independence_day {Uavhengighetsdagen} labor_day {Labor Day} columbus_day {Columbusdagen} veterans_day {Veterandagen} thanksgiving {Thanksgiving} christmas_day {1. juledag} other {Føderal helligdag}}'
+  },
+  'us_holiday.observed': { en: '{name}, observed {day}', nb: '{name}, fridag {day}' },
   'parcels.arriving_by': { en: 'Arriving by', nb: 'Kommer innen' },
   'parcels.today': { en: 'Today', nb: 'I dag' },
   'parcels.tomorrow': { en: 'Tomorrow', nb: 'I morgen' },

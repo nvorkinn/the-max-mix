@@ -75,6 +75,46 @@ export const LINE_COLOURS: Record<string, readonly [background: string, text: st
 };
 export const FALLBACK_LINE_COLOURS: readonly [string, string] = ['#3a4252', '#fff'];
 
+// cspell:ignore BDFM NQRW
+/** The MTA's trunk line colours and the text that reads on each, as New York's subway signs them. */
+const MTA_TRUNKS: readonly (readonly [lines: readonly string[], background: string, text: string])[] = [
+  [['1', '2', '3'], '#EE352E', '#fff'],
+  [['4', '5', '6'], '#00933C', '#fff'],
+  [['7'], '#B933AD', '#fff'],
+  [['A', 'C', 'E'], '#0039A6', '#fff'],
+  [['B', 'D', 'F', 'M'], '#FF6319', '#fff'],
+  [['G'], '#6CBE45', '#fff'],
+  [['J', 'Z'], '#996633', '#fff'],
+  [['L'], '#A7A9AC', '#fff'],
+  [['N', 'Q', 'R', 'W'], '#FCCC0A', '#000'],
+  [['S'], '#808183', '#fff']
+];
+/**
+ * New York's subway lines' colours and the text that reads on each, by the line as its bullet writes it ("A", "6",
+ * "S", "SIR"; mtaBullet): each line its trunk's, the shuttles grey and the Staten Island Railway blue.
+ */
+export const MTA_LINE_COLOURS: Readonly<Record<string, readonly [background: string, text: string]>> = {
+  ...Object.fromEntries(
+    MTA_TRUNKS.flatMap(([lines, background, text]) => lines.map(line => [line, [background, text] as const]))
+  ),
+  SIR: ['#0039A6', '#fff']
+};
+
+// GTFS's route ids that aren't their bullet's: the shuttles (42 St, Franklin Av and Rockaway Park) are all S, and the
+// Staten Island Railway is SIR.
+const MTA_ROUTE_BULLETS: Readonly<Record<string, string>> = { GS: 'S', FS: 'S', H: 'S', SI: 'SIR' };
+
+/**
+ * A GTFS route id as New York's subway signs it ("6X" is the 6's express, in a diamond; "GS" the shuttle, S): the
+ * bullet's text, and whether it is an express's diamond rather than a circle.
+ */
+export function mtaBullet(route: string): { text: string; express: boolean } {
+  const known = MTA_ROUTE_BULLETS[route];
+  if (known) return { text: known, express: false };
+  const express = /^[0-9A-Z]X$/.exec(route);
+  return express ? { text: route.charAt(0), express: true } : { text: route, express: false };
+}
+
 /**
  * The lines whose first letter wouldn't name them, by TfL's line id: the DLR by its own name, the two "& City" lines by
  * TfL's short forms, and the Overground lines that share a letter (and its orange) by their first few.

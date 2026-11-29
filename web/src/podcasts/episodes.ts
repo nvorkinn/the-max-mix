@@ -3,7 +3,7 @@
 
 import type { PodcastEpisode, PodcastProgress, PodcastShow, StoredPodcasts } from 'countdown-api';
 import type { Language } from '../i18n/language';
-import { LOCALES } from '../i18n/language';
+import { localeOf } from '../i18n/language';
 
 /** One episode with the show it is from. */
 export interface ShowEpisode {
@@ -60,7 +60,7 @@ export function formatLength(seconds: number, language: Language): string {
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   const unit = (value: number, name: 'hour' | 'minute') =>
-    new Intl.NumberFormat(LOCALES[language], { style: 'unit', unit: name, unitDisplay: 'short' }).format(value);
+    new Intl.NumberFormat(localeOf(language), { style: 'unit', unit: name, unitDisplay: 'short' }).format(value);
   if (hours === 0) return unit(minutes, 'minute');
   return minutes === 0 ? unit(hours, 'hour') : `${unit(hours, 'hour')} ${unit(minutes, 'minute')}`;
 }
@@ -69,7 +69,7 @@ export function formatLength(seconds: number, language: Language): string {
 export function formatDay(iso: string, language: Language, now: Date = new Date()): string {
   const day = new Date(iso);
   const sameYear = day.getFullYear() === now.getFullYear();
-  return new Intl.DateTimeFormat(LOCALES[language], {
+  return new Intl.DateTimeFormat(localeOf(language), {
     day: 'numeric',
     month: 'short',
     ...(!sameYear && { year: 'numeric' })

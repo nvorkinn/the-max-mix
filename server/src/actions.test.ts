@@ -13,11 +13,13 @@ describe('perform', () => {
     await perform('reboot', { run });
     await perform('reset', { run });
     await perform('wake', { run });
+    await perform('session', { run });
     expect(commands).toEqual([
       ['/usr/bin/systemctl', 'start', '--no-block', 'kiosk-restart.service'],
       ['/usr/bin/systemctl', 'reboot'],
       ['/usr/bin/systemctl', 'start', '--no-block', 'kiosk-reset.service'],
-      ['/usr/local/bin/kiosk-display', 'on']
+      ['/usr/local/bin/kiosk-display', 'on'],
+      ['/usr/bin/systemctl', 'restart', '--no-block', 'kiosk.service']
     ]);
   });
 });

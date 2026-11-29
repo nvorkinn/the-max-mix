@@ -2,19 +2,22 @@
 // The Dashboard's notice board, from countdown-server: GET /api/devices/notices (countdown-api's getNotices), with the
 // device secret. The server hands over what its providers stored for the device (TfL's line statuses and station
 // disruptions at its stops and its road disruptions, the Met Office's and the Environment Agency's warnings for a UK
-// postcode, GOV.UK's bank holidays, MET Norway's warnings and the household's bin collection days for a Norwegian one) as the providers had it, and the kiosk
-// makes the notices from it here, as the e-paper renderer does when it draws: a headline and one short line each, with
-// the provider's own text kept for a tap, so the times are said as of now and in the kiosk's clock format. Norway's
-// public holidays and the clocks changing need no data: they are worked out here. Which of it is worth a notice, how
-// much each matters, and the words (messages.ts), are the e-paper screens' too. A build that sets
-// VITE_COUNTDOWN_CONFIG=mock gets made-up notices instead.
+// postcode, GOV.UK's bank holidays, MET Norway's warnings and the household's bin collection days for a Norwegian one,
+// the MTA's subway alerts at its New York stations and the National Weather Service's alerts for a US ZIP code) as the
+// providers had it, and the kiosk makes the notices from it here, as the e-paper renderer does when it draws: a
+// headline and one short line each, with the provider's own text kept for a tap, so the times are said as of now and in
+// the kiosk's clock format. Norway's public holidays, the US's federal ones and the clocks changing need no data: they
+// are worked out here. Which of it is worth a notice, how much each matters, and the words (messages.ts), are the
+// e-paper screens' too. A build that sets VITE_COUNTDOWN_CONFIG=mock gets made-up notices instead.
 
 import type {
   BankHoliday,
   DeviceNotices,
   FloodWarning,
   MetOfficeFeedItem,
+  MtaAlert,
   NoticeShort,
+  NwsAlert,
   StoredBinCollections,
   TouchscreenHolidays
 } from 'countdown-api';
@@ -26,7 +29,9 @@ import { errorMessage } from '../utils/errorMessage';
 import type { ClockFormat } from '../utils/clockFormat';
 import { formatClockTime } from '../utils/clockFormat';
 import type { Language } from '../i18n/language';
-import { DEFAULT_LANGUAGE, LOCALES } from '../i18n/language';
+import { DEFAULT_LANGUAGE, localeOf } from '../i18n/language';
+import { translate } from '../i18n/translate';
+import { mtaBullet } from '../components/dashboard/icons';
 import type { Notice } from './data';
 import { say } from './messages';
 import { parcelNotices } from './parcels';
@@ -71,14 +76,14 @@ function dayName(day: Date, now: Date, language: Language): string {
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   return sameDay(day, tomorrow)
     ? say('notice.day.tomorrow', {}, language)
-    : day.toLocaleDateString(LOCALES[language], { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+    : day.toLocaleDateString(localeOf(language), { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 }
 
 /** A day within the week as its weekday ("Sat"), further off as its date ("4 Oct"). */
 function shortDay(day: Date, now: Date, language: Language): string {
   const days = (day.getTime() - now.getTime()) / DAY;
   return day.toLocaleDateString(
-    LOCALES[language],
+    localeOf(language),
     days < 6 ? { weekday: 'short' } : { day: 'numeric', month: 'short' }
   );
 }
@@ -675,6 +680,207 @@ export function norwegianHolidayNotices(
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// The US's federal holidays, worked out here too: each on its date or its weekday of the month, and the day off it
+// gives when its date falls at a weekend (the Friday before a Saturday, the Monday after a Sunday).
+
+/** A federal holiday: its day, and the weekday it is observed on (the same day, unless that is at a weekend). */
+export interface UsHoliday {
+  day: Date;
+  observed: Date;
+  /** Its key in us_holiday.name. */
+  holiday: string;
+}
+
+/** The `nth` `weekday` (0 is Sunday) of `month` (0 is January) in `year`; a negative `nth` counts from the month's end. */
+function nthWeekday(year: number, month: number, weekday: number, nth: number): Date {
+  if (nth < 0) {
+    const last = new Date(year, month + 1, 0);
+    return new Date(year, month, last.getDate() - ((last.getDay() - weekday + 7) % 7) + (nth + 1) * 7);
+  }
+  const first = new Date(year, month, 1);
+  return new Date(year, month, 1 + ((weekday - first.getDay() + 7) % 7) + (nth - 1) * 7);
+}
+
+/** Days from a Sunday (0) or a Saturday (6) to the weekday it is observed on. */
+const WEEKEND_SHIFT: Readonly<Record<number, number>> = { 0: 1, 6: -1 };
+
+/** The weekday a fixed-date holiday is observed on: a Saturday's on the Friday before, a Sunday's on the Monday after. */
+function observedOn(day: Date): Date {
+  const shift = WEEKEND_SHIFT[day.getDay()] ?? 0;
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + shift);
+}
+
+const [MONDAY, THURSDAY] = [1, 4];
+
+/**
+ * The US's eleven federal holidays in `year` (5 U.S.C. 6103), in date order, each with the day it is observed. New
+ * Year's Day on a Saturday is observed on the Friday before, in the year before.
+ */
+export function usHolidays(year: number): UsHoliday[] {
+  const fixed = (month: number, date: number, holiday: string): UsHoliday => {
+    const day = new Date(year, month, date);
+    return { day, observed: observedOn(day), holiday };
+  };
+  const weekday = (month: number, nth: number, day: number, holiday: string): UsHoliday => {
+    const date = nthWeekday(year, month, day, nth);
+    return { day: date, observed: date, holiday };
+  };
+  return [
+    fixed(0, 1, 'new_year'),
+    weekday(0, 3, MONDAY, 'mlk_day'),
+    weekday(1, 3, MONDAY, 'presidents_day'),
+    weekday(4, -1, MONDAY, 'memorial_day'),
+    fixed(5, 19, 'juneteenth'),
+    fixed(6, 4, 'independence_day'),
+    weekday(8, 1, MONDAY, 'labor_day'),
+    weekday(9, 2, MONDAY, 'columbus_day'),
+    fixed(10, 11, 'veterans_day'),
+    weekday(10, 4, THURSDAY, 'thanksgiving'),
+    fixed(11, 25, 'christmas_day')
+  ];
+}
+
+/**
+ * The next US federal holiday from today, if it, or the day it is observed, is at most `daysAhead` days away: said on
+ * its own day, with the day off where that is another ("Independence Day, observed Fri 3 Jul").
+ */
+export function usHolidayNotices(
+  now: Date,
+  language: Language = DEFAULT_LANGUAGE,
+  daysAhead = DEFAULT_HOLIDAY_DAYS_AHEAD
+): Notice[] {
+  const today = daysAfter(now, 0);
+  const last = daysAfter(now, daysAhead);
+  const within = (day: Date) => day >= today && day <= last;
+  const next = [now.getFullYear(), now.getFullYear() + 1]
+    .flatMap(year => usHolidays(year))
+    .find(({ day, observed }) => within(day) || within(observed));
+  if (!next) return [];
+  const name = translate('us_holiday.name', language, { holiday: next.holiday });
+  const observed = sameDay(next.day, next.observed)
+    ? name
+    : translate('us_holiday.observed', language, { name, day: dayName(next.observed, now, language) });
+  return [
+    {
+      id: `holiday:${localDay(next.day)}`,
+      kind: 'holiday',
+      severity: 'info',
+      title: say('notice.holiday.public_title', {}, language),
+      summary: say('notice.holiday.summary', { when: dayName(next.day, now, language), name }, language),
+      detail: observed
+    }
+  ];
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The National Weather Service's alerts for a US ZIP code's point (v1:notices:nws:<zip>), as countdown's NWS provider
+// keeps them.
+
+// The NWS's severities: extreme and severe (warnings) are red; moderate (most advisories and watches) a disruption;
+// minor and unknown (statements) only said.
+const NWS_SEVERITY: Readonly<Record<NwsAlert['severity'], Severity>> = {
+  Extreme: 'severe',
+  Severe: 'severe',
+  Moderate: 'minor',
+  Minor: 'info',
+  Unknown: 'info'
+};
+
+/**
+ * The notices for the NWS's alerts that haven't ended at `now`: the event and when it applies, with the NWS's own
+ * words kept for a tap.
+ */
+export function nwsNotices(
+  alerts: readonly NwsAlert[],
+  now: Date,
+  clockFormat: ClockFormat,
+  language: Language = DEFAULT_LANGUAGE
+): Notice[] {
+  const notices: Notice[] = [];
+  for (const alert of alerts) {
+    const event = squash(alert.event);
+    const to = alert.ends ?? alert.expires;
+    const starts = alert.onset ? new Date(alert.onset) : null;
+    const ends = to ? new Date(to) : null;
+    if (!event || (ends && ends < now)) continue;
+    const said = [alert.headline, alert.description, alert.instruction].map(part => squash(part)).filter(Boolean);
+    notices.push({
+      id: `nws:${alert.id}`,
+      kind: 'weather',
+      severity: NWS_SEVERITY[alert.severity],
+      title: say('notice.weather.title', {}, language),
+      summary: joined(event, sayWhen(starts, ends, now, clockFormat, language)),
+      detail: said.length > 0 ? said.join(' ') : event
+    });
+  }
+  return notices;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The MTA's subway service alerts (v1:notices:mta-alerts), which the server has already narrowed to those about the
+// kiosk's stations and their lines.
+
+// The MTA's alert types worth a notice, how bad each is, and its key in the catalog's notice.line.status where it has
+// one (any other is said in the MTA's own words in English). Planned works only where a line or part of it doesn't run,
+// or trains skip stops, while they are in force; extra service, schedules and station notices aren't worth one.
+const MTA_ALERTS = new Map<string, readonly [Severity, string | null]>([
+  ['Suspended', ['severe', 'suspended']],
+  ['Part Suspended', ['minor', 'part_suspended']],
+  ['Severe Delays', ['minor', 'severe_delays']],
+  ['Delays', ['minor', null]],
+  ['Some Delays', ['info', null]],
+  ['Slow Speeds', ['info', null]],
+  ['Reduced Service', ['info', null]],
+  ['Trains Rerouted', ['info', null]],
+  ['Stops Skipped', ['info', null]],
+  ['Express to Local', ['info', null]],
+  ['Planned - Suspended', ['planned', 'closed']],
+  ['Planned - Part Suspended', ['planned', 'part_closed']],
+  ['Planned - Stops Skipped', ['planned', null]]
+]);
+
+/** Whether an alert's active periods (either end open) include `now`; one with none always is. */
+function activeAt(periods: MtaAlert['active_periods'], now: Date): boolean {
+  if (periods.length === 0) return true;
+  const time = now.getTime();
+  return periods.some(({ start, end }) => (!start || Date.parse(start) <= time) && (!end || time <= Date.parse(end)));
+}
+
+/**
+ * The notices for the MTA's alerts worth one and in force at `now`, as TfL's line statuses are said: "A, C: Delays"
+ * over the MTA's headline, with its description kept for a tap.
+ */
+export function mtaAlertNotices(
+  alerts: readonly MtaAlert[],
+  now: Date,
+  language: Language = DEFAULT_LANGUAGE
+): Notice[] {
+  const notices: Notice[] = [];
+  for (const alert of alerts) {
+    const type = squash(alert.alert_type);
+    const known = MTA_ALERTS.get(type);
+    if (!known || !activeAt(alert.active_periods, now)) continue;
+    const [severity, key] = known;
+    const lines = [...new Set(alert.route_ids.map(route => mtaBullet(route).text))];
+    const status =
+      key || language !== 'en'
+        ? say('notice.line.status', { status: key ?? 'other' }, language)
+        : type.replace(/^Planned - /, '');
+    const header = squash(alert.header_text);
+    const label = say('notice.line.label', { mode: 'subway', count: lines.length, lines: lines.join(', ') }, language);
+    notices.push({
+      id: `mta:${alert.id}`,
+      kind: severity === 'planned' ? 'closure' : 'delays',
+      severity,
+      title: lines.length > 0 ? say('notice.line.title', { label, status }, language) : status,
+      summary: header ? headline(header) : status,
+      detail: squash(alert.description_text) || header || status
+    });
+  }
+  return notices;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // A Norwegian household's bin collection days (Binable's, from countdown's bins provider).
 
 /** The next bin collection is mentioned this many days ahead, as on the e-paper screens: within the week. */
@@ -776,7 +982,7 @@ export function clockChangeNotices(
   const at = formatClockTime(new Date(change.getTime() + before), clockFormat, 'UTC');
   const day = zoneDate(change.getTime() - 1, timeZone);
   const tonight = [0, 1].some(days => zoneDate(now.getTime(), timeZone, days).getTime() === day.getTime());
-  const date = day.toLocaleDateString(LOCALES[language], {
+  const date = day.toLocaleDateString(localeOf(language), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -803,8 +1009,8 @@ export function clockChangeNotices(
 
 /**
  * The notice board's notices from what countdown-server gave, as of `now`, worst first, then as the e-paper screens
- * rank them: the lines and the stations before the weather, the floods and the roads, before the clocks changing, the
- * holidays and the bins, before the parcels. Only the parcels and the clocks changing while the board has no postcode (an older
+ * rank them: the lines (TfL's and the MTA's) and the stations before the weather, the floods and the roads, before the
+ * clocks changing, the holidays and the bins, before the parcels. Only the parcels and the clocks changing while the board has no postcode (an older
  * countdown-server sends none). The next holiday shows from `holidayDaysAhead` days before it.
  */
 export function boardNotices(
@@ -837,10 +1043,13 @@ export function boardNotices(
   }
   const roads = (device.tfl_roads?.disruptions ?? []) as unknown as TflRoadDisruption[];
   const norwegian = device.country === 'NO';
+  const us = device.country === 'US';
   const events = device.bank_holidays?.divisions[divisionOf(device.postcode)]?.events ?? [];
   const notices = [
     ...lineNotices(lines, now, clockFormat, shorts, language),
     ...stationNotices(points, now, pointShorts, language),
+    // An older countdown-server leaves the MTA's and the NWS's alerts out.
+    ...mtaAlertNotices(device.mta_alerts?.alerts ?? [], now, language),
     ...weatherNotices(device.met_office?.items ?? [], now, clockFormat, language),
     // An older countdown-server leaves the floods and MetAlerts out.
     ...floodNotices(device.floods?.floods.items ?? [], language),
@@ -851,8 +1060,10 @@ export function boardNotices(
       clockFormat,
       language
     ),
+    ...(us ? nwsNotices(device.nws?.alerts ?? [], now, clockFormat, language) : []),
     ...clocks,
     ...(device.country === 'GB' ? holidayNotices(events, now, language, holidayDaysAhead) : []),
+    ...(us ? usHolidayNotices(now, language, holidayDaysAhead) : []),
     ...(norwegian ? norwegianHolidayNotices(now, language, holidayDaysAhead) : []),
     // An older countdown-server leaves the bins out.
     ...(norwegian ? binNotices(device.bins, now, language) : []),
@@ -939,6 +1150,8 @@ export function mockDeviceNotices(now: Date): DeviceNotices {
     floods: null,
     metalerts: null,
     bins: null,
+    nws: null,
+    mta_alerts: null,
     // The notice board has notices, so the Tube status panel doesn't show.
     tfl_network: null,
     entur_stops: [],

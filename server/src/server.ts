@@ -146,6 +146,8 @@ import { parseRoom, parseSonosRequest, runSonosRequest, sonos, SonosError } from
 import type { SonosOperations, SonosRequest } from './sonos.ts';
 import { speakerOutputs, speakerSinks, validChoices, validVolume } from './speakers.ts';
 import { DEFAULT_STREAM_PORT, serveTabletStream, tabletStreamUrl } from './tablet-stream.ts';
+import { setTimezone, validTimezone } from './timezone.ts';
+import type { TimezoneResult } from './timezone.ts';
 import { attachUpdateSocket } from './update-socket.ts';
 import type { Update } from './update-socket.ts';
 import { runUpdate } from './update.ts';
@@ -155,6 +157,17 @@ const SPEAKERS_PORT = 7341;
 /** This service's own origin, which is the app's when the service serves it (kiosk_app_origin). */
 export const LOCAL_ORIGIN = `http://127.0.0.1:${SPEAKERS_PORT}`;
 const MAX_BODY = 4096;
+/** How long after a new time zone the session restarts, so the app hears its answer first. */
+const SESSION_RESTART_DELAY_MS = 1000;
+
+/** Restarts Cage and Chromium (kiosk.service), which read the time zone as they start. */
+async function restartSession(): Promise<void> {
+  try {
+    await perform('session');
+  } catch (error) {
+    console.warn(`Could not restart the session: ${String(error)}`);
+  }
+}
 /** How long POST /bluetooth/pair-phone/pick waits to hear that a pick was refused before answering 204. */
 const PICK_ANSWER_MS = 500;
 const MAX_MESSAGE = 2000;
@@ -217,6 +230,8 @@ export interface Deps {
   /** Sets the screen's backlight, in percent; returns how many backlights it set (none: the screen has none). */
   /** Sets the backlight in percent, fading to it when asked; returns how many it set (none: no backlight). */
   setBrightness: (percent: number, isFaded: boolean) => Promise<number>;
+  /** Sets the Pi's time zone (timezone.ts), restarting the session when it changed. */
+  setTimezone: (zone: string) => Promise<TimezoneResult>;
   /** Runs Spotify Soloist for the person asked for, with their own key (soloist.ts). */
   soloist: (request: SoloistRequest) => Promise<SoloistState>;
   /** Stops Spotify Soloist until someone is asked for again. */
@@ -379,6 +394,13 @@ async function brightnessStatus(request: IncomingMessage, deps: Deps): Promise<n
   const percent = validBrightness(body);
   if (percent === null) return 400;
   return (await deps.setBrightness(percent, isFadeAsked(body))) === 0 ? 404 : 204;
+}
+
+/** POST /clock/timezone: 400 for a body with no zone's name, 422 for a name tzdata doesn't have, else 204. */
+async function timezoneStatus(request: IncomingMessage, deps: Deps): Promise<number> {
+  const zone = validTimezone(JSON.parse(await readBody(request)) as unknown);
+  if (zone === null) return 400;
+  return (await deps.setTimezone(zone)) === 'unknown' ? 422 : 204;
 }
 
 async function volumeStatus(request: IncomingMessage, deps: Deps): Promise<number> {
@@ -651,6 +673,10 @@ async function post(request: IncomingMessage, response: ServerResponse, deps: De
     }
     case '/display/brightness': {
       status = await brightnessStatus(request, deps);
+      break;
+    }
+    case '/clock/timezone': {
+      status = await timezoneStatus(request, deps);
       break;
     }
     case '/soloist/person': {
@@ -1181,6 +1207,15 @@ export function serveSpeakers(
     camera: new Camera(),
     screen: () => screenInfo(),
     setBrightness: (percent, isFaded) => setBrightness(percent, undefined, isFaded ? FADE_MS : 0),
+    setTimezone: async zone => {
+      const result = await setTimezone(zone);
+      if (result === 'changed') {
+        console.log(`The time zone is now ${zone}: restarting the session`);
+        // After the answer: the restart ends the page that asked.
+        setTimeout(() => void restartSession(), SESSION_RESTART_DELAY_MS);
+      }
+      return result;
+    },
     soloist: request => soloistPlayer.play(request),
     stopSoloist: () => soloistPlayer.stop(),
     lights: {

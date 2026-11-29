@@ -152,7 +152,9 @@ describe('GeneralSettings', () => {
     expect(field).toHaveValue('0150');
     await userEvent.type(field, 'nowhere');
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeDisabled();
-    expect(within(dialog).getByText('Enter a UK or Norwegian postcode.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Enter a UK or Norwegian postcode, or a US ZIP code.')).toBeInTheDocument();
+    await userEvent.type(field, '10036');
+    expect(within(dialog).getByRole('img', { name: 'United States' })).toBeInTheDocument();
     await userEvent.type(field, 'sw1a1aa');
     expect(within(dialog).getByRole('img', { name: 'United Kingdom' })).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -202,6 +204,14 @@ describe('noticeBoardFor', () => {
     expect(noticeBoardFor('m1  1ae')).toEqual({ postcode: 'M1 1AE', country: 'GB', address: null });
     expect(noticeBoardFor('015')).toBeNull();
     expect(noticeBoardFor('London')).toBeNull();
+  });
+
+  it('takes a US ZIP code, and a ZIP+4 as its five-digit ZIP code', () => {
+    expect(noticeBoardFor(' 10036 ')).toEqual({ postcode: '10036', country: 'US', address: null });
+    expect(noticeBoardFor('10036-1234')).toEqual({ postcode: '10036', country: 'US', address: null });
+    expect(noticeBoardFor('100361234')).toEqual({ postcode: '10036', country: 'US', address: null });
+    expect(noticeBoardFor('1003612')).toBeNull();
+    expect(noticeBoardFor('10036-12')).toBeNull();
   });
 });
 

@@ -1,3 +1,4 @@
+// cspell:ignore ABCDEFGJLMNQRSWZ
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLE, SAMPLE_NOW, sampleDashboard, useSimulatedNow } from '../../dashboard/sample';
@@ -7,7 +8,7 @@ import Outlook from './Outlook';
 import RailPages, { outlookDays, railPages } from './RailPages';
 import TabBar from './TabBar';
 import DepartureBoard from './DepartureBoard';
-import { lineMark } from './icons';
+import { lineMark, MTA_LINE_COLOURS, mtaBullet } from './icons';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -140,6 +141,29 @@ describe('DepartureBoard', () => {
     expect(slots(rows[1])).toEqual(['front']);
   });
 
+  it("heads a New York station's board with a train, and signs its lines as the MTA's bullets", () => {
+    const [first] = SAMPLE.tube.departures;
+    if (!first) throw new Error('no sample departure');
+    const train = (vehicleId: string, line: string) => ({ ...first, vehicleId, mode: 'subway', line, lineId: line });
+    render(
+      <DepartureBoard
+        {...SAMPLE.tube}
+        network="mta"
+        stopName="Times Sq-42 St"
+        departures={[train('a', 'A'), train('b', '6X'), train('c', 'GS'), train('d', 'SI')]}
+      />
+    );
+    expect(screen.getByRole('img', { name: 'Subway' })).toBeInTheDocument();
+    const bullet = (text: string) => screen.getByText(text).parentElement;
+    expect(bullet('A')).toHaveClass('dashboard-line-bullet');
+    expect(bullet('A')).toHaveStyle({ background: '#0039A6' });
+    expect(bullet('6')).toHaveAttribute('data-express', 'true');
+    expect(bullet('6')).toHaveStyle({ background: '#00933C' });
+    expect(bullet('S')).toHaveStyle({ background: '#808183' });
+    expect(bullet('S')).not.toHaveAttribute('data-express');
+    expect(bullet('SIR')).toHaveAttribute('data-length', '3');
+  });
+
   it('draws a Tube line it has no colour for as its letter in a plain square', () => {
     const [first] = SAMPLE.tube.departures;
     if (!first) throw new Error('no sample departure');
@@ -240,6 +264,32 @@ describe('DepartureBoard', () => {
     expect(screen.getByText('12')).toHaveAttribute('data-mode', 'tram');
     expect(screen.getByText('VY190')).toHaveAttribute('data-length', '5');
     expect(screen.queryByText('5')).not.toHaveClass('dashboard-line-mark');
+  });
+});
+
+describe('mtaBullet', () => {
+  it("writes GTFS's route ids as the MTA's bullets: an express as its line's diamond, the shuttles as S, SI as SIR", () => {
+    expect(['1', 'A', 'W', '6X', '5X', '7X', 'FX', 'GS', 'FS', 'H', 'SI'].map(route => mtaBullet(route))).toEqual([
+      { text: '1', express: false },
+      { text: 'A', express: false },
+      { text: 'W', express: false },
+      { text: '6', express: true },
+      { text: '5', express: true },
+      { text: '7', express: true },
+      { text: 'F', express: true },
+      { text: 'S', express: false },
+      { text: 'S', express: false },
+      { text: 'S', express: false },
+      { text: 'SIR', express: false }
+    ]);
+  });
+
+  it('has a colour for every bullet, in its trunk line', () => {
+    expect(MTA_LINE_COLOURS['3']).toEqual(['#EE352E', '#fff']);
+    expect(MTA_LINE_COLOURS['Q']).toEqual(['#FCCC0A', '#000']);
+    expect(MTA_LINE_COLOURS['S']).toEqual(['#808183', '#fff']);
+    expect(MTA_LINE_COLOURS['SIR']).toEqual(['#0039A6', '#fff']);
+    for (const bullet of '1234567ABCDEFGJLMNQRSWZ') expect(MTA_LINE_COLOURS[bullet]).toBeDefined();
   });
 });
 

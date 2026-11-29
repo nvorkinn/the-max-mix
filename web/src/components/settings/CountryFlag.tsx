@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import type { ComponentType } from 'react';
 import type { NoticeBoard } from 'countdown-api';
 import { useT } from '../../i18n/translate';
 
@@ -37,12 +38,43 @@ function NorwegianFlag() {
   );
 }
 
+/**
+ * The Stars and Stripes, in its proportions (19 by 10): thirteen stripes, and the canton's fifty stars in nine rows of
+ * six and five, as small dots, which is all they are at this size.
+ */
+function UsFlag() {
+  const stripe = 100 / 13;
+  const whites = Array.from(
+    { length: 6 },
+    (_, index) => `M0,${String((index * 2 + 1) * stripe)} h190 v${String(stripe)} h-190 z`
+  );
+  const stars = Array.from({ length: 9 }, (_, row) =>
+    Array.from({ length: row % 2 === 0 ? 6 : 5 }, (__, column) => ({
+      x: 6.3 * (1 + (row % 2) + column * 2),
+      y: 5.4 * (row + 1)
+    }))
+  ).flat();
+  return (
+    <svg viewBox="0 0 190 100" className="country-flag-art" aria-hidden="true">
+      <rect width="190" height="100" fill="#b22234" />
+      <path d={whites.join(' ')} fill="#fff" />
+      <rect width="76" height={7 * stripe} fill="#3c3b6e" />
+      {stars.map(({ x, y }) => (
+        <circle key={`${String(x)},${String(y)}`} cx={x} cy={y} r="2" fill="#fff" />
+      ))}
+    </svg>
+  );
+}
+
+const FLAGS: Record<Country, ComponentType> = { GB: UnionFlag, NO: NorwegianFlag, US: UsFlag };
+
 /** A country's flag, named for screen readers. */
 export default function CountryFlag({ country, className = '' }: Readonly<{ country: Country; className?: string }>) {
   const t = useT();
+  const Flag = FLAGS[country];
   return (
     <span role="img" aria-label={t(`country.${country}`)} className={`country-flag ${className}`}>
-      {country === 'GB' ? <UnionFlag /> : <NorwegianFlag />}
+      <Flag />
     </span>
   );
 }

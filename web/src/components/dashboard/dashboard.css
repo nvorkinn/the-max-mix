@@ -990,6 +990,16 @@ button.dashboard-notice {
   height: 30px;
   flex-shrink: 0;
 }
+/* A plain train in white, heading every New York subway station's board (no MTA logo). */
+.dashboard-subway {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.dashboard-subway .lucide {
+  width: 32px;
+  height: 32px;
+}
 
 .dashboard-rows {
   position: relative;
@@ -1049,6 +1059,25 @@ button.dashboard-notice {
 .dashboard-line-mark[data-length='4'] {
   font-size: 11px;
   letter-spacing: -0.04em;
+}
+/* New York's subway lines as round bullets, as the MTA signs them; SIR is set smaller to fit. */
+.dashboard-line-bullet {
+  border-radius: 50%;
+}
+/* An express (6X, 7X) as the MTA signs it: the bullet turned into a diamond, a little smaller, its letter upright. */
+.dashboard-line-bullet[data-express] {
+  width: 30px;
+  height: 30px;
+  margin: 0 4px;
+  border-radius: 3px;
+  transform: rotate(45deg);
+}
+.dashboard-line-bullet[data-express] > span {
+  transform: rotate(-45deg);
+}
+.dashboard-line-bullet[data-length='2'] {
+  font-size: 17px;
+  letter-spacing: -0.03em;
 }
 .dashboard-route {
   min-width: 62px;
