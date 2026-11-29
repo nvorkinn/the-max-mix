@@ -69,7 +69,7 @@ export const AREAS: Area[] = [
   {
     tag: 'podcasts',
     title: 'Podcasts',
-    sources: [/^web\/src\/components\/PodcastsView/, /^web\/src\/podcasts\//, /^web\/src\/hooks\/usePodcast/]
+    sources: [/^web\/src\/components\/Podcast/, /^web\/src\/podcasts\//, /^web\/src\/hooks\/usePodcast/]
   },
   {
     tag: 'settings',

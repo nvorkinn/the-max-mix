@@ -10,6 +10,19 @@ import { debugLog } from '../utils/debugLog';
 /** How far the player's buttons jump back and forward, in seconds. */
 export const BACK_S = 15;
 export const FORWARD_S = 30;
+/** Where the episodes' volume (0 to 100) is kept, so it outlasts a reload. */
+const VOLUME_KEY = 'maxmix.podcastVolume';
+const DEFAULT_VOLUME = 70;
+
+function storedVolume(): number {
+  try {
+    const stored = localStorage.getItem(VOLUME_KEY);
+    const value = Number(stored);
+    return stored !== null && Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : DEFAULT_VOLUME;
+  } catch {
+    return DEFAULT_VOLUME;
+  }
+}
 
 /** `loading` while the server is asked what to play, `failed` when it couldn't say or the audio can't play. */
 type PodcastPhase = 'loading' | 'ready' | 'failed';
@@ -30,6 +43,14 @@ export interface PodcastPlayer {
   pause: () => void;
   seek: (seconds: number) => void;
   skip: (seconds: number) => void;
+  /** The episodes' own volume, 0 to 100. */
+  volume: number;
+  setVolume: (volume: number) => void;
+  /**
+   * Plays at full level whatever `volume` is, while something after the browser sets the level (Sonos rooms playing
+   * along with this tablet, whose slider then moves their volume, as Soloist's does).
+   */
+  setFullLevel: (full: boolean) => void;
 }
 
 interface Session {
@@ -55,6 +76,8 @@ export function usePodcastPlayer(onPlay: () => void): PodcastPlayer {
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [local, setLocal] = useState<LocalProgress>(() => new Map());
+  const [volume, setVolume] = useState(storedVolume);
+  const [fullLevel, setFullLevel] = useState(false);
 
   const remember = useCallback((episodeId: string, progress: PodcastProgress) => {
     setLocal(previous => new Map(previous).set(episodeId, progress));
@@ -212,5 +235,33 @@ export function usePodcastPlayer(onPlay: () => void): PodcastPlayer {
 
   const skip = useCallback((seconds: number) => seek(audio().currentTime + seconds), [audio, seek]);
 
-  return { current, phase, isPlaying, position, duration, local, open, togglePlay, pause, seek, skip };
+  useEffect(() => {
+    audio().volume = fullLevel ? 1 : volume / 100;
+  }, [audio, fullLevel, volume]);
+  const changeVolume = useCallback((next: number) => {
+    const value = Math.min(100, Math.max(0, Math.round(next)));
+    setVolume(value);
+    try {
+      localStorage.setItem(VOLUME_KEY, String(value));
+    } catch {
+      // Without storage the volume lasts until a reload.
+    }
+  }, []);
+
+  return {
+    current,
+    phase,
+    isPlaying,
+    position,
+    duration,
+    local,
+    open,
+    togglePlay,
+    pause,
+    seek,
+    skip,
+    volume,
+    setVolume: changeVolume,
+    setFullLevel
+  };
 }

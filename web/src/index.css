@@ -4532,6 +4532,48 @@ input:disabled {
   gap: 32px;
   margin-top: 20px;
 }
+/* Under the buttons: the speakers the episode plays on (a tap opens the choice) and its volume. */
+.podcast-output {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+.podcast-device {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 260px;
+  min-height: 56px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+.podcast-device span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.podcast-volume {
+  margin-top: 0;
+}
+.podcast-speakers {
+  width: min(720px, 92vw);
+}
+.podcast-speakers .speakers-view {
+  height: min(420px, 60vh);
+}
+.podcast-speakers-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
 .podcast-jump {
   position: relative;
   display: grid;

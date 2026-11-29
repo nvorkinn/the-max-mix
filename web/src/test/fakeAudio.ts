@@ -9,6 +9,7 @@ export class FakeAudio extends EventTarget {
   duration = NaN;
   error: { code: number } | null = null;
   src = '';
+  volume = 1;
 
   constructor() {
     super();
