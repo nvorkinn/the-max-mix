@@ -76,6 +76,40 @@ describe('TabBar', () => {
     expect(screen.getByLabelText('12 new messages')).toHaveTextContent('9+');
   });
 
+  it('shows only the icons, and the name of the tab showing, when the names do not all fit', () => {
+    // The bar 1000 wide, its logo and end 200 each: 600 left, and the tabs with their names need 700.
+    const widths = { 'dashboard-bar': 1000, 'dashboard-tabs-measure': 700, 'dashboard-brand': 200 };
+    const width = (element: HTMLElement) =>
+      Object.entries(widths).find(([name]) => element.classList.contains(name))?.[1] ?? 200;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return width(this);
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return width(this);
+    });
+    try {
+      render(<TabBar {...base} hasPodcasts hasMessages hasLights />);
+      const tabs = screen.getByRole('tablist');
+      expect(tabs).toHaveAttribute('data-narrow');
+      // Every tab keeps its name for a screen reader.
+      expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
+        'Spotify',
+        'Podcasts',
+        'Dashboard',
+        'Messages',
+        'Lights',
+        'Settings'
+      ]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('shows every name where they fit', () => {
+    render(<TabBar {...base} hasPodcasts />);
+    expect(screen.getByRole('tablist')).not.toHaveAttribute('data-narrow');
+  });
+
   it('shows the picture, or the initial, or nothing when nobody is signed in, and no search without a handler', () => {
     const { container, rerender } = render(
       <TabBar {...base} person={{ name: 'Max', pictureUrl: 'https://x/y.jpg' }} />

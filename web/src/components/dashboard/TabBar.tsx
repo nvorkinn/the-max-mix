@@ -5,6 +5,7 @@ import type { TabBarProps, TabId } from '../../dashboard/props';
 import type { StringId } from '../../i18n/strings';
 import { useT } from '../../i18n/translate';
 import { useHold } from '../../hooks/useHold';
+import { useTabsFit } from '../../hooks/useTabsFit';
 import { tabPanelId } from '../AppTabs';
 import PersonSwitcher from '../PersonSwitcher';
 import ProblemsButton from '../ProblemsButton';
@@ -49,25 +50,37 @@ export default function TabBar({
 }: Readonly<TabBarProps>) {
   const t = useT();
   const clockHold = useHold(onClockHold ?? noop, CLOCK_HOLD_MS);
+  const { fits, barRef, brandRef, endRef, measureRef } = useTabsFit();
+  const tabs = TABS.filter(
+    tab =>
+      (hasPodcasts || tab.id !== 'podcasts') &&
+      (hasLights || tab.id !== 'lights') &&
+      (hasMessages || tab.id !== 'messages')
+  );
+  const badge = unreadMessages > 9 ? '9+' : String(unreadMessages);
   const face =
     person &&
     (person.pictureUrl ? <img src={person.pictureUrl} alt="" /> : person.name.trim().charAt(0).toUpperCase() || '?');
   return (
-    <header className="dashboard-bar shadowed">
-      <div className="dashboard-brand">
+    <header ref={barRef} className="dashboard-bar shadowed">
+      <div ref={brandRef} className="dashboard-brand">
         <span className="dashboard-brand-mark" aria-hidden="true">
           <AudioLines className="lucide" />
         </span>
         <span className="dashboard-brand-name">The Max Mix.</span>
       </div>
       <div className="dashboard-tabs-place">
-        <div className="dashboard-tabs" role="tablist" aria-label={t('tabs.screens')}>
-          {TABS.filter(
-            tab =>
-              (hasPodcasts || tab.id !== 'podcasts') &&
-              (hasLights || tab.id !== 'lights') &&
-              (hasMessages || tab.id !== 'messages')
-          ).map(tab => (
+        {/*
+          Where the tabs don't all fit with their names, only the tab showing keeps its name and the others show their
+          icon, their name still there for a screen reader.
+        */}
+        <div
+          className="dashboard-tabs"
+          role="tablist"
+          aria-label={t('tabs.screens')}
+          data-narrow={fits ? undefined : ''}
+        >
+          {tabs.map(tab => (
             <button
               key={tab.id}
               type="button"
@@ -78,17 +91,29 @@ export default function TabBar({
               onClick={() => onSelect(tab.id)}
             >
               {tab.icon}
-              {t(tab.label)}
+              <span className="dashboard-tab-label">{t(tab.label)}</span>
               {tab.id === 'messages' && unreadMessages > 0 && (
                 <span className="dashboard-tab-badge" aria-label={t('tabs.unread_messages', { count: unreadMessages })}>
-                  {unreadMessages > 9 ? '9+' : unreadMessages}
+                  {badge}
                 </span>
               )}
             </button>
           ))}
         </div>
+        {/* The tabs with every name, drawn nowhere, to measure; the names are drawn by CSS so they are text only once. */}
+        <div ref={measureRef} className="dashboard-tabs dashboard-tabs-measure" aria-hidden="true">
+          {tabs.map(tab => (
+            <span key={tab.id} className="dashboard-tab">
+              {tab.icon}
+              <span data-label={t(tab.label)} />
+              {tab.id === 'messages' && unreadMessages > 0 && (
+                <span className="dashboard-tab-badge" data-label={badge} />
+              )}
+            </span>
+          ))}
+        </div>
       </div>
-      <div className="dashboard-bar-end">
+      <div ref={endRef} className="dashboard-bar-end">
         {onSearch && (
           <button
             type="button"
