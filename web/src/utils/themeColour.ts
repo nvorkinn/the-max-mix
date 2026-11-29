@@ -11,20 +11,21 @@ const DYNAMIC_COLOUR_KEY = 'maxmix.dynamicColour';
 /**
  * The choices the settings offer, with the colour its `data-colour` rule in web/src/index.css sets for words and thin lines,
  * the gradient it fills the play button, the logo's tile and selections with (Dynamic fades back to them when the music
- * stops, see basePalette), and the icon on the play button where it is not white. Each is bright enough to read on the
+ * stops, see basePalette), the sung lyrics' colour (its --lyric-sung), and the icon on the play button where it is not white. Each is bright enough to read on the
  * navy. The first is the default.
  */
 export const THEME_COLOURS = [
-  { id: 'forest', accent: '#4a9d5e', gradient: ['#6cc070', '#2e8b6e'] },
-  { id: 'navy', accent: '#5b8def', gradient: ['#6fa8ff', '#4a5fd9'] },
-  { id: 'teal', accent: '#2a9d9d', gradient: ['#3cc0b0', '#1f7fa0'] },
-  { id: 'plum', accent: '#c25ea8', gradient: ['#e070b8', '#9a4a9e'] },
-  { id: 'terracotta', accent: '#dd6b3d', gradient: ['#f0894a', '#c9483a'] },
-  { id: 'pink', accent: '#ff69b4', gradient: ['#ff8cc6', '#ff4f9a'], accentInk: '#3b1a2a' },
-  { id: 'yellow', accent: '#e0b020', gradient: ['#f5c842', '#e09a1a'], accentInk: '#1f1a05' },
+  { id: 'forest', accent: '#4a9d5e', gradient: ['#6cc070', '#2e8b6e'], lyric: '#6cc070' },
+  { id: 'navy', accent: '#5b8def', gradient: ['#6fa8ff', '#4a5fd9'], lyric: '#6fa8ff' },
+  { id: 'teal', accent: '#2a9d9d', gradient: ['#3cc0b0', '#1f7fa0'], lyric: '#3cc0b0' },
+  { id: 'plum', accent: '#c25ea8', gradient: ['#e070b8', '#9a4a9e'], lyric: '#e070b8' },
+  { id: 'terracotta', accent: '#dd6b3d', gradient: ['#f0894a', '#c9483a'], lyric: '#f0894a' },
+  { id: 'pink', accent: '#ff69b4', gradient: ['#ff8cc6', '#ff4f9a'], lyric: '#ff8cc6', accentInk: '#3b1a2a' },
+  { id: 'yellow', accent: '#e0b020', gradient: ['#f5c842', '#e09a1a'], lyric: '#f5c842', accentInk: '#1f1a05' },
   // Black would vanish on the navy, so it is a silver.
-  { id: 'black', accent: '#dfe3ee', gradient: ['#f0f2f7', '#aab3c5'], accentInk: '#111' },
-  { id: 'violet', accent: '#a95be8', gradient: ['#e94dae', '#913fcb'] }
+  { id: 'black', accent: '#dfe3ee', gradient: ['#f0f2f7', '#aab3c5'], lyric: '#f0f2f7', accentInk: '#111' },
+  // Violet's lighter end is a pink, so its lyrics take a light violet instead.
+  { id: 'violet', accent: '#a95be8', gradient: ['#e94dae', '#913fcb'], lyric: '#c48af0' }
 ] as const;
 
 /** What a colour's swatch in the settings shows: its gradient. */
@@ -123,7 +124,7 @@ export interface DynamicPalette {
   '--dynamic-mark-from': string;
   '--dynamic-mark-to': string;
   '--dynamic-mark-ink': string;
-  /** The sung lyrics: one solid, deep shade. */
+  /** The sung lyrics: one solid, bright shade. */
   '--dynamic-lyric': string;
 }
 
@@ -175,13 +176,13 @@ function readableAccent(hue: number, saturation: number, lightness: number): str
 }
 
 /**
- * The sung lyrics: the cover's colour, deep rather than light, and only as light as it takes for large type to read on
- * the navy (3:1).
+ * The sung lyrics: the cover's colour, bright, at least as light as it takes for the lyrics to stand out clearly on the
+ * glass (7:1), so they read as lit rather than dim.
  */
-function deepShade(hue: number, saturation: number): string {
+function brightShade(hue: number, saturation: number): string {
   const s = Math.min(saturation, 0.75);
-  let l = 0.3;
-  while (l < 0.6 && contrast(hslToRgb(hue, s, l), PAGE) < 3) l += 0.01;
+  let l = 0.62;
+  while (l < 0.9 && contrast(hslToRgb(hue, s, l), PAGE) < 7) l += 0.01;
   return hsl(hue, s, l);
 }
 
@@ -207,7 +208,7 @@ export function dynamicPalette([first, second]: readonly [Rgb, Rgb]): DynamicPal
     '--dynamic-mark-from': fromColour,
     '--dynamic-mark-to': toColour,
     '--dynamic-mark-ink': icon,
-    '--dynamic-lyric': deepShade(hue, saturation)
+    '--dynamic-lyric': brightShade(hue, saturation)
   };
 }
 
@@ -227,7 +228,7 @@ export function basePalette(colour: ThemeColour): DynamicPalette {
     '--dynamic-mark-from': from,
     '--dynamic-mark-to': to,
     '--dynamic-mark-ink': ink,
-    // The deeper end of its gradient, as the sung lyrics show it with Dynamic off.
-    '--dynamic-lyric': to
+    // The sung lyrics' colour with Dynamic off.
+    '--dynamic-lyric': choice.lyric
   };
 }

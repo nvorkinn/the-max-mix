@@ -104,7 +104,8 @@ test.describe('Settings', { tag: '@settings' }, () => {
     await dialog.getByRole('button', { name: 'Navy' }).click();
     await expect(dialog.getByRole('button', { name: 'Navy' })).toHaveAttribute('aria-pressed', 'true');
     await expect(room).toHaveAttribute('data-colour', 'navy');
-    expect(await accent()).not.toBe(before);
+    // With Dynamic on the accent cross-fades to the new colour, so it is polled rather than read once.
+    await expect.poll(accent).not.toBe(before);
 
     await page.reload();
     await showSpotifyTab(page);
