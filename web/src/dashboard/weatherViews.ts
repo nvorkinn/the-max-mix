@@ -128,7 +128,7 @@ export interface WeatherProps {
 }
 
 /** The scale temperatures are given in: Celsius, as the forecast has them, or Fahrenheit, as the US reads them. */
-export type TemperatureUnit = 'celsius' | 'fahrenheit';
+type TemperatureUnit = 'celsius' | 'fahrenheit';
 
 /** A temperature in degrees Celsius in `unit`, whole: converted before it is rounded, so it is never a degree out. */
 export function wholeDegrees(celsius: number, unit: TemperatureUnit): number {

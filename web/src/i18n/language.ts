@@ -11,7 +11,7 @@ export type Language = TouchscreenConfig['language'];
 export const DEFAULT_LANGUAGE: Language = 'en';
 
 /** Each language's locale, for Intl: British English, as the tablet has always written dates, or Norwegian Bokmål. */
-export const LOCALES: Readonly<Record<Language, string>> = { en: 'en-GB', nb: 'nb-NO' };
+const LOCALES: Readonly<Record<Language, string>> = { en: 'en-GB', nb: 'nb-NO' };
 
 /** English's locale in the US, where dates are written its way ("Thu, Nov 26"). */
 const US_ENGLISH = 'en-US';

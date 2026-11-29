@@ -9,9 +9,9 @@ import { readlink, rename, rm, stat, symlink, writeFile } from 'node:fs/promises
 import path from 'node:path';
 
 /** tzdata's zones. */
-export const ZONEINFO = '/usr/share/zoneinfo';
+const ZONEINFO = '/usr/share/zoneinfo';
 /** Where /etc/localtime and /etc/timezone link to, bound from /data. */
-export const ZONE_FOLDER = '/etc/the-max-mix/zone';
+const ZONE_FOLDER = '/etc/the-max-mix/zone';
 
 // An IANA name is parts joined by slashes ("America/New_York", "Etc/GMT+5", "UTC"), each of these: so no "..", no
 // leading slash.

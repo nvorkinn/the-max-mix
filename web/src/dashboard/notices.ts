@@ -684,7 +684,7 @@ export function norwegianHolidayNotices(
 // gives when its date falls at a weekend (the Friday before a Saturday, the Monday after a Sunday).
 
 /** A federal holiday: its day, and the weekday it is observed on (the same day, unless that is at a weekend). */
-export interface UsHoliday {
+interface UsHoliday {
   day: Date;
   observed: Date;
   /** Its key in us_holiday.name. */

@@ -45,7 +45,7 @@ describe("the US's federal holidays", () => {
   });
 
   it('mentions the next one in the week before it, and the day off when that is another', () => {
-    const said = (now: Date, language: 'en' | 'nb' = 'en', daysAhead = 7) =>
+    const said = (now: Date, language: 'en' | 'nb' = 'en', daysAhead: 2 | 4 | 7 | 14 = 7) =>
       usHolidayNotices(now, language, daysAhead).map(notice => [notice.title, notice.summary, notice.detail]);
     expect(said(new Date(2026, 10, 20, 12))).toEqual([
       ['Upcoming public holiday', 'Thu 26 Nov – Thanksgiving Day', 'Thanksgiving Day']
@@ -59,13 +59,13 @@ describe("the US's federal holidays", () => {
       'Christmas Day, observed Fri 24 Dec'
     ]);
     // The day off counts too: on it, the holiday itself is still to come.
-    expect(said(new Date(2027, 11, 31, 12), 'en', 0)[0]?.[2]).toBe("New Year's Day, observed Today");
+    expect(said(new Date(2027, 11, 31, 12), 'en', 2)[0]?.[2]).toBe("New Year's Day, observed Today");
     expect(said(new Date(2027, 11, 27, 12))[0]?.slice(1)).toEqual([
       "Sat 1 Jan – New Year's Day",
       "New Year's Day, observed Fri 31 Dec"
     ]);
     expect(said(new Date(2026, 10, 20, 12), 'nb')[0]?.[1]).toBe('tor. 26. nov. – Thanksgiving');
-    expect(said(new Date(2026, 10, 11, 12), 'en', 0)).toEqual([
+    expect(said(new Date(2026, 10, 11, 12), 'en', 2)).toEqual([
       ['Upcoming public holiday', 'Today – Veterans Day', 'Veterans Day']
     ]);
     expect(said(new Date(2026, 10, 12, 12))).toEqual([]);
