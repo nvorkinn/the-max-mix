@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
-    "lint": "eslint . --max-warnings 0 --concurrency auto",
+    "lint": "eslint . --max-warnings 0 --concurrency auto --cache --cache-strategy content",
     "lint:shell": "shellcheck image/build.sh image/rootfs/usr/local/lib/the-max-mix/* image/rootfs/usr/local/bin/* image/rootfs/usr/local/sbin/*",
     "lint:image": "node scripts/check-image.ts",
     "lint:md": "markdownlint-cli2",
