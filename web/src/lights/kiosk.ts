@@ -6,6 +6,7 @@
 import type { Client } from '../../../vendor/countdown-api/src/countdown_api/client';
 import { serverClient } from '../countdown/config';
 import { KIOSK_SERVICE, kioskPost } from '../utils/kioskService';
+import type { LightColour } from './presets';
 
 /** A light as the service reports it. */
 export interface Light {
@@ -16,6 +17,10 @@ export interface Light {
   /** In percent (1 to 100); null when it is off or does not dim. */
   brightness: number | null;
   dimmable: boolean;
+  /** Its colour while it is on; null when it is off or has none. */
+  colour: LightColour | null;
+  /** Whether its colour can be set. */
+  colourful: boolean;
   /** Whether Home Assistant can reach it. */
   available: boolean;
 }
@@ -34,9 +39,16 @@ export interface LightsStatus {
 
 const PHASES = new Set<string>(['off', 'signed-out', 'connecting', 'ready', 'unreachable']);
 
+function parseColour(value: unknown): LightColour | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { hue, saturation, kelvin } = value as Record<string, unknown>;
+  if (typeof kelvin === 'number') return { kelvin };
+  return typeof hue === 'number' && typeof saturation === 'number' ? { hue, saturation } : null;
+}
+
 function parseLight(value: unknown): Light | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { id, name, on, brightness, dimmable, available } = value as Record<string, unknown>;
+  const { id, name, on, brightness, dimmable, colour, colourful, available } = value as Record<string, unknown>;
   if (typeof id !== 'string' || typeof name !== 'string' || typeof on !== 'boolean') return null;
   return {
     id,
@@ -44,6 +56,8 @@ function parseLight(value: unknown): Light | null {
     on,
     brightness: typeof brightness === 'number' ? brightness : null,
     dimmable: dimmable === true,
+    colour: parseColour(colour),
+    colourful: colourful === true,
     available: available === true
   };
 }
@@ -119,7 +133,16 @@ export function leaveFor(url: string): void {
   location.assign(url);
 }
 
-/** Asks the service to turn a light on or off, or on at a brightness (1 to 100 percent). */
-export function setLight(id: string, isOn: boolean, brightness?: number): void {
-  kioskPost('/lights/set', { id, on: isOn, ...(brightness !== undefined && { brightness }) });
+/** Asks the service to turn a light on or off, or on at a brightness (1 to 100 percent) or in a colour. */
+export function setLight(
+  id: string,
+  isOn: boolean,
+  { brightness, colour }: { brightness?: number; colour?: LightColour } = {}
+): void {
+  kioskPost('/lights/set', {
+    id,
+    on: isOn,
+    ...(brightness !== undefined && { brightness }),
+    ...(colour !== undefined && { colour })
+  });
 }

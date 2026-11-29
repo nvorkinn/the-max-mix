@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { configureLights, leaveFor, setLight, startLightsSignIn, watchLights } from '../lights/kiosk';
 import type { Light, LightsStatus } from '../lights/kiosk';
+import type { LightColour } from '../lights/presets';
 
 /** A dragged brightness is sent this long after the finger last moved, so a drag is a few requests and not hundreds. */
 const SEND_AFTER_MS = 150;
@@ -14,13 +15,14 @@ const ASKED_SHOWN_MS = 2500;
 interface Asked {
   on: boolean;
   brightness: number | null;
+  colour?: LightColour;
 }
 
 export interface Lights {
   /** Where the lights stand, with what was just asked for already shown; null when the kiosk has no lights. */
   status: LightsStatus | null;
-  /** Turns a light on or off, or on at a brightness in percent (0 turns it off). */
-  change: (light: Light, change: { on: boolean } | { brightness: number }) => void;
+  /** Turns a light on or off, on at a brightness in percent (0 turns it off), or on in a colour. */
+  change: (light: Light, change: { on: boolean } | { brightness: number } | { colour: LightColour }) => void;
   /** Leaves the app for Home Assistant's login page, which comes back to the app once the login is done. */
   signIn: () => void;
 }
@@ -68,21 +70,24 @@ export function useLights(enabled: boolean, config: unknown): Lights {
   }, []);
 
   const change = useCallback<Lights['change']>((light, wanted) => {
-    const next: Asked =
-      'on' in wanted
-        ? { on: wanted.on, brightness: wanted.on ? light.brightness : null }
-        : { on: wanted.brightness > 0, brightness: wanted.brightness > 0 ? wanted.brightness : null };
+    let next: Asked;
+    if ('on' in wanted) next = { on: wanted.on, brightness: wanted.on ? light.brightness : null };
+    else if ('colour' in wanted) next = { on: true, brightness: light.brightness, colour: wanted.colour };
+    else next = { on: wanted.brightness > 0, brightness: wanted.brightness > 0 ? wanted.brightness : null };
     setAsked(current => ({ ...current, [light.id]: next }));
     const held = timersRef.current.get(light.id) ?? {};
     timersRef.current.set(light.id, held);
     clearTimeout(held.send);
     clearTimeout(held.show);
     const send = () => {
-      setLight(light.id, next.on, 'brightness' in wanted && next.brightness !== null ? next.brightness : undefined);
+      setLight(light.id, next.on, {
+        ...('brightness' in wanted && next.brightness !== null && { brightness: next.brightness }),
+        ...('colour' in wanted && { colour: wanted.colour })
+      });
     };
-    // A tap is sent at once; a drag once it rests.
-    if ('on' in wanted) send();
-    else held.send = setTimeout(send, SEND_AFTER_MS);
+    // A drag is sent once it rests; a tap at once.
+    if ('brightness' in wanted) held.send = setTimeout(send, SEND_AFTER_MS);
+    else send();
     held.show = setTimeout(() => {
       setAsked(current => Object.fromEntries(Object.entries(current).filter(([id]) => id !== light.id)));
     }, ASKED_SHOWN_MS);

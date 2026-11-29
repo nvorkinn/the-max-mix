@@ -79,7 +79,18 @@ function memoryHandover(): Deps['handover'] {
 
 const LIGHTS: LightsStatus = {
   state: 'ready',
-  lights: [{ id: 'light.kitchen', name: 'Kitchen', on: true, brightness: 40, dimmable: true, available: true }]
+  lights: [
+    {
+      id: 'light.kitchen',
+      name: 'Kitchen',
+      on: true,
+      brightness: 40,
+      dimmable: true,
+      colour: null,
+      colourful: false,
+      available: true
+    }
+  ]
 };
 
 function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFailing = false) {
@@ -420,7 +431,7 @@ describe('the lights', () => {
     expect((await post(base, '/lights/set', { body: kitchen })).status).toBe(204);
     expect((await post(base, '/lights/set', { body: { id: 'light.bedroom', on: false } })).status).toBe(403);
     expect((await post(base, '/lights/set', { body: { id: 'light.hall', on: false } })).status).toBe(502);
-    expect(lightCalls[0]).toEqual(kitchen);
+    expect(lightCalls[0]).toEqual({ ...kitchen, colour: null });
     expect((await post(base, '/lights/sign-out')).status).toBe(204);
     expect(lightCalls.at(-1)).toBe('sign-out');
   });

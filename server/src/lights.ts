@@ -14,7 +14,16 @@ import {
   lightState,
   refreshAccess
 } from './home-assistant.ts';
-import type { CallService, Entity, Follow, LightState, Session, SessionStore, TokenResult } from './home-assistant.ts';
+import type {
+  CallService,
+  Entity,
+  Follow,
+  LightColour,
+  LightState,
+  Session,
+  SessionStore,
+  TokenResult
+} from './home-assistant.ts';
 
 const FETCH_TIMEOUT_MS = 15_000;
 const MAX_TEXT = 512;
@@ -95,22 +104,51 @@ export const fetchLightsConfig: FetchConfig = async ({ server, secret }) => {
   }
 };
 
-/** What to do to a light: turn it on or off, or on at a brightness (1 to 100 percent). */
+/** What to do to a light: turn it on or off, or on at a brightness (1 to 100 percent), a colour, or both. */
 export interface SetRequest {
   id: string;
   on: boolean;
   brightness: number | null;
+  colour: LightColour | null;
+}
+
+const isWhole = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
+
+/** A colour as the app sends it, or null when it is not one (hue 0 to 360, saturation 0 to 100, 1000 to 12000 K). */
+function validColour(value: unknown): LightColour | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { hue, saturation, kelvin } = value as Record<string, unknown>;
+  if (kelvin !== undefined) return hue === undefined && isWhole(kelvin, 1000, 12_000) ? { kelvin } : null;
+  return isWhole(hue, 0, 360) && isWhole(saturation, 0, 100) ? { hue, saturation } : null;
 }
 
 /** The body of POST /lights/set as a request, or null when it is not one. */
 export function validSetRequest(body: unknown): SetRequest | null {
   if (typeof body !== 'object' || body === null) return null;
-  const { id, on, brightness = null } = body as Record<string, unknown>;
+  const { id, on, brightness = null, colour = null } = body as Record<string, unknown>;
   if (typeof on !== 'boolean' || typeof id !== 'string' || !ENTITY_ID.test(id)) return null;
-  if (brightness === null) return { id, on, brightness };
-  // Only a light has a brightness, and only one that is being turned on.
-  if (!on || typeof brightness !== 'number' || !id.startsWith('light.')) return null;
-  return Number.isSafeInteger(brightness) && brightness >= 1 && brightness <= 100 ? { id, on, brightness } : null;
+  if (brightness === null && colour === null) return { id, on, brightness, colour };
+  // Only a light has a brightness and a colour, and only one that is being turned on.
+  if (!on || !id.startsWith('light.')) return null;
+  if (brightness !== null && !isWhole(brightness, 1, 100)) return null;
+  if (colour === null) return { id, on, brightness, colour };
+  const valid = validColour(colour);
+  return valid === null ? null : { id, on, brightness, colour: valid };
+}
+
+/** Home Assistant's service and data for a request. */
+function serviceFor({ id, on: isOn, brightness, colour }: SetRequest): [string, Record<string, unknown>] {
+  if (brightness === null && colour === null) return [`homeassistant/turn_${isOn ? 'on' : 'off'}`, { entity_id: id }];
+  return [
+    'light/turn_on',
+    {
+      entity_id: id,
+      ...(brightness !== null && { brightness_pct: brightness }),
+      ...(colour !== null &&
+        ('kelvin' in colour ? { color_temp_kelvin: colour.kelvin } : { hs_color: [colour.hue, colour.saturation] }))
+    }
+  ];
 }
 
 /** A light as the app shows it. */
@@ -337,14 +375,12 @@ export class Lights {
   }
 
   /** Switches one of the allowed lights. */
-  async set({ id, on: isOn, brightness }: SetRequest): Promise<SetResult> {
+  async set(request: SetRequest): Promise<SetResult> {
     const config = this.#config;
-    if (!config?.lights.some(light => light.id === id)) return 'not-allowed';
+    if (!config?.lights.some(light => light.id === request.id)) return 'not-allowed';
     const tokens = this.#tokens;
     if (!tokens) return 'not-ready';
-    const turn = isOn ? 'on' : 'off';
-    const service = brightness === null ? `homeassistant/turn_${turn}` : 'light/turn_on';
-    const data = { entity_id: id, ...(brightness !== null && { brightness_pct: brightness }) };
+    const [service, data] = serviceFor(request);
     let result = await this.#call(config.url, tokens, service, data);
     if (result === 'unauthorized') {
       // A token Home Assistant did not take is replaced once.
