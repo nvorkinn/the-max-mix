@@ -168,7 +168,7 @@ describe('DepartureBoard', () => {
         departures={[train('a', 'A'), train('b', '6X'), train('c', 'GS'), train('d', 'SI')]}
       />
     );
-    expect(screen.getByRole('img', { name: 'Subway' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'MTA' })).toBeInTheDocument();
     const bullet = (text: string) => screen.getByText(text).parentElement;
     expect(bullet('A')).toHaveClass('dashboard-line-bullet');
     expect(bullet('A')).toHaveStyle({ background: '#0039A6' });

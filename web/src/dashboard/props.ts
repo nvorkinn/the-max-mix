@@ -177,7 +177,7 @@ export interface Departure extends DepartureBase {
 }
 
 /**
- * @public The network a stop belongs to, which heads its board with its mark (TfL's roundel, Ruter's hash, a train for
+ * @public The network a stop belongs to, which heads its board with its mark (TfL's roundel, Ruter's hash, the MTA's logo for
  * New York's subway) and picks how its lines are drawn: TfL's Tube lines as lettered squares in their colours and its
  * buses as red route numbers; Norway's (Entur's) lines as route numbers coloured by mode; the MTA's subway lines as
  * round bullets in their trunk line's colour.

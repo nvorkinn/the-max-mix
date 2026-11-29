@@ -1003,15 +1003,11 @@ button.dashboard-notice {
   height: 30px;
   flex-shrink: 0;
 }
-/* A plain train in white, heading every New York subway station's board (no MTA logo). */
-.dashboard-subway {
-  display: grid;
-  place-items: center;
+/* The MTA's logo, heading every New York subway station's board. */
+.dashboard-mta {
+  width: auto;
+  height: 34px;
   flex-shrink: 0;
-}
-.dashboard-subway .lucide {
-  width: 32px;
-  height: 32px;
 }
 
 .dashboard-rows {
