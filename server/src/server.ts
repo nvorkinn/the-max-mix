@@ -101,6 +101,7 @@
 // (LOCAL_ORIGIN), never a hosted app.
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
+import { BRAND_LABEL } from '../../shared/src/brand.ts';
 import { perform } from './actions.ts';
 import type { Action } from './actions.ts';
 import { APP_HEADERS, appFiles } from './app-files.ts';
@@ -1107,12 +1108,12 @@ export function handleRequest(origin: string, deps: Deps) {
   };
 }
 
-/** Names the kiosk THE MAX MIX in Bluetooth, trying again once 30 s later in case BlueZ was still starting. */
+/** Names the kiosk in Bluetooth, trying again once 30 s later in case BlueZ was still starting. */
 function nameKioskOnStart(monitor: { note: (message: string) => void }, retryMs = 30_000): void {
   const attempt = async (isLast: boolean) => {
     try {
       await nameKiosk();
-      monitor.note('Bluetooth name: THE MAX MIX');
+      monitor.note(`Bluetooth name: ${BRAND_LABEL}`);
     } catch (error) {
       if (isLast) monitor.note(`Could not set the Bluetooth name: ${String(error)}`);
       else setTimeout(() => void attempt(true), retryMs);

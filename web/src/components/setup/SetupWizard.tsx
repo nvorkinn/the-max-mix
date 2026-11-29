@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AudioLines, Bluetooth, Check, KeyRound, LoaderCircle, MapPin, UserRound, Wifi } from 'lucide-react';
 import type { SetupStep, SpotifySignIn as ServerSignIn } from 'countdown-api';
+import { BRAND_NAME } from '../../../../shared/src/brand';
 import { loadDeviceConfig } from '../../countdown/config';
 import {
   deviceCredentials,
@@ -80,7 +81,7 @@ interface ScannedNetwork {
 /** Stands in for a name in a line (the kiosk's, a network's), which is then set in bold where it stood. */
 const DEVICE_MARK = '\u{E000}';
 /** What a kiosk's player is called in Spotify until the Pi's service has said (server/src/soloist.ts). */
-const KIOSK_NAME = 'The Max Mix';
+const KIOSK_NAME = BRAND_NAME;
 
 const reloadPage = () => location.reload();
 
@@ -591,7 +592,7 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
             <span className="setup-wizard-mark setup-welcome-mark">
               <AudioLines className="lucide" />
             </span>
-            <span className="setup-wizard-name setup-welcome-name">The Max Mix.</span>
+            <span className="setup-wizard-name setup-welcome-name">{BRAND_NAME}.</span>
           </div>
           <h1 className="setup-welcome-title">{t('setup.welcome')}</h1>
           <p className="setup-welcome-text">{t('setup.welcome_text')}</p>
@@ -618,7 +619,7 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
             <span className="setup-wizard-mark" aria-hidden="true">
               <AudioLines className="lucide" />
             </span>
-            <span className="setup-wizard-name">The Max Mix.</span>
+            <span className="setup-wizard-name">{BRAND_NAME}.</span>
           </div>
           <ol className="settings-nav-list">
             {chapters.map(chapter => (
