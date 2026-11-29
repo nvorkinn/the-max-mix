@@ -101,6 +101,19 @@ export const AREAS: Area[] = [
     sources: [/^web\/src\/components\/LightsView/, /^web\/src\/lights\//, /^web\/src\/hooks\/useLights/]
   },
   {
+    tag: 'messages',
+    title: 'Messages',
+    sources: [
+      /^web\/src\/components\/MessagesView/,
+      /^web\/src\/components\/messages\//,
+      /^web\/src\/clips\//,
+      /^web\/src\/countdown\/clips\.ts$/,
+      /^web\/src\/hooks\/useClipInbox/,
+      /^web\/src\/utils\/kioskCamera\.ts$/,
+      /^server\/src\/camera\.ts$/
+    ]
+  },
+  {
     tag: 'update',
     title: 'Software update',
     sources: [

@@ -776,6 +776,20 @@ describe('POST', () => {
     });
   });
 
+  it('streams the small picture for a video message with ?mode=clip', async () => {
+    const { deps } = fakes();
+    const watch = vi.spyOn(deps.camera, 'watch');
+    const base = await start(deps);
+    const controller = new AbortController();
+    const stream = await fetch(`${base}/camera/stream?mode=clip`, {
+      headers: { Origin: ORIGIN },
+      signal: controller.signal
+    });
+    expect(stream.status).toBe(200);
+    expect(watch).toHaveBeenCalledWith(expect.anything(), 'clip');
+    controller.abort();
+  });
+
   it('ends the stream when the camera stops by itself', async () => {
     const { deps, cameraViewers } = fakes();
     const base = await start(deps);

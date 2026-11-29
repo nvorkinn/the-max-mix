@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Camera, FrameSplitter, hasCamera, STREAM_COMMAND } from './camera.ts';
+import { Camera, CLIP_STREAM_COMMAND, FrameSplitter, hasCamera, STREAM_COMMAND } from './camera.ts';
 import type { CameraProcess, Viewer } from './camera.ts';
 import type { Result, Run } from './nmcli.ts';
 
@@ -144,6 +144,27 @@ describe('Camera', () => {
     const camera = new Camera(answers({}), start);
     camera.watch(viewer().watching)();
     camera.watch(viewer().watching);
+    expect(start).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts it again in the mode a new viewer asks for, and they all get that picture', () => {
+    const scan = fakeProcess();
+    const clip = fakeProcess();
+    const start = vi.fn().mockReturnValueOnce(scan.process).mockReturnValueOnce(clip.process);
+    const camera = new Camera(answers({}), start);
+    const first = viewer();
+    const second = viewer();
+    camera.watch(first.watching);
+    camera.watch(second.watching, 'clip');
+    expect(start.mock.calls).toEqual([[STREAM_COMMAND], [CLIP_STREAM_COMMAND]]);
+    expect(scan.kill).toHaveBeenCalledOnce();
+    // The first rpicam-vid ending is not the camera stopping.
+    scan.fail();
+    expect(first.end).not.toHaveBeenCalled();
+    clip.write(jpeg(1));
+    expect(first.frames).toEqual([jpeg(1)]);
+    expect(second.frames).toEqual([jpeg(1)]);
+    camera.watch(viewer().watching, 'clip');
     expect(start).toHaveBeenCalledTimes(2);
   });
 

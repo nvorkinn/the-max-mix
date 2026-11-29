@@ -61,6 +61,21 @@ describe('TabBar', () => {
     ]);
   });
 
+  it('has a Messages tab only on a kiosk with clips, with a badge of the new ones', () => {
+    const { rerender } = render(<TabBar {...base} hasMessages hasLights />);
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
+      'Spotify',
+      'Dashboard',
+      'Messages',
+      'Lights',
+      'Settings'
+    ]);
+    rerender(<TabBar {...base} hasMessages unreadMessages={2} />);
+    expect(screen.getByLabelText('2 new messages')).toHaveTextContent('2');
+    rerender(<TabBar {...base} hasMessages unreadMessages={12} />);
+    expect(screen.getByLabelText('12 new messages')).toHaveTextContent('9+');
+  });
+
   it('shows the picture, or the initial, or nothing when nobody is signed in, and no search without a handler', () => {
     const { container, rerender } = render(
       <TabBar {...base} person={{ name: 'Max', pictureUrl: 'https://x/y.jpg' }} />

@@ -6,25 +6,26 @@ browser. Run them with `npm run build && npm run test:e2e`.
 
 ## One file for each feature
 
-| File                 | Feature (tag)                                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `app.spec.ts`        | The app as a whole (`@app`): loads without errors, zoom                                                       |
-| `player.spec.ts`     | Player controls (`@player`): play/pause, seek, next/previous, shuffle, repeat, like, volume                   |
-| `queue.spec.ts`      | The queue (`@queue`)                                                                                          |
-| `music.spec.ts`      | Choosing music on the screen: playlists, Liked Songs, recent (`@music`)                                       |
-| `lyrics.spec.ts`     | Lyrics (`@lyrics`)                                                                                            |
-| `podcasts.spec.ts`   | Podcasts (`@podcasts`): the Podcasts tab with NRK linked, its shows, episodes and player                      |
-| `speakers.spec.ts`   | Speakers (`@speakers`): the drawer and AirPlay on the kiosk                                                   |
-| `lights.spec.ts`     | Lights (`@lights`): the Lights tab on a kiosk with Home Assistant lights                                      |
-| `settings.spec.ts`   | Settings (`@settings`): colour, polling, screen sleep, kiosk-only buttons                                     |
-| `sleep.spec.ts`      | Screen sleep (`@sleep`): idle sleep, quiet hours, polling while asleep                                        |
-| `dialogs.spec.ts`    | Focus and dismissal of the dialogs: Settings, Speakers, debug (`@dialogs`)                                    |
-| `update.spec.ts`     | Software update (`@update`): popup, streamed console, restart, failure                                        |
-| `setup.spec.ts`      | Setup and signing in (`@setup`)                                                                               |
-| `status.spec.ts`     | Playback status (`@status`): errors, offline, rate limits and the quota, trouble with the tablet's own player |
-| `appearance.spec.ts` | Colours and contrast of dialogs (`@appearance`)                                                               |
-| `layout.spec.ts`     | What fits the 1280x800 screen: touch targets, long names, fonts (`@layout`)                                   |
-| `visual.spec.ts`     | Screenshots compared with `screenshots/` (`@visual`, CI only)                                                 |
+| File                 | Feature (tag)                                                                                                    |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `app.spec.ts`        | The app as a whole (`@app`): loads without errors, zoom                                                          |
+| `player.spec.ts`     | Player controls (`@player`): play/pause, seek, next/previous, shuffle, repeat, like, volume                      |
+| `queue.spec.ts`      | The queue (`@queue`)                                                                                             |
+| `music.spec.ts`      | Choosing music on the screen: playlists, Liked Songs, recent (`@music`)                                          |
+| `lyrics.spec.ts`     | Lyrics (`@lyrics`)                                                                                               |
+| `podcasts.spec.ts`   | Podcasts (`@podcasts`): the Podcasts tab with NRK linked, its shows, episodes and player                         |
+| `speakers.spec.ts`   | Speakers (`@speakers`): the drawer and AirPlay on the kiosk                                                      |
+| `lights.spec.ts`     | Lights (`@lights`): the Lights tab on a kiosk with Home Assistant lights                                         |
+| `messages.spec.ts`   | Messages (`@messages`): the inbox and its badge, playing and deleting, recording a voice or video and sending it |
+| `settings.spec.ts`   | Settings (`@settings`): colour, polling, screen sleep, kiosk-only buttons                                        |
+| `sleep.spec.ts`      | Screen sleep (`@sleep`): idle sleep, quiet hours, polling while asleep                                           |
+| `dialogs.spec.ts`    | Focus and dismissal of the dialogs: Settings, Speakers, debug (`@dialogs`)                                       |
+| `update.spec.ts`     | Software update (`@update`): popup, streamed console, restart, failure                                           |
+| `setup.spec.ts`      | Setup and signing in (`@setup`)                                                                                  |
+| `status.spec.ts`     | Playback status (`@status`): errors, offline, rate limits and the quota, trouble with the tablet's own player    |
+| `appearance.spec.ts` | Colours and contrast of dialogs (`@appearance`)                                                                  |
+| `layout.spec.ts`     | What fits the 1280x800 screen: touch targets, long names, fonts (`@layout`)                                      |
+| `visual.spec.ts`     | Screenshots compared with `screenshots/` (`@visual`, CI only)                                                    |
 
 Each file is one `test.describe('<Feature>', { tag: '@feature' }, …)`, so the report reads _Feature › what it checks_,
 and a test can carry further tags (`test('…', { tag: '@queue' }, …)`). `fake-spotify.ts` is the shared fake account (and counts its playback reads); `fake-soloist.ts` fakes the kiosk's own player, Spotify Soloist, behind the Pi

@@ -42,7 +42,8 @@
 //   GET  /camera            {"available": true}: whether the screen has a camera (camera.ts; the app's origin only)
 //   GET  /camera/stream     the camera's picture while the request is open, as multipart/x-mixed-replace JPEG frames, for
 //                           reading a Wi-Fi QR code held up to it; the camera is on only meanwhile, three minutes at
-//                           most. 404 without a camera (the app's origin only)
+//                           most. 404 without a camera (the app's origin only). ?mode=clip: a small picture at 15 frames a
+//                           second, for a video message
 //   GET  /lyrics?title=&artist=&duration=   lyrics from LRCLIB, Musixmatch, NetEase, QQ Music or KuGou (lyrics.ts):
 //                           {"source"} and "lrc" (synced, timed word by word when a source has that), "plain" (text
 //                           only) or "instrumental": true; the duration in ms is optional;
@@ -110,7 +111,7 @@ import type { MonitorSnapshot } from './bluetooth-monitor.ts';
 import { Bluetooth, BluetoothError, parseAddress } from './bluetooth.ts';
 import type { BluetoothDevice, ConnectResult as BluetoothConnectResult } from './bluetooth.ts';
 import { Camera } from './camera.ts';
-import type { Viewer } from './camera.ts';
+import type { CameraMode, Viewer } from './camera.ts';
 import { handoverFile, MAX_HANDOVER, parseHandover } from './handover.ts';
 import type { HandoverStore } from './handover.ts';
 import { callService, followEntities, sessionFile } from './home-assistant.ts';
@@ -224,7 +225,7 @@ export interface Deps {
   /** Whether each saved phone is nearby, for the person switcher and the debug console. */
   presence: { status: () => Promise<PresenceStatus>; watch: () => void; unwatch: () => void };
   /** The camera built into the screen (camera.ts). */
-  camera: { available: () => Promise<boolean>; watch: (viewer: Viewer) => () => void };
+  camera: { available: () => Promise<boolean>; watch: (viewer: Viewer, mode?: CameraMode) => () => void };
   /** The screen's size and whether its brightness can be set, for registering with countdown-server; null for none. */
   screen: () => Promise<ScreenInfo | null>;
   /** Sets the screen's backlight, in percent; returns how many backlights it set (none: the screen has none). */
@@ -965,7 +966,12 @@ async function handleHandover(
 const FRAME_BOUNDARY = 'frame';
 
 /** GET /camera/stream: sends the camera's frames until the app goes away or the camera stops. */
-async function streamCamera(request: IncomingMessage, response: ServerResponse, deps: Deps): Promise<void> {
+async function streamCamera(
+  request: IncomingMessage,
+  response: ServerResponse,
+  deps: Deps,
+  mode: CameraMode
+): Promise<void> {
   if (!(await deps.camera.available())) {
     response.writeHead(404).end();
     return;
@@ -976,18 +982,21 @@ async function streamCamera(request: IncomingMessage, response: ServerResponse, 
   });
   // The page learns that the stream is open before the first frame comes.
   response.flushHeaders();
-  const stop = deps.camera.watch({
-    frame: jpeg => {
-      // A page that is behind gets the next frame instead of a queue of old ones.
-      if (response.writableNeedDrain) return;
-      response.write(`--${FRAME_BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n`);
-      response.write(jpeg);
-      response.write('\r\n');
+  const stop = deps.camera.watch(
+    {
+      frame: jpeg => {
+        // A page that is behind gets the next frame instead of a queue of old ones.
+        if (response.writableNeedDrain) return;
+        response.write(`--${FRAME_BOUNDARY}\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n`);
+        response.write(jpeg);
+        response.write('\r\n');
+      },
+      end: () => {
+        response.end();
+      }
     },
-    end: () => {
-      response.end();
-    }
-  });
+    mode
+  );
   request.on('close', stop);
 }
 
@@ -1049,7 +1058,8 @@ function appOnlyGet(
       sendJson(response, 200, { available: await deps.camera.available() });
     };
   }
-  if (url === '/camera/stream') return () => streamCamera(request, response, deps);
+  if (url === '/camera/stream') return () => streamCamera(request, response, deps, 'scan');
+  if (url === '/camera/stream?mode=clip') return () => streamCamera(request, response, deps, 'clip');
   // The access points around the Pi say where it is, so only the app's setup wizard may ask.
   // Each makes the Pi talk to the speakers on the home network, so only the app may ask.
   if (/^\/sonos\/(groups|now|art|stream)(\?|$)/.test(url)) return () => getSonos(request, response, deps);

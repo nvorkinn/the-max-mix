@@ -160,6 +160,19 @@
   font-weight: 500;
   color: var(--text);
 }
+.dashboard-tab-badge {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
 .dashboard-tab[aria-selected='true'] {
   background: rgb(255 255 255 / 16%);
   backdrop-filter: blur(12px);

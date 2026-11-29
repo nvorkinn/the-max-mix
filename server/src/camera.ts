@@ -1,5 +1,6 @@
-// The camera built into the kiosk's screen, for reading a QR code held up to it (the app's Wi-Fi settings): whether
-// there is one, and its picture as JPEG frames while the app shows it. A CSI camera on a Pi 5 is reached through
+// The camera built into the kiosk's screen, for reading a QR code held up to it (the app's Wi-Fi settings) and for the
+// picture of a video message (the Messages tab): whether there is one, and its picture as JPEG frames while the app
+// shows it. A CSI camera on a Pi 5 is reached through
 // libcamera only, which Chromium under Cage cannot open, so rpicam-vid reads it here and the app decodes the frames.
 // It runs only while someone is watching, and never longer than MAX_WATCH_MS.
 import { spawn } from 'node:child_process';
@@ -38,6 +39,32 @@ export const STREAM_COMMAND: readonly string[] = [
   '--output',
   '-'
 ];
+
+/**
+ * rpicam-vid's arguments for a video message, which the app draws onto a canvas and records: a small picture, at the
+ * frame rate it records (web/src/clips/recorder.ts), metered as the camera chooses.
+ */
+export const CLIP_STREAM_COMMAND: readonly string[] = [
+  'rpicam-vid',
+  '--timeout',
+  '0',
+  '--nopreview',
+  '--codec',
+  'mjpeg',
+  '--width',
+  '640',
+  '--height',
+  '480',
+  '--framerate',
+  '15',
+  '--output',
+  '-'
+];
+
+/** What the picture is for: reading a code (the full picture, slowly) or a video message (small and smooth). */
+export type CameraMode = 'scan' | 'clip';
+
+const COMMANDS: Record<CameraMode, readonly string[]> = { scan: STREAM_COMMAND, clip: CLIP_STREAM_COMMAND };
 
 /** A running rpicam-vid, as far as the camera needs one; tests pass a fake. */
 export interface CameraProcess {
@@ -97,6 +124,7 @@ export class Camera {
   private found: Promise<boolean> | undefined;
   private readonly viewers = new Set<Viewer>();
   private running: CameraProcess | undefined;
+  private mode: CameraMode = 'scan';
   private limit: NodeJS.Timeout | undefined;
   private readonly run: Run;
   private readonly start: Start;
@@ -113,8 +141,9 @@ export class Camera {
     return result.code === 0 && hasCamera(`${result.stdout}\n${result.stderr}`);
   }
 
-  private turnOn(): void {
-    const process = this.start(STREAM_COMMAND);
+  private turnOn(mode: CameraMode): void {
+    const process = this.start(COMMANDS[mode]);
+    this.mode = mode;
     const splitter = new FrameSplitter();
     this.running = process;
     process.stdout.on('data', chunk => {
@@ -146,10 +175,19 @@ export class Camera {
     return this.found;
   }
 
-  /** Turns the camera on for `viewer`, if it is not on already; the function returned stops their watching. */
-  watch(viewer: Viewer): () => void {
+  /**
+   * Turns the camera on for `viewer` in `mode`, if it is not on already, or starts it again in `mode` when it is on in
+   * the other (whoever watched before then gets the new picture); the function returned stops their watching.
+   */
+  watch(viewer: Viewer, mode: CameraMode = 'scan'): () => void {
     this.viewers.add(viewer);
-    if (!this.running) this.turnOn();
+    if (this.running && this.mode !== mode) {
+      clearTimeout(this.limit);
+      const old = this.running;
+      this.running = undefined;
+      old.kill();
+    }
+    if (!this.running) this.turnOn(mode);
     return () => {
       this.viewers.delete(viewer);
       if (this.viewers.size === 0) this.turnOff();

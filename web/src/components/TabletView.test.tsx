@@ -54,6 +54,36 @@ const sonos = vi.hoisted(() => {
   return { current };
 });
 
+const clipInbox = vi.hoisted(() => ({ available: false, unread: 0 }));
+vi.mock('../hooks/useClipInbox', () => ({
+  useClipInbox: () => ({ ...clipInbox, clips: [], refresh: vi.fn(), markHeard: vi.fn(), remove: vi.fn() })
+}));
+vi.mock('../utils/kioskCamera', async importOriginal => ({
+  ...(await importOriginal<typeof import('../utils/kioskCamera')>()),
+  hasCamera: vi.fn().mockResolvedValue(true)
+}));
+// The Messages tab has its own tests; here it only says it records (onSound) and is busy (onBusy).
+vi.mock('./MessagesView', () => ({
+  default: ({
+    hasCamera,
+    onSound,
+    onBusy
+  }: {
+    hasCamera: boolean;
+    onSound: () => void;
+    onBusy: (busy: boolean) => void;
+  }) => (
+    <div>
+      <p>{hasCamera ? 'With camera' : 'No camera'}</p>
+      <button type="button" onClick={onSound}>
+        Fake record
+      </button>
+      <button type="button" onClick={() => onBusy(true)}>
+        Fake busy
+      </button>
+    </div>
+  )
+}));
 vi.mock('../hooks/useSpotifyPlayer', () => ({ useSpotifyPlayer: () => player.current }));
 vi.mock('../spotify/api', () => api);
 const people = vi.hoisted(() => ({
@@ -395,6 +425,38 @@ describe('TabletView', () => {
       expect(player.current.togglePlay).not.toHaveBeenCalled();
       expect(people.switchPerson).toHaveBeenCalledWith('anna');
     });
+  });
+
+  it('has a Messages tab, with a badge, once the server has clips for the kiosk; recording pauses the music', async () => {
+    clipInbox.available = true;
+    clipInbox.unread = 3;
+    localStorage.setItem('maxmix.kiosk', 'true');
+    const togglePlay = vi.fn().mockResolvedValue(true);
+    setPlayer({
+      isPlayerActive: true,
+      togglePlay,
+      playbackState: { is_playing: true, item: track, device: { name: 'Kitchen' } }
+    });
+    try {
+      renderOnSpotifyTab(<TabletView />);
+      await flush();
+      const tab = screen.getByRole('tab', { name: /Messages/ });
+      expect(within(tab).getByLabelText('3 new messages')).toBeInTheDocument();
+      fireEvent.click(tab);
+      await flush();
+      expect(screen.getByText('With camera')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Fake busy' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Fake record' }));
+      expect(togglePlay).toHaveBeenCalledOnce();
+      clipInbox.available = false;
+      fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+      await flush();
+      expect(screen.queryByRole('tab', { name: /Messages/ })).not.toBeInTheDocument();
+    } finally {
+      clipInbox.available = false;
+      clipInbox.unread = 0;
+      localStorage.removeItem('maxmix.kiosk');
+    }
   });
 
   it('shows the Spotify and Settings tabs on the Dashboard’s photo', async () => {

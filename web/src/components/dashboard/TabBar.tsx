@@ -1,4 +1,4 @@
-import { AudioLines, Clock3, LayoutGrid, Lightbulb, Podcast, Search, Settings } from 'lucide-react';
+import { AudioLines, Clock3, LayoutGrid, Lightbulb, MessagesSquare, Podcast, Search, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { formatClockTime } from '../../utils/clockFormat';
 import type { TabBarProps, TabId } from '../../dashboard/props';
@@ -12,12 +12,14 @@ import SpotifyIcon from '../SpotifyIcon';
 import NowPlaying from './NowPlaying';
 
 // Dashboard, the home screen, sits in the middle, with the listening tabs before it (Podcasts, on a kiosk whose owner
-// has NRK linked, after Spotify) and Settings at the end (Lights, on a kiosk that has any, before it).
+// has NRK linked, after Spotify) and Settings at the end (Messages, on a kiosk countdown-server has clips for, and Lights,
+// on a kiosk that has any, before it).
 const TABS: readonly { id: TabId; label: StringId; icon: ReactNode }[] = [
   // Spotify's own logo in one colour, as its brand rules allow: white like the other tabs.
   { id: 'spotify', label: 'tabs.spotify', icon: <SpotifyIcon className="lucide" /> },
   { id: 'podcasts', label: 'tabs.podcasts', icon: <Podcast aria-hidden="true" className="lucide" /> },
   { id: 'dashboard', label: 'tabs.dashboard', icon: <LayoutGrid aria-hidden="true" className="lucide" /> },
+  { id: 'messages', label: 'tabs.messages', icon: <MessagesSquare aria-hidden="true" className="lucide" /> },
   { id: 'lights', label: 'tabs.lights', icon: <Lightbulb aria-hidden="true" className="lucide" /> },
   { id: 'settings', label: 'tabs.settings', icon: <Settings aria-hidden="true" className="lucide" /> }
 ];
@@ -41,6 +43,8 @@ export default function TabBar({
   onClockHold,
   hasPodcasts = false,
   hasLights = false,
+  hasMessages = false,
+  unreadMessages = 0,
   nowPlaying = null
 }: Readonly<TabBarProps>) {
   const t = useT();
@@ -58,7 +62,12 @@ export default function TabBar({
       </div>
       <div className="dashboard-tabs-place">
         <div className="dashboard-tabs" role="tablist" aria-label={t('tabs.screens')}>
-          {TABS.filter(tab => (hasPodcasts || tab.id !== 'podcasts') && (hasLights || tab.id !== 'lights')).map(tab => (
+          {TABS.filter(
+            tab =>
+              (hasPodcasts || tab.id !== 'podcasts') &&
+              (hasLights || tab.id !== 'lights') &&
+              (hasMessages || tab.id !== 'messages')
+          ).map(tab => (
             <button
               key={tab.id}
               type="button"
@@ -70,6 +79,11 @@ export default function TabBar({
             >
               {tab.icon}
               {t(tab.label)}
+              {tab.id === 'messages' && unreadMessages > 0 && (
+                <span className="dashboard-tab-badge" aria-label={t('tabs.unread_messages', { count: unreadMessages })}>
+                  {unreadMessages > 9 ? '9+' : unreadMessages}
+                </span>
+              )}
             </button>
           ))}
         </div>

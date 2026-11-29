@@ -241,6 +241,14 @@ export async function fakeCountdownServer(
       return route.fulfill({ status: route.request().method() === 'OPTIONS' ? 204 : 401, headers: cors });
     });
   }
+  // Voice and video messages are off on this server (as on one without Matrix set up), so a kiosk has no Messages tab;
+  // messages.spec.ts fakes them itself, after this.
+  await page.route(`${API}/api/devices/clips**`, route =>
+    route.fulfill({
+      status: route.request().method() === 'OPTIONS' ? 204 : 503,
+      headers: corsFor(route.request().headers()['origin'])
+    })
+  );
   // The weather is the same whether or not someone owns the kiosk, as the Dashboard's made-up weather was.
   await page.route(`${API}/api/devices/weather`, route => {
     const request = route.request();
