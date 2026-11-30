@@ -187,9 +187,20 @@
   position: relative;
 }
 
-/* Too narrow for every name (TabBar measures): the other tabs are their icon in a round pill. */
+/*
+  Too narrow for every name (TabBar measures): the other tabs are their icon, each in a 48px square a finger can find,
+  the squares all but touching.
+*/
+.dashboard-tabs[data-narrow] {
+  --tab-gap: 2px;
+
+  align-items: center;
+}
 .dashboard-tabs[data-narrow] .dashboard-tab[aria-selected='false'] {
-  padding: 0 10px;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
 }
 .dashboard-tabs[data-narrow] .dashboard-tab[aria-selected='false'] .dashboard-tab-label {
   position: absolute;
@@ -410,6 +421,11 @@
   .floating-bar .dashboard-icon-button {
     width: 59px;
     margin: 0 -7.5px;
+  }
+  /* The other tabs' bars and the Dashboard are both drawn at 0.75 here, so 64px keeps the icon-only tabs 48px on screen. */
+  .dashboard-tabs[data-narrow] .dashboard-tab[aria-selected='false'] {
+    width: 64px;
+    height: 64px;
   }
   .floating-bar .dashboard-tab[aria-selected='true'] {
     background: none;
