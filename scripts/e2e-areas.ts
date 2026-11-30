@@ -186,6 +186,7 @@ export const AREAS: Area[] = [
     sources: [
       /^web\/src\/components\/(TabletView|TabBackdrop)\.tsx$/,
       /^web\/src\/(main|App)\.tsx$/,
+      /^web\/src\/brand\.ts$/,
       /^web\/vite\.config\.ts$/
     ],
     alsoAffects: ['player', 'queue', 'settings', 'update', 'status', 'dialogs', 'visual']

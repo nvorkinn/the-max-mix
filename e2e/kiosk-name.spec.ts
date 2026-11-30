@@ -33,7 +33,7 @@ async function asFriendsKiosk(page: Page) {
   );
 }
 
-test("a friend's kiosk shows its own name, on one line beside the tabs", async ({ page }) => {
+test("a friend's kiosk shows its own name, on one line beside the tabs", { tag: '@app' }, async ({ page }) => {
   await asFriendsKiosk(page);
   await showDashboard(page, SCREEN);
 
@@ -46,13 +46,13 @@ test("a friend's kiosk shows its own name, on one line beside the tabs", async (
   expect((brand?.x ?? 0) + (brand?.width ?? 0)).toBeLessThanOrEqual(tabs?.x ?? 0);
 });
 
-test('a kiosk without a name of its own is The Max Mix', async ({ page }) => {
+test('a kiosk without a name of its own is The Max Mix', { tag: '@app' }, async ({ page }) => {
   await showDashboard(page, SCREEN);
   await expect(bar(page).locator('.dashboard-brand-name')).toHaveText('The Max Mix.');
   await expect(page).toHaveTitle('THE MAX MIX');
 });
 
-test.describe("a friend's kiosk's first-time setup", () => {
+test.describe("a friend's kiosk's first-time setup", { tag: '@app' }, () => {
   // A kiosk that has never registered opens the setup wizard (the other tests start set up: see playwright.config.ts).
   test.use({ storageState: { cookies: [], origins: [] } });
 
