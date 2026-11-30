@@ -66,7 +66,7 @@ export default function PhonePairingView({
   if (pairing.state === 'pairing') {
     return (
       <div className="pair-phone-pairing" aria-live="polite">
-        {!pairing.isConfirmed && <p className="pair-phone-confirm">{t('pair.accept_on')}</p>}
+        {!pairing.isConfirmed && <p className="pair-phone-confirm">{t('pair.approve_on')}</p>}
         <p className="pair-phone-pairing-name">{pairing.name}</p>
         <PairingCode code={pairing.code} isConfirmed={pairing.isConfirmed} />
       </div>

@@ -639,7 +639,7 @@ export const STRINGS = {
   'pair.searching': { en: 'Searching', nb: 'Søker' },
   'pair.pairing': { en: 'Pairing', nb: 'Kobler sammen' },
   // Above the phone's name as it pairs, so the owner looks at that phone for the request.
-  'pair.accept_on': { en: 'Accept the pairing request on', nb: 'Godta paringsforespørselen på' },
+  'pair.approve_on': { en: 'Approve pairing connection on', nb: 'Godkjenn sammenkoblingen på' },
   'pair.settings': { en: 'Settings', nb: 'Innstillinger' },
   'pair.bluetooth': { en: 'Bluetooth', nb: 'Bluetooth' },
   'pair.step_settings': { en: 'Open Settings', nb: 'Åpne Innstillinger' },
