@@ -10,6 +10,7 @@
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer as createListener } from 'node:net';
 import type { Socket } from 'node:net';
+import { BRAND_LABEL } from '../../shared/src/brand.ts';
 import { LOCALES, preferredLanguage, say } from '../../shared/src/words.ts';
 import type { Language, WordId } from '../../shared/src/words.ts';
 import { parseConnectRequest } from './nmcli.ts';
@@ -52,7 +53,7 @@ export function portalHtml(language: Language): string {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>THE MAX MIX Wi-Fi</title>
+    <title>${BRAND_LABEL} Wi-Fi</title>
     <style>
       body { margin: 0; font: 17px/1.4 system-ui, sans-serif; background: #16191a; color: #f0f0ea; }
       main { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; }

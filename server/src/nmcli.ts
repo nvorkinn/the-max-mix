@@ -5,6 +5,7 @@
 // `ps` does not show it, and it is never logged. The service runs as the kiosk user, which polkit lets manage
 // NetworkManager (50-kiosk-networkmanager.rules).
 import { spawn } from 'node:child_process';
+import { BRAND_LABEL } from '../../shared/src/brand.ts';
 
 const COMMAND_ENV = { LC_ALL: 'C', PATH: '/usr/sbin:/usr/bin:/sbin:/bin' };
 const WIFI_TYPE = '802-11-wireless';
@@ -97,7 +98,7 @@ export function splitTerse(line: string): string[] {
 }
 
 /** The name of the kiosk's own setup hotspot (hotspot.ts). */
-export const HOTSPOT_SSID = 'THE MAX MIX setup';
+export const HOTSPOT_SSID = `${BRAND_LABEL} setup`;
 
 /** nmcli's 0 to 100 signal as 0 to 4 bars. */
 export function signalBars(signal: number): number {

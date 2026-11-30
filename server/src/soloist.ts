@@ -8,11 +8,12 @@ import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { BRAND_NAME } from '../../shared/src/brand.ts';
 
 // An absolute path, so nothing on PATH can stand in for it. kiosk-soloist-update installs it.
 const SOLOIST = '/usr/local/bin/soloist';
 // What every kiosk's name starts with, unless it was given one of its own.
-const NAME_PREFIX = 'The Max Mix';
+const NAME_PREFIX = BRAND_NAME;
 const MAX_NAME = 64;
 const CACHE_MB = '200';
 // Its WebSocket API, which soloist-socket.ts joins to the app.
@@ -29,7 +30,8 @@ const MAX_TEXT = 512;
  * The name Soloist goes by in Spotify Connect, which must differ between kiosks on one account: the app finds its own
  * Soloist in Spotify's device list by it, and people pick it on their phone by it. A configured name (KIOSK_NAME in
  * kiosk.env) comes first; otherwise the host name says which kiosk
- * it is: the-max-mix-4 is "The Max Mix 4", and any other host name is put in brackets after "The Max Mix".
+ * it is: the-max-mix-4 is "The Max Mix 4" (with the brand name, shared/src/brand.ts), and any other host name is put in
+ * brackets after the brand name.
  */
 export function soloistDeviceName(configured: string | undefined, host: string): string {
   // Without control characters, and short enough for a phone's device list.

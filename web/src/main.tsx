@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { BRAND_LABEL } from '../../shared/src/brand';
 import App from './App';
 import { needsSetup } from './countdown/registration';
 import { startSoloistPerson } from './countdown/soloist';
@@ -9,6 +10,8 @@ import { startHandover, takeHandover } from './utils/handover';
 import { isKiosk, piVersion } from './utils/kiosk';
 import { startKioskWatch } from './utils/kioskWatch';
 import './index.css';
+
+document.title = BRAND_LABEL;
 
 // Copies console errors and uncaught errors into the hidden debug console from the start.
 captureBrowserErrors();

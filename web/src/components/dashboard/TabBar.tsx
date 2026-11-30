@@ -1,5 +1,6 @@
 import { AudioLines, Clock3, LayoutGrid, Lightbulb, MessagesSquare, Podcast, Search, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { BRAND_NAME } from '../../../../shared/src/brand';
 import { formatClockTime } from '../../utils/clockFormat';
 import type { TabBarProps, TabId } from '../../dashboard/props';
 import type { StringId } from '../../i18n/strings';
@@ -67,7 +68,7 @@ export default function TabBar({
         <span className="dashboard-brand-mark" aria-hidden="true">
           <AudioLines className="lucide" />
         </span>
-        <span className="dashboard-brand-name">The Max Mix.</span>
+        <span className="dashboard-brand-name">{BRAND_NAME}.</span>
       </div>
       <div className="dashboard-tabs-place">
         {/*
