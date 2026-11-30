@@ -155,8 +155,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 44px;
-  padding: 0 16px;
+  height: 56px;
+  padding: 0 20px;
   border-radius: 999px;
   font-size: 19px;
   font-weight: 500;
@@ -188,21 +188,22 @@
 }
 
 /*
-  Too narrow for every name (TabBar measures): the other tabs are their icon, each in a 48px square a finger can find,
-  the squares all but touching.
+  Too narrow for every name (TabBar measures): the other tabs are their icon, each in a 56px square with room between,
+  so a finger finds the right one without aiming.
 */
 .dashboard-tabs[data-narrow] {
-  --tab-gap: 2px;
+  --tab-gap: 12px;
 
   align-items: center;
 }
 .dashboard-tabs[data-narrow] .dashboard-tab[aria-selected='false'] {
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   padding: 0;
 }
-.dashboard-tabs[data-narrow] .dashboard-tab[aria-selected='false'] .dashboard-tab-label {
+.dashboard-tabs[data-narrow] .dashboard-tab[aria-selected='false'] .dashboard-tab-label,
+.dashboard-cog-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -345,6 +346,15 @@
   border-radius: 50%;
   cursor: pointer;
 }
+.dashboard-cog {
+  width: 56px;
+  height: 56px;
+}
+.dashboard-cog[aria-selected='true'] {
+  background: rgb(255 255 255 / 16%);
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%);
+}
 .dashboard-problems {
   color: var(--warning);
 }
@@ -409,8 +419,9 @@
     zoom: 0.75;
   }
   /*
-    Drawn at 0.75 the tabs and search would be 33px tall, under the 44px a finger needs. Their buttons grow to 59px
-    (44 on screen) without moving anything, and the selected tab's pill is drawn behind at the Dashboard's size.
+    Drawn at 0.75 the search button would be 33px tall, under the 44px a finger needs. The buttons grow to 59px (44 on
+    screen) and the tabs to 75px (56) without moving anything, and the selected tab's pill is drawn behind at the
+    Dashboard's size.
   */
   .floating-bar .dashboard-tab,
   .floating-bar .dashboard-icon-button {
@@ -418,14 +429,21 @@
     isolation: isolate;
     height: 59px;
   }
+  .floating-bar .dashboard-tab {
+    height: 75px;
+  }
   .floating-bar .dashboard-icon-button {
     width: 59px;
     margin: 0 -7.5px;
   }
-  /* The other tabs' bars and the Dashboard are both drawn at 0.75 here, so 64px keeps the icon-only tabs 48px on screen. */
-  .dashboard-tabs[data-narrow] .dashboard-tab[aria-selected='false'] {
-    width: 64px;
-    height: 64px;
+  /* The other tabs' bars and the Dashboard are both drawn at 0.75 here, so 75px keeps the cog and icon-only tabs 56px on screen. */
+  .dashboard-tabs[data-narrow] .dashboard-tab[aria-selected='false'],
+  .dashboard-bar .dashboard-cog {
+    width: 75px;
+    height: 75px;
+  }
+  .dashboard-bar .dashboard-cog {
+    margin: 0 -9.5px;
   }
   .floating-bar .dashboard-tab[aria-selected='true'] {
     background: none;
@@ -435,7 +453,7 @@
   .floating-bar .dashboard-tab[aria-selected='true']::before {
     content: '';
     position: absolute;
-    inset: 7.5px 0;
+    inset: 9.5px 0;
     z-index: -1;
     border-radius: 999px;
     background: rgb(255 255 255 / 16%);
