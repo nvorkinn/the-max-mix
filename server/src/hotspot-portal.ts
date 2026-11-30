@@ -10,9 +10,9 @@
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { createServer as createListener } from 'node:net';
 import type { Socket } from 'node:net';
-import { KIOSK_LABEL } from './kiosk-name.ts';
 import { LOCALES, preferredLanguage, say } from '../../shared/src/words.ts';
 import type { Language, WordId } from '../../shared/src/words.ts';
+import { KIOSK_LABEL } from './kiosk-name.ts';
 import { parseConnectRequest } from './nmcli.ts';
 import type { ConnectRequest, Network } from './nmcli.ts';
 

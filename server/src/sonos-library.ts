@@ -342,14 +342,12 @@ function serviceOf(device: SonosDevice, service: SonosService) {
 /** The speakers' events through the library: it subscribes on the first listener and ends that with the last. */
 export const libraryEvents: SonosEventSource = {
   coordinators: async () =>
-    (await zoneGroups()).map(
-      ({ coordinator: { uuid, name, host, port } }): SonosSpeaker => ({
-        uuid,
-        name,
-        host,
-        port
-      })
-    ),
+    (await zoneGroups()).map(({ coordinator: { uuid, name, host, port } }): SonosSpeaker => ({
+      uuid,
+      name,
+      host,
+      port
+    })),
   listen: (speaker, service, onEvent) => {
     const device = followed.get(speaker.uuid) ?? deviceOf(speaker);
     followed.set(speaker.uuid, device);

@@ -461,6 +461,15 @@ export async function prepareData(
   return { isGrown, isFormatted, isReset };
 }
 
+/** Gives the Pi its identity and, for a friend's kiosk, its name, from the data partition mounted at `data`. */
+async function nameThePi(data: string): Promise<void> {
+  const hostname = await ensureIdentity(data, await readOptional('/etc/machine-id'), await readOptional(SERIAL_NUMBER));
+  await writeFile('/proc/sys/kernel/hostname', hostname);
+  console.log(`Host name ${hostname}`);
+  const kioskName = await ensureKioskName(data, hostname);
+  if (kioskName !== undefined) console.log(`Kiosk name ${kioskName}`);
+}
+
 /** A card folder, or a FAT partition (mounted here for the import, `mounted` collects it to unmount). */
 async function cardFolder(card: string, run: Run, mounted: string[]): Promise<string | undefined> {
   const info = await statOrNull(card);
@@ -515,15 +524,7 @@ async function main(): Promise<void> {
       );
     }
 
-    const hostname = await ensureIdentity(
-      mountpoint,
-      await readOptional('/etc/machine-id'),
-      await readOptional(SERIAL_NUMBER)
-    );
-    await writeFile('/proc/sys/kernel/hostname', hostname);
-    console.log(`Host name ${hostname}`);
-    const kioskName = await ensureKioskName(mountpoint, hostname);
-    if (kioskName !== undefined) console.log(`Kiosk name ${kioskName}`);
+    await nameThePi(mountpoint);
   } finally {
     // rmdir, never rm -r: a folder that did not unmount still holds the partition's files.
     await Promise.all(
