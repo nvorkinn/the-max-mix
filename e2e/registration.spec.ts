@@ -118,7 +118,12 @@ async function pairPhone(page: Page, bluetooth: Awaited<ReturnType<typeof fakePh
   await expect(page.getByRole('button', { name: PHONE.name })).toBeVisible();
   expect(bluetooth.asked).toContain('/bluetooth/pair-phone');
   await shot('6b-presence-scanning');
+  // The request comes up on the phone they tapped, which the screen points them to.
+  bluetooth.report.pairing = { state: 'pairing', name: PHONE.name, code: 287_389, isConfirmed: false };
   await page.getByRole('button', { name: PHONE.name }).click();
+  await expect(page.getByText('Accept the pairing request on')).toBeVisible();
+  await expect(page.getByText(PHONE.name)).toBeVisible();
+  await shot('6c-presence-pairing');
   bluetooth.report.pairing = { state: 'paired', name: PHONE.name, address: PHONE.address };
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
   await expect(page.getByText('Setup complete')).toBeVisible();

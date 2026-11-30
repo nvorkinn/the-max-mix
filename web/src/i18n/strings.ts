@@ -638,7 +638,8 @@ export const STRINGS = {
   'pair.title_of': { en: 'Pair {name}’s phone', nb: 'Koble sammen telefonen til {name}' },
   'pair.searching': { en: 'Searching', nb: 'Søker' },
   'pair.pairing': { en: 'Pairing', nb: 'Kobler sammen' },
-  'pair.accept': { en: 'Accept the pairing request on your phone.', nb: 'Godta paringsforespørselen på telefonen.' },
+  // Above the phone's name as it pairs, so the owner looks at that phone for the request.
+  'pair.accept_on': { en: 'Accept the pairing request on', nb: 'Godta paringsforespørselen på' },
   'pair.settings': { en: 'Settings', nb: 'Innstillinger' },
   'pair.bluetooth': { en: 'Bluetooth', nb: 'Bluetooth' },
   'pair.step_settings': { en: 'Open Settings', nb: 'Åpne Innstillinger' },
