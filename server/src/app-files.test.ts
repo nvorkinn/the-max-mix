@@ -67,6 +67,16 @@ describe('appFiles', () => {
     expect((await files('/'))?.body.toString()).toBe('<p>app</p>');
   });
 
+  it("puts a friend's kiosk's name in the page, and only in the page", async () => {
+    const { folder, current } = await release();
+    await writeFile(path.join(folder, 'index.html'), '<html><head><title></title></head><body></body></html>');
+    const files = appFiles(current, `Jack's <Tracks>`);
+    expect((await files('/'))?.body.toString()).toBe(
+      '<html><head><title></title><meta name="kiosk-name" content="Jack&#39;s &#60;Tracks&#62;" /></head><body></body></html>'
+    );
+    expect((await appFiles(current)('/'))?.body.toString()).not.toContain('kiosk-name');
+  });
+
   it('serves nothing without a folder', async () => {
     expect(await appFiles('')('/')).toBeNull();
     expect(await appFiles('/nowhere/at/all')('/')).toBeNull();

@@ -55,6 +55,12 @@ was put over this slot's release. The units and wrappers run kiosk-server's prog
 | `KIOSK_VIDEO_MODE`     | kiosk.service, `screen-setup.ts --video-mode` | Such as 1280x800@60, for a screen with a wrong EDID         |
 | `KIOSK_UPDATE_CHANNEL` | kiosk-update                                  | `stable`, `dev` or `branch-<name>`                          |
 
+A friend's kiosk has a name of its own in place of The Max Mix: flash it in Raspberry Pi Imager with a host name such as
+`the-max-mix-101`, and its first boot looks the number up in `FRIEND_NAMES` ([shared/src/brand.ts](../shared/src/brand.ts))
+and keeps the name in `/data/the-max-mix/kiosk-name`. The logo, the setup screens, Spotify Connect, Bluetooth, the
+setup hotspot and Sonos all go by it. Updates and resets keep it; a new flash looks it up
+again. To add a friend, add their number and name to `FRIEND_NAMES`.
+
 A Pi's own lines for the boot firmware go in `/data/the-max-mix/config.txt`, such as the `dtoverlay` of a screen the
 firmware does not find by itself:
 

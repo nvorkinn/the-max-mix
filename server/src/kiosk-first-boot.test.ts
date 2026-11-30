@@ -10,6 +10,7 @@ import {
   DATA_PATHS,
   defaultHostname,
   ensureIdentity,
+  ensureKioskName,
   FRESH_CARD,
   importImager,
   didImportOwnConfig,
@@ -233,6 +234,25 @@ describe('defaultHostname', () => {
   it('is plain the-max-mix without a serial number', () => {
     expect(defaultHostname()).toBe('the-max-mix');
     expect(defaultHostname('')).toBe('the-max-mix');
+  });
+});
+
+describe('ensureKioskName', () => {
+  it("gives a friend's kiosk its name by its host name, once", async () => {
+    const data = await folder();
+    expect(await ensureKioskName(data, 'the-max-mix-101')).toBe('The Norbeats');
+    expect(await readFile(path.join(data, DATA_PATHS.kioskName), 'utf8')).toBe('The Norbeats\n');
+    // Kept: a later host name does not rename it.
+    expect(await ensureKioskName(data, 'the-max-mix-104')).toBe('The Norbeats');
+  });
+
+  it('gives every other kiosk no name of its own', async () => {
+    const data = await folder();
+    for (const hostname of ['the-max-mix', 'the-max-mix-4', 'the-max-mix-max', 'the-max-mix-1e2f', 'kitchen']) {
+      // eslint-disable-next-line no-await-in-loop -- one after the other, on one folder
+      expect(await ensureKioskName(data, hostname)).toBeUndefined();
+    }
+    await expect(stat(path.join(data, DATA_PATHS.kioskName))).rejects.toThrow();
   });
 });
 

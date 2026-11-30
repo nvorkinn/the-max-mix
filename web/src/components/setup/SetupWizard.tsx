@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AudioLines, Bluetooth, Check, KeyRound, LoaderCircle, MapPin, UserRound, Wifi } from 'lucide-react';
 import type { SetupStep, SpotifySignIn as ServerSignIn } from 'countdown-api';
-import { BRAND_NAME } from '../../../../shared/src/brand';
+import { BRAND_NAME } from '../../brand';
 import { loadDeviceConfig } from '../../countdown/config';
 import {
   deviceCredentials,
