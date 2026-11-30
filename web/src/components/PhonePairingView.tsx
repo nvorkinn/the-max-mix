@@ -53,7 +53,8 @@ export function PairPhoneSteps() {
 }
 
 /**
- * Where pairing a phone stands (hooks/usePhonePairing.ts): while a phone is pairing, its name and the code to accept;
+ * Where pairing a phone stands (hooks/usePhonePairing.ts): while a phone is pairing, its name under a line saying the
+ * request appears on it, and the code to accept;
  * before that, `children` (what to do on the phone) and the phones the Pi hears, each a button that pairs it.
  */
 export default function PhonePairingView({
@@ -65,8 +66,8 @@ export default function PhonePairingView({
   if (pairing.state === 'pairing') {
     return (
       <div className="pair-phone-pairing" aria-live="polite">
+        {!pairing.isConfirmed && <p className="pair-phone-confirm">{t('pair.approve_on')}</p>}
         <p className="pair-phone-pairing-name">{pairing.name}</p>
-        {pairing.code !== null && !pairing.isConfirmed && <p className="pair-phone-confirm">{t('pair.accept')}</p>}
         <PairingCode code={pairing.code} isConfirmed={pairing.isConfirmed} />
       </div>
     );

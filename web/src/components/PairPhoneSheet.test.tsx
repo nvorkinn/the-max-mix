@@ -58,8 +58,9 @@ describe('PairPhoneSheet', () => {
     await userEvent.click(screen.getByRole('button', { name: PHONE.name }));
     expect(monitor.pickPhone).toHaveBeenCalledWith(PHONE.address);
     expect(screen.getByText(PHONE.name)).toBeInTheDocument();
+    expect(screen.getByText('Approve pairing request on')).toBeInTheDocument();
     await flush();
-    expect(screen.getByText('Accept the pairing request on your phone.')).toBeInTheDocument();
+    expect(screen.getByText('Approve pairing request on')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: '287389' })).toHaveTextContent('287389');
     expect(screen.queryByRole('status', { name: 'Searching' })).not.toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
@@ -70,7 +71,7 @@ describe('PairPhoneSheet', () => {
     await flush();
     expect(screen.queryByRole('group', { name: '287389' })).not.toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Pairing' })).toBeInTheDocument();
-    expect(screen.queryByText('Accept the pairing request on your phone.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Approve pairing request on')).not.toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Searching' })).not.toBeInTheDocument();
 
     monitor.readBluetoothReport.mockResolvedValue({ pairing: { state: 'paired', ...PHONE } });
