@@ -346,9 +346,11 @@
   border-radius: 50%;
   cursor: pointer;
 }
+/* A 56px target that takes no more height in the row than the face, so the song's card under the clock stays put. */
 .dashboard-cog {
   width: 56px;
   height: 56px;
+  margin: -6px 0;
 }
 .dashboard-cog[aria-selected='true'] {
   background: rgb(255 255 255 / 16%);
@@ -443,7 +445,7 @@
     height: 75px;
   }
   .dashboard-bar .dashboard-cog {
-    margin: 0 -9.5px;
+    margin: -15.5px -9.5px;
   }
   .floating-bar .dashboard-tab[aria-selected='true'] {
     background: none;
