@@ -166,7 +166,7 @@ function gradientEnd(colour: Rgb): { h: number; s: number; l: number } {
 
 /**
  * The title and highlights: the cover's colour, softened, and only as light as it takes to read on the navy (4.5:1),
- * so it stays dim rather than glowing. Grey covers give a silver, as Black does.
+ * so it stays dim rather than glowing.
  */
 function readableAccent(hue: number, saturation: number, lightness: number): string {
   const s = Math.min(saturation, 0.7);
@@ -210,6 +210,25 @@ export function dynamicPalette([first, second]: readonly [Rgb, Rgb]): DynamicPal
     '--dynamic-mark-ink': icon,
     '--dynamic-lyric': brightShade(hue, saturation)
   };
+}
+
+/**
+ * How far apart a colour's strongest and weakest channels must be, out of 255, for it to count as a colour rather than a
+ * grey. Below it, the cover's colour would light the sung lyrics and highlights in much the same grey-white as the text.
+ */
+const MIN_CHROMA = 40;
+
+/** Whether a cover colour is a grey, a near-white or a near-black: too little colour of its own for Dynamic to follow. */
+function isGreyish([red, green, blue]: Rgb): boolean {
+  return Math.max(red, green, blue) - Math.min(red, green, blue) < MIN_CHROMA;
+}
+
+/**
+ * Dynamic's colours for a cover: the cover's own, unless its main colour is a grey, when the page keeps the chosen colour
+ * for that song so the sung lyrics and highlights still stand out.
+ */
+export function coverPalette(dominant: readonly [Rgb, Rgb], colour: ThemeColour): DynamicPalette {
+  return isGreyish(dominant[0]) ? basePalette(colour) : dynamicPalette(dominant);
 }
 
 /**
