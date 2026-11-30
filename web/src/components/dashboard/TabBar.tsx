@@ -1,6 +1,6 @@
 import { AudioLines, Clock3, LayoutGrid, Lightbulb, MessagesSquare, Podcast, Search, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { BRAND_NAME } from '../../../../shared/src/brand';
+import { BRAND_NAME } from '../../brand';
 import { formatClockTime } from '../../utils/clockFormat';
 import type { TabBarProps, TabId } from '../../dashboard/props';
 import type { StringId } from '../../i18n/strings';

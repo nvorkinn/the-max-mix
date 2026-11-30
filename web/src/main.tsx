@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BRAND_LABEL } from '../../shared/src/brand';
+import { BRAND_LABEL } from './brand';
 import App from './App';
 import { needsSetup } from './countdown/registration';
 import { startSoloistPerson } from './countdown/soloist';

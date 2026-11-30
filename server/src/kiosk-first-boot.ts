@@ -19,6 +19,8 @@
 // 4. The Pi's identity: a machine ID the first time, and the host name from /data, which the kernel gets here because
 //    systemd set it from the image's /etc/hostname before /data was there. A Pi flashed without Imager's settings names
 //    itself the-max-mix-<the last 4 hex digits of its serial number>, so every Pi has its own name with nothing set up.
+// 5. A friend's kiosk, flashed with a host name such as the-max-mix-101, gets its name from shared/src/brand.ts
+//    (FRIEND_NAMES) the first time, kept on /data, so neither an update nor a later change to the list renames it.
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Stats } from 'node:fs';
 import { chown, mkdir, mkdtemp, readFile, realpath, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
@@ -26,6 +28,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse } from 'yaml';
+import { cleanBrandName, friendName } from '../../shared/src/brand.ts';
 import { runCommand } from './nmcli.ts';
 import type { Run } from './nmcli.ts';
 
@@ -42,7 +45,9 @@ export const DATA_PATHS = {
   /** /data/the-max-mix/kiosk.env, the Pi's own settings (KIOSK_NAME, KIOSK_VIDEO_MODE and so on) */
   kioskEnv: 'the-max-mix/kiosk.env',
   /** /data/the-max-mix/config.txt, the Pi's own lines for the boot firmware's config.txt (image-update.ts OWN_CONFIG) */
-  ownConfig: 'the-max-mix/config.txt'
+  ownConfig: 'the-max-mix/config.txt',
+  /** /data/the-max-mix/kiosk-name, the name of a friend's kiosk (shared/src/brand.ts FRIEND_NAMES), kiosk-name.ts */
+  kioskName: 'the-max-mix/kiosk-name'
 } as const;
 
 /** kiosk-reset leaves this on /data; the next boot formats it again. */
@@ -62,7 +67,7 @@ export const CARD_CONFIG = 'the-max-mix-config.txt';
  * What a reset keeps: the Pi's name and its settings, which belong to the Pi and its screen, not to its owner. Its
  * config.txt lines are among them: without a screen's dtoverlay the Pi shows nothing after its next update.
  */
-const RESET_KEEPS = [DATA_PATHS.hostname, DATA_PATHS.kioskEnv, DATA_PATHS.ownConfig] as const;
+const RESET_KEEPS = [DATA_PATHS.hostname, DATA_PATHS.kioskEnv, DATA_PATHS.ownConfig, DATA_PATHS.kioskName] as const;
 
 /** The admin account (sysusers.d in the image), whose SSH keys Imager's are. */
 const ADMIN = { uid: 1000, gid: 1000 } as const;
@@ -307,6 +312,20 @@ export async function ensureIdentity(data: string, current?: string, serial?: st
   return made;
 }
 
+/**
+ * The name of a friend's kiosk, kept on /data once it is given: from FRIEND_NAMES by `hostname` when /data has none.
+ * Undefined for a kiosk that has no name of its own (it is The Max Mix).
+ */
+export async function ensureKioskName(data: string, hostname: string): Promise<string | undefined> {
+  const file = path.join(data, DATA_PATHS.kioskName);
+  const kept = cleanBrandName((await readOptional(file)) ?? '');
+  if (kept) return kept;
+  const given = friendName(hostname);
+  if (given === undefined) return undefined;
+  await writeAtomic(file, `${given}\n`, 0o644);
+  return given;
+}
+
 /** Where a partition sits on its card, in 512-byte sectors (from /sys/class/block). */
 interface PartitionPlace {
   /** The card, such as /dev/mmcblk0. */
@@ -503,6 +522,8 @@ async function main(): Promise<void> {
     );
     await writeFile('/proc/sys/kernel/hostname', hostname);
     console.log(`Host name ${hostname}`);
+    const kioskName = await ensureKioskName(mountpoint, hostname);
+    if (kioskName !== undefined) console.log(`Kiosk name ${kioskName}`);
   } finally {
     // rmdir, never rm -r: a folder that did not unmount still holds the partition's files.
     await Promise.all(

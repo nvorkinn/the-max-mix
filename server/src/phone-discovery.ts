@@ -7,12 +7,12 @@
 // so presence.ts can tell its changing LE adverts are that phone. Checked on the Pi with scripts/pi/bt-probe.mts.
 import type * as DBus from 'dbus-native';
 import type { MessageBus } from 'dbus-native';
-import { BRAND_LABEL } from '../../shared/src/brand.ts';
+import { KIOSK_LABEL } from './kiosk-name.ts';
 import { ignoreFailure, untilConnected } from './system-bus.ts';
 
 const ADAPTER = '/org/bluez/hci0';
 const AGENT = '/org/themaxmix/pairing_agent';
-const LOCAL_NAME = BRAND_LABEL;
+const LOCAL_NAME = KIOSK_LABEL;
 /** How long BlueZ may take to pair, including the person reading the code and tapping Pair. */
 const PAIR_TIMEOUT_MS = 90_000;
 
@@ -33,7 +33,7 @@ class Rejected extends Error {
   readonly dbusName = 'org.bluez.Error.Rejected';
 }
 const reject = (): never => {
-  throw new Rejected(`${BRAND_LABEL} only pairs by confirming a code on the phone.`);
+  throw new Rejected(`${KIOSK_LABEL} only pairs by confirming a code on the phone.`);
 };
 
 function agent(dbus: typeof DBus, onCode: (code: number) => void): ReturnType<typeof DBus.defineInterface> {

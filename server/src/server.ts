@@ -101,7 +101,6 @@
 // (LOCAL_ORIGIN), never a hosted app.
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { BRAND_LABEL } from '../../shared/src/brand.ts';
 import { perform } from './actions.ts';
 import type { Action } from './actions.ts';
 import { APP_HEADERS, appFiles } from './app-files.ts';
@@ -122,6 +121,7 @@ import type { HotspotInfo, HotspotStatus } from './hotspot.ts';
 import { readText, updateIO } from './image-update-io.ts';
 import { check as checkForUpdate, readState } from './image-update.ts';
 import type { Checked } from './image-update.ts';
+import { KIOSK_LABEL } from './kiosk-name.ts';
 import { Lights, SIGN_IN_MS, validConfigRequest, validSetRequest } from './lights.ts';
 import type { ConfigRequest, LightsStatus, SetRequest, SetResult } from './lights.ts';
 import type { LyricsQuery } from './lyrics-sources.ts';
@@ -1113,7 +1113,7 @@ function nameKioskOnStart(monitor: { note: (message: string) => void }, retryMs 
   const attempt = async (isLast: boolean) => {
     try {
       await nameKiosk();
-      monitor.note(`Bluetooth name: ${BRAND_LABEL}`);
+      monitor.note(`Bluetooth name: ${KIOSK_LABEL}`);
     } catch (error) {
       if (isLast) monitor.note(`Could not set the Bluetooth name: ${String(error)}`);
       else setTimeout(() => void attempt(true), retryMs);
@@ -1135,6 +1135,8 @@ export function serveSpeakers(
     soloistStateDir: string;
     /** The name Soloist goes by in Spotify Connect (soloistDeviceName). */
     soloistDeviceName: string;
+    /** A friend's kiosk's own name (kiosk-name.ts), which the app is given in its page; undefined for The Max Mix. */
+    kioskName?: string | undefined;
     /** Where the sign-in to Home Assistant is kept (home-assistant.ts). */
     lightsSessionFile: string;
   },
@@ -1209,7 +1211,7 @@ export function serveSpeakers(
     heartbeatAge: () => (lastBeat === null ? null : monotonicNow() - lastBeat),
     updates,
     log: journalLog(),
-    app: appFiles(deps.appFolder),
+    app: appFiles(deps.appFolder, deps.kioskName),
     handover: handoverFile(deps.handoverFile),
     lyrics: lyricsLookup(),
     bluetooth,

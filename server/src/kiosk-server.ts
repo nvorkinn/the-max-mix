@@ -5,6 +5,7 @@
 import { homedir, hostname, networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { lanAddress } from './address.ts';
+import { OWN_NAME } from './kiosk-name.ts';
 import { Nmcli } from './nmcli.ts';
 import type { ConnectRequest } from './nmcli.ts';
 import { PipeWire } from './pipewire.ts';
@@ -60,8 +61,10 @@ if (process.argv[2] === 'watch') {
     handoverFile: path.join(stateHome, 'the-max-mix', 'handover.json'),
     soloistStateDir: path.join(stateHome, 'soloist'),
     lightsSessionFile: path.join(stateHome, 'the-max-mix', 'home-assistant.json'),
-    // The kiosk's own name (kiosk_name), or one from its host name, so two kiosks on one account differ in Spotify.
-    soloistDeviceName: soloistDeviceName(process.env['KIOSK_NAME'], hostname())
+    // The name set in kiosk.env (KIOSK_NAME), else a friend's kiosk's own name, else one from its host name, so two
+    // kiosks on one account differ in Spotify.
+    soloistDeviceName: soloistDeviceName(process.env['KIOSK_NAME'] || OWN_NAME, hostname()),
+    kioskName: OWN_NAME
   });
 } else {
   console.error('Usage: kiosk-server.ts watch');

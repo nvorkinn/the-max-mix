@@ -3,7 +3,7 @@
 // again only when it stops answering. Commands go to the coordinator of the group a room is in. The speakers' events
 // (sonos-events.ts) come in through the library's own listener, on SONOS_LISTENER_PORT.
 import { MetaDataHelper, ServiceEvents, SonosDevice, SonosDeviceDiscovery } from '@svrooij/sonos';
-import { BRAND_NAME } from '../../shared/src/brand.ts';
+import { KIOSK_NAME } from './kiosk-name.ts';
 import type { SonosEventSource, SonosService, SonosSpeaker } from './sonos-events.ts';
 import { fetchArt, formatTime, NOW_NEXT, parseTime, SonosError, spotifyTrackUri } from './sonos-shared.ts';
 import type { SonosGroup, SonosOperations, SonosQueuedSong } from './sonos-shared.ts';
@@ -197,7 +197,7 @@ const tabletMetadata = (url: string) =>
   encodeXml(
     '<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" ' +
       'xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/">' +
-      `<item id="the-max-mix" parentID="0" restricted="true"><dc:title>${encodeXml(BRAND_NAME)}</dc:title>` +
+      `<item id="the-max-mix" parentID="0" restricted="true"><dc:title>${encodeXml(KIOSK_NAME)}</dc:title>` +
       '<upnp:class>object.item.audioItem.audioBroadcast</upnp:class>' +
       `<res protocolInfo="http-get:*:audio/flac:*">${encodeXml(url)}</res></item></DIDL-Lite>`
   );
@@ -342,12 +342,14 @@ function serviceOf(device: SonosDevice, service: SonosService) {
 /** The speakers' events through the library: it subscribes on the first listener and ends that with the last. */
 export const libraryEvents: SonosEventSource = {
   coordinators: async () =>
-    (await zoneGroups()).map(({ coordinator: { uuid, name, host, port } }): SonosSpeaker => ({
-      uuid,
-      name,
-      host,
-      port
-    })),
+    (await zoneGroups()).map(
+      ({ coordinator: { uuid, name, host, port } }): SonosSpeaker => ({
+        uuid,
+        name,
+        host,
+        port
+      })
+    ),
   listen: (speaker, service, onEvent) => {
     const device = followed.get(speaker.uuid) ?? deviceOf(speaker);
     followed.set(speaker.uuid, device);
