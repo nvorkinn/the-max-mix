@@ -44,7 +44,7 @@ import { getScreenSleep, setScreenSleep } from '../utils/screenSleep';
 import type { ScreenSleepMinutes } from '../utils/screenSleep';
 import {
   basePalette,
-  dynamicPalette,
+  coverPalette,
   isOldDynamic,
   loadDynamicColour,
   loadThemeColour,
@@ -109,9 +109,9 @@ function useLogChanges(message: string | null | undefined, source: string) {
   }, [message, source]);
 }
 
-/** Dynamic's colours: the cover's while it plays, else what shows with Dynamic off. */
+/** Dynamic's colours: the cover's while it plays (the chosen colour for a grey cover), else what shows with Dynamic off. */
 function coverOrChosenPalette(art: ArtColours | null, colour: ThemeColour) {
-  return art ? dynamicPalette(art.dominant) : basePalette(colour);
+  return art ? coverPalette(art.dominant, colour) : basePalette(colour);
 }
 
 /** What the player names as playing, in `language`. */

@@ -303,7 +303,7 @@
   --border: rgb(140 166 240 / 22%);
   --track: rgb(140 166 240 / 30%);
   --glow: none;
-  --lyric-ahead: rgb(245 246 255 / 65%);
+  --lyric-ahead: rgb(245 246 255 / 50%);
 
   isolation: isolate;
   background: #101a33;

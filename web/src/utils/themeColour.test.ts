@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   basePalette,
   contrast,
+  coverPalette,
   dynamicPalette,
   isOldDynamic,
   loadDynamicColour,
@@ -188,5 +189,21 @@ describe('dynamicPalette', () => {
       [140, 220, 90]
     ]);
     expect(palette['--dynamic-accent-ink']).toBe('hsl(53 30% 12%)');
+  });
+});
+
+describe('coverPalette', () => {
+  it.each([
+    ['a whitish grey', [205, 208, 214]],
+    ['a mid grey', [120, 122, 126]],
+    ['a blue-grey', [70, 80, 100]],
+    ['a near black', [12, 12, 14]]
+  ] as const)('keeps the chosen colour for %s cover', (_name, first) => {
+    expect(coverPalette([first, [120, 40, 160]], 'teal')).toEqual(basePalette('teal'));
+  });
+
+  it('follows a cover with a colour of its own, even a muted one', () => {
+    const first = [150, 110, 70] as const;
+    expect(coverPalette([first, [120, 40, 160]], 'teal')).toEqual(dynamicPalette([first, [120, 40, 160]]));
   });
 });
