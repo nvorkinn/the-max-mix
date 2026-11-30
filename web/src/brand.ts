@@ -9,8 +9,11 @@ export function pageKioskName(page: Document): string | undefined {
   return cleanBrandName(given) || undefined;
 }
 
+/** A friend's kiosk's own name, or undefined on a kiosk that is The Max Mix. */
+export const OWN_NAME = pageKioskName(document);
+
 /** The kiosk's name, as a title or in a sentence. */
-export const BRAND_NAME = pageKioskName(document) ?? DEFAULT_NAME;
+export const BRAND_NAME = OWN_NAME ?? DEFAULT_NAME;
 
 /** The kiosk's name in capitals, where it stands alone as a label (the window title). */
 export const BRAND_LABEL = brandLabel(BRAND_NAME);

@@ -20,6 +20,7 @@ import {
   reportSetup
 } from '../../../vendor/countdown-api/src/countdown_api/client';
 import type { Client } from '../../../vendor/countdown-api/src/countdown_api/client';
+import { OWN_NAME } from '../brand';
 import { challengeFor, newVerifier, peopleOnKiosk, SCOPES } from '../spotify/auth';
 import { getClientId } from '../spotify/settings';
 import { isKiosk } from '../utils/kiosk';
@@ -251,13 +252,22 @@ export async function kioskScreen(): Promise<KioskScreen | null> {
 
 /**
  * Registers the kiosk with the screens' API as a touchscreen nobody owns yet (a repeat is fine: the same secret is
- * the same device). Answers its device ID, or null when the server can't be reached or refuses for now.
+ * the same device). A friend's kiosk says its own name (`name`, web/src/brand.ts), which the server starts it with, so
+ * the other kiosks' messages and the settings site call it that. Answers its device ID, or null when the server can't
+ * be reached or refuses for now.
  */
-export async function registerScreen(secret: string, screen: KioskScreen): Promise<string | null> {
+export async function registerScreen(
+  secret: string,
+  screen: KioskScreen,
+  name: string | undefined = OWN_NAME
+): Promise<string | null> {
   const api = countdownApi();
   if (!api) return null;
   try {
-    const { data } = await registerDevice({ baseUrl: api }, { secret, type: 'touchscreen', ...screen });
+    const { data } = await registerDevice(
+      { baseUrl: api },
+      { secret, type: 'touchscreen', ...screen, ...(name !== undefined && { name }) }
+    );
     const deviceId = data?.device_id;
     return deviceId && DEVICE_ID_PATTERN.test(deviceId) ? deviceId : null;
   } catch {

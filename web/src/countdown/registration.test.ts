@@ -123,6 +123,18 @@ describe('registerScreen', () => {
     expect(JSON.parse(init?.body as string)).toEqual({ secret: EXAMPLE_SECRET, type: 'touchscreen', ...PI_SCREEN });
   });
 
+  it("says a friend's kiosk's own name", async () => {
+    const fetch = answers(Response.json({ device_id: '0a1b2c3d4e5f' }, { status: 201 }));
+    expect(await registerScreen(EXAMPLE_SECRET, PI_SCREEN, 'Lucas Loops')).toBe('0a1b2c3d4e5f');
+    const [, init] = fetch.mock.calls[0] ?? [];
+    expect(JSON.parse(init?.body as string)).toEqual({
+      secret: EXAMPLE_SECRET,
+      type: 'touchscreen',
+      ...PI_SCREEN,
+      name: 'Lucas Loops'
+    });
+  });
+
   it('answers null when the server refuses or cannot be reached', async () => {
     for (const answer of [
       Response.json({ error: 'too many devices waiting' }, { status: 503 }),
