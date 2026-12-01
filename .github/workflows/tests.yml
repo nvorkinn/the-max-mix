@@ -16,15 +16,15 @@ permissions:
   contents: read
 
 jobs:
-  # A push that only changes e2e screenshot baselines reruns just the e2e tests, once the unit tests passed on the
-  # previous commit (see baseline-only.yml).
+  # A push that only changes screenshot baselines reruns just the e2e and visual tests, once the unit tests passed on
+  # the previous commit (see baseline-only.yml).
   baseline-only:
     uses: ./.github/workflows/baseline-only.yml
     permissions:
       actions: read
       contents: read
     with:
-      ignore: '^(e2e /|screenshots$)'
+      ignore: '^(e2e /|visual$|screenshots$)'
 
   tests:
     needs: baseline-only
@@ -59,6 +59,46 @@ jobs:
           name: coverage
           path: coverage
           if-no-files-found: ignore
+
+  # The visual tests: one component at a time in Chrome, each compared with its screenshot in __screenshots__ beside its
+  # test (vitest.config.ts). A push that only changes those screenshots runs this again, so it does not wait for
+  # baseline-only.
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # As in e2e.yml: Chrome's first start reads the runner's disk lazily, so it starts once while the dependencies
+      # install, instead of before the first test.
+      - name: Warm up Chrome
+        run: (google-chrome --headless --disable-gpu --dump-dom about:blank > /dev/null 2>&1 &)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The countdown-api submodule: the e2e tests' fakes, which the visual tests share, read its example configs.
+          submodules: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      # The same node_modules cache as `tests`.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: modules
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run test:visual
+      # A screenshot that differs from its reference leaves <name>-actual.png and <name>-diff.png, and one with no
+      # reference yet <name>-reference.png, which is the one to commit. The pull request comment shows them
+      # (e2e-publish.yml).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: visual-screenshots
+          path: .vitest/attachments
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Browser tests of the built app, split over four machines and run in parallel with `tests` (see e2e.yml, which can
   # also be dispatched on its own for a report with a trace of every test).

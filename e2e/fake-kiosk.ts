@@ -76,10 +76,16 @@ const FAKE_NETWORKS = [
 ] as const;
 
 /**
+ * A request as the answers below read it: a Playwright request, or the same two methods over a fetch request (the visual
+ * tests answer the page's fetches with these too, through answerFetches in web/src/test/visual.tsx).
+ */
+type Asked = Pick<Request, 'method' | 'url'>;
+
+/**
  * What the Pi answers to the Wi-Fi page's GETs: the network it is on (`ssid`) and FAKE_NETWORKS in range. Undefined for
  * any other request.
  */
-export function wifiAnswer(request: Request, ssid: string | null) {
+export function wifiAnswer(request: Asked, ssid: string | null) {
   const answers: Record<string, object | undefined> = {
     '/wifi/status': { ssid, address: null },
     '/wifi/networks': { networks: FAKE_NETWORKS }
@@ -109,7 +115,7 @@ function qrPicture(text: string): string {
  * What the Pi answers about its screen's camera (server/src/camera.ts): that it has one, and as its picture a QR
  * code of `code`, standing still. Undefined for any other request.
  */
-export function cameraAnswer(request: Request, code: string) {
+export function cameraAnswer(request: Asked, code: string) {
   if (request.method() !== 'GET') return;
   const path = new URL(request.url()).pathname;
   if (path === '/camera') return { headers: CORS, json: { available: true } };
@@ -131,7 +137,7 @@ const FAKE_HOTSPOT = {
  * What the Pi answers while a phone sets up its Wi-Fi over the Hotspot: it starts, then says `hotspotState` (`connected`
  * once a phone is on it, `joining` Home network). Undefined for any other request.
  */
-export function phoneSetupAnswer(request: Request, hotspotState = 'running') {
+export function phoneSetupAnswer(request: Asked, hotspotState = 'running') {
   const path = new URL(request.url()).pathname;
   const answers: Record<string, object | undefined> =
     request.method() === 'POST'

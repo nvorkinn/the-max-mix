@@ -156,9 +156,8 @@ export const AREAS: Area[] = [
       /^web\/src\/utils\/(debugLog|httpLog|bluetoothMonitor)/
     ]
   },
-  // No source file is only about these: the tests are found through the files they change, or through the areas above.
+  // No source file is only about this area: its tests are found through the files they change, or the areas above.
   { tag: 'appearance', title: 'Appearance of dialogs', sources: [] },
-  { tag: 'visual', title: 'Screenshots', sources: [] },
   {
     tag: 'sleep',
     title: 'Screen sleep',
@@ -182,7 +181,7 @@ export const AREAS: Area[] = [
       /^web\/src\/hooks\/usePanelView/,
       /^web\/src\/hooks\/useHold/
     ],
-    alsoAffects: ['visual', 'appearance', 'dashboard']
+    alsoAffects: ['appearance', 'dashboard']
   },
   {
     tag: 'dashboard',
@@ -193,8 +192,7 @@ export const AREAS: Area[] = [
       /^web\/src\/dashboard\//,
       /^web\/src\/assets\/dashboard\//,
       /^web\/src\/utils\/arrivalsTransition/
-    ],
-    alsoAffects: ['visual']
+    ]
   },
   // The page that holds everything above: a change to it can change any of them.
   {
@@ -206,7 +204,7 @@ export const AREAS: Area[] = [
       /^web\/src\/brand\.ts$/,
       /^web\/vite\.config\.ts$/
     ],
-    alsoAffects: ['player', 'queue', 'settings', 'update', 'status', 'dialogs', 'visual']
+    alsoAffects: ['player', 'queue', 'settings', 'update', 'status', 'dialogs']
   }
 ];
 

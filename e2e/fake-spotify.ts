@@ -1,28 +1,12 @@
 import type { Page } from '@playwright/test';
 import { getClientId } from '../web/src/spotify/settings.ts';
-import type { PlaybackState, SpotifyDevice, Track } from '../web/src/types.ts';
+import type { SpotifyDevice, Track } from '../web/src/types.ts';
 import { KIOSK_SERVICE } from '../web/src/utils/kioskService.ts';
 import { fakeCountdownServer } from './fake-countdown.ts';
+import { fakeAccount, PIXEL_GIF, track } from './fake-spotify-account.ts';
 
 /** An opaque black 1x1 GIF that stands in for every album cover and playlist image in the tests. */
-export const PIXEL = Buffer.from('R0lGODlhAQABAIAAAAAAAAAAACwAAAAAAQABAAACAkQBADs=', 'base64');
-
-/** A 2x2 PNG cover, orange on top and blue below, for tests that look at the tint read from the album art. */
-export const COLOURED_ART = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGN4lmcDRAwaUSeACAAp+AW1zIuPjwAAAABJRU5ErkJggg==',
-  'base64'
-);
-
-const track = (id: string, name: string, artist: string, durationMs: number): Track => ({
-  id,
-  uri: `spotify:track:${id}`,
-  name,
-  artists: [{ name: artist }],
-  duration_ms: durationMs,
-  album: { images: [{ url: `https://images.unsplash.com/${id}` }] }
-});
-
-const art = (id: string) => [{ url: `https://images.unsplash.com/${id}` }];
+export const PIXEL = Buffer.from(PIXEL_GIF, 'base64');
 
 /**
  * The kiosk's lyrics service has lyrics for no song, so the panel beside the artwork opens on the queue. The lyrics are
@@ -47,46 +31,18 @@ export async function kioskLyrics(page: Page, answer: { source: string; lrc: str
 }
 
 /**
- * Signs the page in to a fake Spotify account that answers in memory: one track playing on a Spotify Connect speaker
- * and four queued. Play, pause, seek, next, previous, shuffle, repeat, and volume change what it reports, like
- * the real Web API does. Returns what a test may want to look at: every command it was sent, and the devices it lists.
+ * Signs the page in to a fake Spotify account that answers in memory (fake-spotify-account.ts): one track playing on a
+ * Spotify Connect speaker and four queued. Play, pause, seek, next, previous, shuffle, repeat, and volume change what it
+ * reports, like the real Web API does. Returns what a test may want to look at: every command it was sent, and the
+ * devices it lists.
  */
 export async function fakeSpotify(page: Page) {
   // The app also asks countdown-server for its config at start; unowned, the answer changes nothing.
   await fakeCountdownServer(page, null);
   await noLyrics(page);
   const commands: string[] = [];
-  const playback = {
-    is_playing: true as boolean,
-    shuffle_state: false as boolean,
-    repeat_state: 'off' as 'off' | 'context' | 'track',
-    progress_ms: 45_000,
-    // Typed as a device, not as this one literal: which device is active changes when the page plays elsewhere.
-    device: {
-      id: 'test-speaker',
-      name: 'Test speaker',
-      is_active: true,
-      is_restricted: false,
-      supports_volume: true,
-      volume_percent: 80
-    } as SpotifyDevice,
-    item: track('track-1', 'One More Time', 'Daft Punk', 320_000)
-  } satisfies PlaybackState;
-  const queue = [
-    track('queue-1', 'Starboy', 'The Weeknd, Daft Punk', 230_000),
-    track('queue-2', 'Levitating', 'Dua Lipa', 203_000),
-    track('queue-3', 'Music Sounds Better with You', 'Stardust', 260_000),
-    track('queue-4', 'Midnight City', 'M83', 244_000)
-  ];
+  const { playback, queue, playlists, recentlyPlayed } = fakeAccount();
   const history: Track[] = [];
-  const playlists = [
-    { uri: 'spotify:playlist:friday', name: 'Friday Mix', owner: { display_name: 'Max' }, images: art('friday') },
-    { uri: 'spotify:playlist:focus', name: 'Deep Focus', owner: { display_name: 'Spotify' }, images: art('focus') }
-  ];
-  const recentlyPlayed = [
-    { track: { ...track('recent-1', 'Get Lucky', 'Daft Punk', 248_000), uri: 'spotify:track:recent1' }, context: null },
-    { track: { ...track('recent-2', 'Blinding Lights', 'The Weeknd', 200_000), uri: 'spotify:track:recent2' } }
-  ];
   // The devices Spotify lists: the speaker that plays, the kiosk's own player when a test fakes it (fake-soloist.ts), and
   // any other one once it is played on.
   const devices: SpotifyDevice[] = [playback.device];

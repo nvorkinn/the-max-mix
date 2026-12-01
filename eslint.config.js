@@ -313,6 +313,8 @@ export default defineConfig([
   },
   {
     files: APP_TEST_FILES,
+    // The visual tests query through vitest-browser-react's locators, on what render returns, not Testing Library's.
+    ignores: ['web/src/**/*.visual.test.tsx'],
     ...testingLibrary.configs['flat/react'],
     rules: {
       ...testingLibrary.configs['flat/react'].rules,
