@@ -1,6 +1,8 @@
 // cspell:ignore ABCDEFGJLMNQRSWZ
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import type { DeviceNotices } from 'countdown-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { toLineIncidents } from '../../dashboard/lineIncidents';
 import { SAMPLE, SAMPLE_NOW, sampleDashboard, useSimulatedNow } from '../../dashboard/sample';
 import Dashboard from '../Dashboard';
 import HourlyTrend from './HourlyTrend';
@@ -188,6 +190,32 @@ describe('DepartureBoard', () => {
       [...(row?.querySelectorAll<HTMLElement>('.dashboard-stack-item') ?? [])].map(item => item.dataset['slot']);
     expect(slots(rows[0])).toEqual(['front', 'queued1', 'queued2', 'queued3']);
     expect(slots(rows[1])).toEqual(['front']);
+  });
+
+  it('grouped by route, brings the next time to the front a minute after the front one was due, the rest a place up', () => {
+    const [first] = SAMPLE.tube.departures;
+    if (!first) throw new Error('no sample departure');
+    const at = (minutes: number) => new Date(SAMPLE_NOW.getTime() + minutes * 60_000);
+    const departures = [2, 9, 15, 21].map(minutes => ({
+      ...first,
+      vehicleId: `morden-${String(minutes)}`,
+      destination: 'Morden',
+      expectedAt: at(minutes).toISOString()
+    }));
+    const board = (now: Date) => <DepartureBoard {...SAMPLE.tube} departures={departures} now={now} groupByRoute />;
+    // What each time in the queue says, front first: a minute rolling away and a time fading out have gone.
+    const queue = (container: HTMLElement) =>
+      [...container.querySelectorAll<HTMLElement>(':scope .dashboard-stack-item:not([data-slot="gone"])')].map(
+        item =>
+          `${item.dataset['slot'] ?? ''}:${item.querySelector(':scope > :not([data-roll="out"])')?.textContent ?? ''}`
+      );
+
+    const { container, rerender } = render(board(SAMPLE_NOW));
+    expect(queue(container)).toEqual(['front:2min', 'queued1:9min', 'queued2:15min', 'queued3:21min']);
+    rerender(board(at(2.5)));
+    expect(queue(container)[0]).toBe('front:Due');
+    rerender(board(at(3.5)));
+    expect(queue(container)).toEqual(['front:6min', 'queued1:12min', 'queued2:18min']);
   });
 
   it("heads a New York station's board with a train, and signs its lines as the MTA's bullets", () => {
@@ -418,6 +446,29 @@ describe('RailPages', () => {
     expect(sheet.closest('.dashboard-rail-pages')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('has no incidents panel while nothing is wrong at the Norwegian stops, just the notice board', () => {
+    // Real time not working on tram 19: worth knowing, not an incident.
+    const general = {
+      summary: [{ value: 'Real time updates not working', language: 'en' }],
+      validityPeriod: { startTime: '2026-11-17T00:00:00Z', endTime: null },
+      severity: 'normal',
+      reportType: 'general'
+    };
+    const tram = { id: 'RUT:Line:19', publicCode: '19', transportMode: 'tram', situations: [general] };
+    const stopPlace = { name: 'Majorstuen', situations: [], quays: [{ lines: [tram] }], estimatedCalls: [] };
+    const stopId = 'NSR:StopPlace:58381';
+    const notices = {
+      entur_stops: [
+        { stop_id: stopId, situations: { fetched_at: SAMPLE_NOW.toISOString(), stop_id: stopId, data: { stopPlace } } }
+      ]
+    } as unknown as DeviceNotices;
+
+    render(<RailPages notices={[]} lineStatus={null} incidents={toLineIncidents(notices, SAMPLE_NOW)} time={0} />);
+
+    expect(screen.getByRole('heading', { name: /Notice board/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Disruptions' })).not.toBeInTheDocument();
   });
 });
 
