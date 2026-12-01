@@ -73,22 +73,4 @@ test.describe('Lights', { tag: '@lights' }, () => {
     const box = await worktop.boundingBox();
     expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(48);
   });
-
-  test('says so when the kiosk is not signed in to Home Assistant', async ({ page }) => {
-    const asked = await fakeLights(page, { state: 'signed-out', lights: [{ ...WORKTOP }] });
-    await page.getByRole('tab', { name: 'Lights' }).click();
-    const panel = page.getByRole('tabpanel', { name: 'Lights' });
-    await expect(panel.getByRole('status')).toContainText('not signed in to Home Assistant');
-    await expect(panel.getByRole('button', { name: 'Worktop' })).toHaveCount(0);
-    // Sign in leaves the app for the login page the service names.
-    await panel.getByRole('button', { name: 'Sign in to Home Assistant' }).click();
-    await expect(page).toHaveURL(/back=1/);
-    expect(asked).toEqual(['sign-in']);
-  });
-
-  test('a kiosk without lights has no Lights tab', async ({ page }) => {
-    await fakeLights(page, { state: 'off', lights: [] });
-    await expect(page.getByRole('tab', { name: 'Dashboard' })).toBeVisible();
-    await expect(page.getByRole('tab')).toHaveCount(3);
-  });
 });

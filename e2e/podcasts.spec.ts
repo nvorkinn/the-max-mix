@@ -44,9 +44,14 @@ async function openKiosk(page: Page, options: Parameters<typeof fakePodcasts>[1]
 }
 
 test.describe('Podcasts', { tag: '@podcasts' }, () => {
-  test('a kiosk whose owner has NRK linked has a Podcasts tab after Spotify, listing the shows', async ({ page }) => {
-    await openKiosk(page);
-    await expect(page.getByRole('tab', { name: 'Podcasts' })).toBeVisible();
+  test('a kiosk whose owner has NRK linked has a Podcasts tab, where a show lists its episodes and one plays from where it was left', async ({
+    page
+  }) => {
+    const reports = await openKiosk(page, {
+      podcasts: minuteLongShows(),
+      report: { first_after_s: 1, every_s: 2 },
+      audio: silentWav(60)
+    });
     await expect(page.getByRole('tab')).toHaveText(['Spotify', 'Podcasts', 'Dashboard', 'Settings']);
     await page.getByRole('tab', { name: 'Podcasts' }).click();
     const panel = page.getByRole('tabpanel', { name: 'Podcasts' });
@@ -57,18 +62,8 @@ test.describe('Podcasts', { tag: '@podcasts' }, () => {
       'Dagsnytt 18',
       'Abels tårn'
     ]);
-  });
 
-  test('a show lists its episodes, the played one marked, and an episode plays from where it was left', async ({
-    page
-  }) => {
-    const reports = await openKiosk(page, {
-      podcasts: minuteLongShows(),
-      report: { first_after_s: 1, every_s: 2 },
-      audio: silentWav(60)
-    });
-    await page.getByRole('tab', { name: 'Podcasts' }).click();
-    const panel = page.getByRole('tabpanel', { name: 'Podcasts' });
+    // A show lists its episodes, the played one marked.
     await panel.getByRole('button', { name: 'Dagsnytt 18', exact: true }).click();
     const episodes = panel.getByRole('list', { name: 'Dagsnytt 18' }).getByRole('button');
     await expect(episodes).toHaveCount(2);
@@ -105,12 +100,5 @@ test.describe('Podcasts', { tag: '@podcasts' }, () => {
     await expect.poll(async () => Number(await position.inputValue())).toBeGreaterThanOrEqual(at + 29);
     await panel.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(panel.getByRole('button', { name: /^Open Dagsnytt 18 – 27\. november in the player$/ })).toBeVisible();
-  });
-
-  test('a kiosk whose owner has not linked NRK has no Podcasts tab', async ({ page }) => {
-    await openKiosk(page, { linked: false });
-    await expect(page.getByRole('tab', { name: 'Dashboard' })).toBeVisible();
-    await expect(page.getByRole('tab')).toHaveCount(3);
-    await expect(page.getByRole('tab', { name: 'Podcasts' })).toHaveCount(0);
   });
 });

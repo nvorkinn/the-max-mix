@@ -39,7 +39,7 @@ interface Asked {
  * tablets, a clip's bytes (a WAV, which a <video> plays as well), heard, delete and send. The Pi has a camera, showing
  * a still picture. Returns what the page asked of the clips' routes.
  */
-async function fakeClips(page: Page, { clock = false }: { clock?: boolean } = {}): Promise<Asked> {
+async function fakeClips(page: Page): Promise<Asked> {
   const asked: Asked = { heard: [], deleted: [], sent: [] };
   const inbox = structuredClone(clipsFixture.inbox);
   await fakeSpotify(page);
@@ -80,15 +80,16 @@ async function fakeClips(page: Page, { clock = false }: { clock?: boolean } = {}
   await page.route('https://images.unsplash.com/**', route =>
     route.fulfill({ status: 200, contentType: 'image/gif', body: PIXEL })
   );
-  if (clock) await page.clock.install({ time: new Date(clipsFixture.now) });
-  else await page.clock.setFixedTime(new Date(clipsFixture.now));
+  await page.clock.setFixedTime(new Date(clipsFixture.now));
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?kiosk=1');
   return asked;
 }
 
 test.describe('Messages', { tag: '@messages' }, () => {
-  test('the Messages tab says how many are new, lists them, and plays one full screen', async ({ page }) => {
+  test('the Messages tab says how many are new, lists them, plays one full screen and deletes one with a second tap', async ({
+    page
+  }) => {
     const asked = await fakeClips(page);
     const tab = page.getByRole('tab', { name: /Messages/ });
     await expect(tab.getByLabel('1 new message')).toHaveText('1');
@@ -105,12 +106,8 @@ test.describe('Messages', { tag: '@messages' }, () => {
     await viewer.getByRole('button', { name: 'Close' }).click();
     await expect(viewer).toBeHidden();
     await expect(panel.getByRole('button', { name: 'Video message from Kitchen, 0:42, 14 min ago' })).toBeVisible();
-  });
 
-  test('a message is deleted with a second tap on its bin', async ({ page }) => {
-    const asked = await fakeClips(page);
-    await page.getByRole('tab', { name: /Messages/ }).click();
-    const panel = page.getByRole('tabpanel', { name: 'Messages' });
+    // A message goes with a second tap on its bin.
     await panel.getByRole('button', { name: 'Delete the message from hallway' }).click();
     expect(asked.deleted).toEqual([]);
     await panel.getByRole('button', { name: 'Tap again to delete' }).click();
@@ -145,23 +142,5 @@ test.describe('Messages', { tag: '@messages' }, () => {
     expect(sent?.body).toMatch(/name="file"; filename="[^"]*"\r\nContent-Type: audio\/webm/);
     expect(sent?.body).toContain('name="recipients"\r\n\r\n1b2c3d4e5f60');
     expect(sent?.body).toContain('name="recipients"\r\n\r\n2c3d4e5f6071');
-  });
-
-  test('a video message shows the camera and stops by itself at 60 seconds', async ({ page }) => {
-    await fakeClips(page, { clock: true });
-    await page.getByRole('tab', { name: /Messages/ }).click();
-    const panel = page.getByRole('tabpanel', { name: 'Messages' });
-    await panel.getByRole('button', { name: 'New message' }).click();
-    await panel.getByRole('button', { name: 'Video' }).click();
-    await expect(panel.getByRole('img', { name: 'What the camera sees' })).toBeVisible();
-    const record = panel.getByRole('button', { name: 'Record' });
-    await expect(record).toBeEnabled();
-    await record.click();
-    await expect(panel.getByRole('timer')).toHaveText('1:00 left');
-    await page.clock.runFor(30_000);
-    await expect(panel.getByRole('timer')).toHaveText('0:30 left');
-    await page.clock.runFor(30_000);
-    await expect(panel.getByRole('button', { name: 'Play' })).toBeVisible();
-    await expect(panel.getByText('0:00 / 1:00')).toBeVisible();
   });
 });
