@@ -1,0 +1,30 @@
+# cspell:disable
+# Linux Voice Assistant's Python packages (its pyproject.toml at release.env's commit, and what they need), pinned with
+# the hash of each one's wheel for the Pi: Python 3.13 (Raspberry Pi OS trixie's) on arm64. Every one has a wheel, so
+# nothing is compiled. image/build.sh voice-assistant installs exactly these, and fails if a hash does not match.
+# Made with: pip download --only-binary=:all: --platform manylinux_2_35_aarch64 (and the other manylinux tags)
+# --python-version 3.13 --implementation cp <the release's source>, then the name, version and sha256 of each wheel.
+aioesphomeapi==45.3.1 --hash=sha256:eb369e80b8198c467214cd738bcc2a0184eef7d2f56c440ae807b1db892b6dfd
+aiohappyeyeballs==2.7.1 --hash=sha256:9243213661e29250eb41368e5daa826fc017156c3b8a11440826b2e3ed376472
+async-interrupt==1.2.2 --hash=sha256:0a8deb884acfb5fe55188a693ae8a4381bbbd2cb6e670dac83869489513eec2c
+cffi==2.1.1 --hash=sha256:f16c709686a78c727bbbf059f92b0bf41c6fc60deec706d2dc19f529175a6125
+chacha20poly1305-reuseable==0.13.2 --hash=sha256:c7dba7c3604a9fa51bcfef9e4bfdaa3bfaadd88b6c5436a27be1c7e9c4081048
+cryptography==50.0.2 --hash=sha256:f9f6143a8c75945eb960d9eb98905a441394abfa24afaae239d514ffb2586480
+getmac==0.9.6 --hash=sha256:9cf6acb26cb0110d799b8abd190dc7c44a75f2094a178bad5a7433efc925d370
+ifaddr==0.2.0 --hash=sha256:085e0305cfe6f16ab12d72e2024030f5d52674afad6911bb1eee207177b8a748
+netifaces2==0.0.22 --hash=sha256:2f6fa1ca50ede5d148a9c378ab08e093418666b58353a2fe31b02d772f568231
+noiseprotocol==0.3.1 --hash=sha256:2e1a603a38439636cf0ffd8b3e8b12cee27d368a28b41be7dbe568b2abb23111
+numpy==2.5.5 --hash=sha256:ae2b8285d0b4eed24739c3ca9ec0fa424a0247489c01e1d5fe2815a599e11d33
+protobuf==7.36.2 --hash=sha256:e11e1f0180583a2af89db6a2ecd9e8dc40aa6d2988ca175bfd0e6d12ea72d74e
+pycparser==3.12 --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
+pymicro-features==2.0.2 --hash=sha256:acead36386b42934e620f57d7481177ba461dde247cccef6a846f5831805e6c7
+pymicro-wakeword==2.5.0 --hash=sha256:6c75b77c936efd19b8c35a094cb7e3fdbd4ebcd0f63635a0851ce591990829f2
+pyopen-wakeword==1.1.0 --hash=sha256:32a865123ebcc270ce6408b675456c3aecd8a6f0ddfe6311680616c9c01f990a
+python-mpv==1.0.8 --hash=sha256:b5296403e990fb7348df4ca2211937a030f524bf638657bda7e45a00bc2df0cd
+soundcard==0.4.6 --hash=sha256:ab44b8c1033ac6ec49c5d618ce096dab9b60c7d7a427c92bef15856e5ebb3e09
+types-protobuf==7.35.1.20261122 --hash=sha256:b4e002599d9d7e8e377dd0faa5e70d133081148a0e370ba920f93c402526ed90
+tzdata==2026.6 --hash=sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec
+tzlocal==5.4.5 --hash=sha256:ecab534f6d65d9deb4c4ea52c121ab6dd5958e9b878e71dcb102578269752454
+webrtc-noise-gain==1.3.0 --hash=sha256:ba7df808439bae994459be7e916802e384ffa4f0e750035b5284f7fe4ff466dc
+websockets==12.0 --hash=sha256:dc284bbc8d7c78a6c69e0c7325ab46ee5e40bb4d50e494d8131a07ef47500e9e
+zeroconf==0.154.0 --hash=sha256:b7d35af27a84ea1c395739bcbacba1f4dfb20071c2439b7800d9cdd8d195c5ea

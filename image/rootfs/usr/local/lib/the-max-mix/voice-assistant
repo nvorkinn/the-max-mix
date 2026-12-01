@@ -1,0 +1,69 @@
+#!/bin/bash
+# Runs Linux Voice Assistant (/opt/linux-voice-assistant, from image/build.sh voice-assistant), the Home Assistant voice
+# satellite, for linux-voice-assistant.service: as the kiosk user, under its PipeWire session, listening to the USB
+# microphone. What it keeps lives in /data/voice-assistant, outside the A/B slots, so it outlives every update:
+#
+#   settings.env      LVA_NAME, its name in Home Assistant; LVA_WAKE_WORD, the wake word it starts with until Home
+#                     Assistant chooses one; LVA_MIC, a PipeWire source's node.name, when not the first USB microphone.
+#                     Written with the defaults the first time; a change counts from the next start.
+#   preferences.json  what Home Assistant set: the wake words, volume, sensitivities and microphone settings
+#   downloads/        the wake words Home Assistant had it download
+#
+# Its peripheral WebSocket API stays on its own port, 6055, on 127.0.0.1 only, for the app.
+set -euo pipefail
+
+dir=/data/voice-assistant
+settings=$dir/settings.env
+
+# One KEY=value line of a file, as systemd's EnvironmentFile reads it (no quotes); empty when it is missing.
+value() {
+  { sed -n "s/^$2=//p" "$1" 2> /dev/null || true; } | tail -n 1
+}
+
+if [[ ! -f $settings ]]; then
+  # The kiosk's own name: the one set in kiosk.env, else a friend's kiosk's (kiosk-name), else the host name.
+  name=$(value /data/the-max-mix/kiosk.env KIOSK_NAME)
+  if [[ -z $name ]]; then
+    name=$(head -n 1 /data/the-max-mix/kiosk-name 2> /dev/null || true)
+  fi
+  if [[ -z $name ]]; then
+    name=$(hostname)
+  fi
+  printf '%s\n' \
+    '# Linux Voice Assistant (linux-voice-assistant.service). A change counts from its next start.' \
+    "LVA_NAME=$name" \
+    'LVA_WAKE_WORD=okay_nabu' \
+    'LVA_MIC=' > "$settings.new"
+  mv "$settings.new" "$settings"
+fi
+name=$(value "$settings" LVA_NAME)
+wake_word=$(value "$settings" LVA_WAKE_WORD)
+mic=$(value "$settings" LVA_MIC)
+
+# The USB microphone: the first ALSA source on USB that PipeWire has. Without one, wait for it to be plugged in rather
+# than listen to something else (a phone playing over Bluetooth is a source too).
+usb_mic() {
+  { pw-dump 2> /dev/null || true; } | { grep --only-matching '"node\.name": *"alsa_input\.usb-[^"]*"' || true; } \
+    | head -n 1 | sed 's/.*"\(alsa_input[^"]*\)"/\1/'
+}
+if [[ -z $mic ]]; then
+  mic=$(usb_mic)
+  if [[ -z $mic ]]; then
+    echo 'voice-assistant: no USB microphone; waiting for one'
+    until mic=$(usb_mic) && [[ -n $mic ]]; do
+      sleep 5
+    done
+  fi
+fi
+echo "voice-assistant: $name, listening on $mic"
+
+cd /opt/linux-voice-assistant
+export PYTHONPATH=/opt/linux-voice-assistant/site-packages
+exec /usr/bin/python3 -m linux_voice_assistant \
+  --name "${name:-$(hostname)}" \
+  --audio-input-device "$mic" \
+  --wake-model "${wake_word:-okay_nabu}" \
+  --preferences-file "$dir/preferences.json" \
+  --download-dir "$dir/downloads" \
+  --peripheral-host 127.0.0.1 \
+  --peripheral-port 6055
