@@ -18,54 +18,20 @@ jobs:
       actions: read
       contents: read
 
-  # Picks the checks this change needs from the files it touches (scripts/lint-plan.ts has the list); a push to main
-  # runs them all. The other jobs skip themselves when they are not in the plan, or when this job is skipped.
-  plan:
+  # The pre-commit hook's checks (lint-staged.config.ts) over every file, apart from ESLint, plus the whole-project checks
+  # a hook on staged files can't do (knip, unused CSS, the image lists, actionlint). Each check is its own step and runs
+  # even when an earlier one failed, so one run shows every failure.
+  lint:
+    name: Lint
     needs: baseline-only
     if: ${{ !cancelled() && needs.baseline-only.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      checks: ${{ steps.plan.outputs.checks }}
-      npm: ${{ steps.plan.outputs.npm }}
-    steps:
-      # A pull request checks out its merge commit, whose first parent is the base branch, so two commits are enough.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-      - id: plan
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT" = pull_request ]; then
-            checks=$(git diff --name-only HEAD^1 HEAD | node scripts/lint-plan.ts)
-          else
-            checks=$(node scripts/lint-plan.ts --all)
-          fi
-          echo "Checks: $checks"
-          echo "checks=$checks" >> "$GITHUB_OUTPUT"
-          # The npm run checks alone, for the matrix job.
-          echo "npm=$(echo "$checks" | jq -c 'map(select(. != "shellcheck" and . != "actionlint" and . != "editorconfig"))')" >> "$GITHUB_OUTPUT"
-
-  checks:
-    name: npm run ${{ matrix.check }}
-    needs: plan
-    if: needs.plan.outputs.npm != '[]'
-    runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        check: ${{ fromJSON(needs.plan.outputs.npm) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The countdown-api submodule: TypeScript and ESLint's type-aware rules read the store contract's types from it.
+          # The countdown-api submodule: knip follows the app's imports into it.
           submodules: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -79,80 +45,88 @@ jobs:
           key: node-modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
+      # The system tools, pinned and checked against a SHA-256, onto the PATH for the npm scripts that call them.
+      - name: Install ShellCheck, editorconfig-checker and actionlint
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          mkdir "$bin"
+          fetch() {
+            curl -fsSL -o "$RUNNER_TEMP/$1" "$2"
+            echo "$3  $RUNNER_TEMP/$1" | sha256sum -c -
+          }
+          fetch shellcheck.tar.xz https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz \
+            8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
+          tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$bin" --strip-components=1 shellcheck-v0.11.0/shellcheck
+          fetch editorconfig-checker.tar.gz https://github.com/editorconfig-checker/editorconfig-checker/releases/download/v4.0.2/editorconfig-checker-linux-amd64.tar.gz \
+            44efaef3ed14c6ab52eb87481d78e5e5c204796dccf26e2f4598a61ba17f8003
+          tar -xzf "$RUNNER_TEMP/editorconfig-checker.tar.gz" -C "$bin" editorconfig-checker
+          fetch actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$bin" actionlint
+          echo "$bin" >> "$GITHUB_PATH"
+      - run: npm run format:check
+        if: ${{ !cancelled() }}
+      - run: npm run lint:spelling
+        if: ${{ !cancelled() }}
+      - run: npm run lint:editorconfig
+        if: ${{ !cancelled() }}
+      - run: npm run lint:shell
+        if: ${{ !cancelled() }}
+      - run: npm run lint:md
+        if: ${{ !cancelled() }}
+      - run: npm run lint:css
+        if: ${{ !cancelled() }}
+      - run: npm run lint:package-json
+        if: ${{ !cancelled() }}
+      - run: npm run lint:lockfiles
+        if: ${{ !cancelled() }}
+      - run: npm run knip
+        if: ${{ !cancelled() }}
+      - run: npm run lint:unused-css
+        if: ${{ !cancelled() }}
+      - run: npm run lint:image
+        if: ${{ !cancelled() }}
+      # cspell:ignore color (an actionlint flag)
+      - run: actionlint -color
+        if: ${{ !cancelled() }}
+
+  # The slow, type-aware checks: ESLint (its rules read TypeScript's types) and the TypeScript build.
+  type-aware:
+    name: Type-aware lint
+    needs: baseline-only
+    if: ${{ !cancelled() && needs.baseline-only.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The countdown-api submodule: TypeScript and ESLint's type-aware rules read the store contract's types from it.
+          submodules: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: modules
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
       # ESLint's cache skips files whose content and config have not changed. Its type-aware rules can also depend on
       # other files' types, which the cache does not track, so a push to main lints everything afresh and saves the
       # cache that pull requests then start from. The key's hash covers what changes the rules or the TypeScript setup.
-      - if: matrix.check == 'lint' && github.event_name == 'pull_request'
+      - if: github.event_name == 'pull_request'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .eslintcache
           key: eslint-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'tsconfig*.json') }}-${{ github.run_id }}
           restore-keys: eslint-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'tsconfig*.json') }}-
-      - run: npm run ${{ matrix.check }}
-      - if: matrix.check == 'lint' && github.event_name == 'push'
+      - run: npm run lint
+      - run: npm run typecheck
+        if: ${{ !cancelled() }}
+      - if: github.event_name == 'push'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .eslintcache
           key: eslint-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json', 'tsconfig*.json') }}-${{ github.run_id }}
-
-  shellcheck:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.checks), 'shellcheck')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Run shellcheck
-        env:
-          VERSION: 0.11.0
-          SHA256: 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/shellcheck.tar.xz" "https://github.com/koalaman/shellcheck/releases/download/v${VERSION}/shellcheck-v${VERSION}.linux.x86_64.tar.xz"
-          echo "$SHA256  $RUNNER_TEMP/shellcheck.tar.xz" | sha256sum -c -
-          mkdir "$RUNNER_TEMP/shellcheck"
-          tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$RUNNER_TEMP/shellcheck" --strip-components=1 "shellcheck-v${VERSION}/shellcheck"
-          "$RUNNER_TEMP/shellcheck/shellcheck" image/build.sh image/rootfs/usr/local/lib/the-max-mix/* \
-            image/rootfs/usr/local/bin/* image/rootfs/usr/local/sbin/*
-
-  actionlint:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.checks), 'actionlint')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Run actionlint
-        env:
-          VERSION: 1.7.12
-          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" "https://github.com/rhysd/actionlint/releases/download/v${VERSION}/actionlint_${VERSION}_linux_amd64.tar.gz"
-          echo "$SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
-          mkdir "$RUNNER_TEMP/actionlint"
-          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP/actionlint" actionlint
-          # cspell:ignore color (an actionlint flag)
-          "$RUNNER_TEMP/actionlint/actionlint" -color .github/workflows/*.yml
-
-  editorconfig:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.checks), 'editorconfig')
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Run editorconfig-checker
-        env:
-          VERSION: 4.0.2
-          SHA256: 44efaef3ed14c6ab52eb87481d78e5e5c204796dccf26e2f4598a61ba17f8003
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/editorconfig-checker.tar.gz" "https://github.com/editorconfig-checker/editorconfig-checker/releases/download/v${VERSION}/editorconfig-checker-linux-amd64.tar.gz"
-          echo "$SHA256  $RUNNER_TEMP/editorconfig-checker.tar.gz" | sha256sum -c -
-          mkdir "$RUNNER_TEMP/editorconfig-checker"
-          tar -xzf "$RUNNER_TEMP/editorconfig-checker.tar.gz" -C "$RUNNER_TEMP/editorconfig-checker" editorconfig-checker
-          "$RUNNER_TEMP/editorconfig-checker/editorconfig-checker"
