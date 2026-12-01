@@ -150,7 +150,10 @@ const calmed = (sentence: string) =>
   sentence.replace(/^[A-Z]{2,}(?: [A-Z]{2,})+\b/, words => words.charAt(0) + words.slice(1).toLowerCase());
 
 /** A provider's text for a tap: its lead left out (the title says it), a sentence to a line. */
-const readable = (text: string): string => sentences(text).map(calmed).join('\n');
+const readable = (text: string): string =>
+  sentences(text)
+    .map(sentence => calmed(sentence))
+    .join('\n');
 
 // ---------------------------------------------------------------------------------------------------------------------
 // TfL's line statuses (v1:notices:tfl-lines:<stop id>), in TfL's /Line/{ids}/Status shape, which the contract leaves
