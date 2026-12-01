@@ -28,12 +28,13 @@ skipped, because their token cannot write.
 - **Repository setting:** Settings > Pages > Build and deployment > Deploy from a branch, `gh-pages`, `/ (root)`, so
   the report links work. The screenshots in the comment come from the branch directly and work without it.
 
-`lint.yml` (**Lint**) runs on the same triggers: the `npm run` checks (ESLint, TypeScript, Prettier, knip, spelling,
-markdownlint, Stylelint, package.json and lockfile checks), ShellCheck over the kiosk shell scripts,
-editorconfig-checker and actionlint over `.github/workflows/*.yml`. On a pull request its `plan` job runs only the checks
-the changed files need (`scripts/lint-plan.ts` maps paths to checks; a change to `package.json`, the lockfile, `.nvmrc`,
-the workflow or the plan runs them all); a push to `main` runs every check. The system tools are pinned and checked
-against a SHA-256 before running. It is listed in `all-checks.yml` too.
+`lint.yml` (**Lint**) runs on the same triggers, over every file, in two jobs. **Lint** runs the pre-commit hook's
+checks (`lint-staged.config.ts`) apart from ESLint: Prettier, spelling, editorconfig-checker, ShellCheck, markdownlint,
+Stylelint and the package.json and lockfile checks, then the whole-project ones a hook can't do on staged files (knip,
+unused CSS, the image lists and actionlint over `.github/workflows/*.yml`). Each check is a step of its own that runs
+even after an earlier one failed, so one run shows every failure. **Type-aware lint** runs the slow checks that read
+TypeScript's types: ESLint (with its cache, saved by pushes to `main`) and `tsc -b`. The system tools are pinned and
+checked against a SHA-256 before running. It is listed in `all-checks.yml` too.
 
 `release.yml` runs on a version tag (`v*`) or by hand with an existing tag: it builds the app on the runner, joins the
 tailnet, copies `web/dist/` to the server with `rsync`, builds the Pis' signed update bundle from the tag (`bundle.yml`)
