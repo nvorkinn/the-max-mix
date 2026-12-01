@@ -505,7 +505,7 @@ const LONG = {
  * The kiosk's departures (countdown-api's DeviceArrivals) read at `now` and timed from it: a Tube station's trains on
  * their platforms and a bus stop's buses, each with its vehicle, or with names far too long for the boards.
  */
-export function arrivalsAt(now: Date, hasLongNames: boolean) {
+function arrivalsAt(now: Date, hasLongNames: boolean) {
   const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000).toISOString();
   const departure = (vehicle: string, line: string, destination: string, minutes: number, platform: string | null) => ({
     vehicle_id: vehicle,

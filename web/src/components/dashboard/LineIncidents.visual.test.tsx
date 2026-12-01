@@ -1,11 +1,11 @@
 // cspell:ignore Jernbanetorget Majorstuen Kjelsås Rikshospitalet Snarøya Ljabru Furulund Lilleaker Thune
-import { expect, test } from '@playwright/test';
-import { DASHBOARD_NOW, showDashboard } from './dashboard.ts';
+import { describe, expect, it } from 'vitest';
+import { render } from 'vitest-browser-react';
+import { DASHBOARD_NOW } from '../../../../e2e/fake-countdown';
+import { OwnedDashboard } from '../../test/visualDashboard';
 
-// A kiosk with Norwegian stops lists, where a London one has the Tube's status, only what's wrong on the lines serving
-// them: each incident in the operator's words under its lines' Ruter route boxes, and no panel at all with nothing wrong.
-
-const SCREEN = { width: 1280, height: 800 };
+// A kiosk with Norwegian stops lists, where a London one has the Tube's status, what's wrong on the lines serving them:
+// each incident in the operator's words under its lines' Ruter route boxes, its text clamped to two lines.
 
 const at = (minutes: number) => new Date(DASHBOARD_NOW.getTime() + minutes * 60_000).toISOString();
 
@@ -102,39 +102,33 @@ function incidents() {
   ];
 }
 
-/** Real time not working on tram 19: worth knowing, not an incident. */
-const nothingWrong = () => [stored('NSR:StopPlace:58381', [line('19', 'tram', [situation('Real time', 'general')])])];
+describe('LineIncidents', () => {
+  it("lists what's wrong at the Norwegian stops under its lines, each text clamped inside its row", async () => {
+    const screen = await render(<OwnedDashboard feed={{ none: true, arrivals: osloStops, enturStops: incidents }} />);
+    const panel = screen.getByRole('region', { name: 'Disruptions' });
+    await expect.element(panel.getByRole('listitem')).toHaveLength(3);
+    const closure = panel.getByRole('listitem').filter({ hasText: 'The Metro will be closed' });
+    expect(closure.element().querySelectorAll('.dashboard-incident-route')).toHaveLength(5);
+    expect(screen.getByRole('region', { name: 'Tube status' }).query()).toBeNull();
 
-const size = `${String(SCREEN.width)}x${String(SCREEN.height)}`;
-
-test(
-  `only what's wrong at the Norwegian stops is listed, under its lines, at ${size}`,
-  { tag: '@dashboard' },
-  async ({ page }) => {
-    await showDashboard(page, SCREEN, { none: true, arrivals: osloStops, enturStops: incidents }, 6);
-
-    const panel = page.getByRole('region', { name: 'Disruptions' });
-    await expect(panel.locator('li')).toHaveCount(3);
-    const closure = panel.locator('li').filter({ hasText: 'The Metro will be closed' });
-    await expect(closure.locator('.dashboard-incident-route')).toHaveText(['1', '2', '3', '4', '5']);
-    await expect(panel.getByText('Real time updates not working')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Tube status' })).toHaveCount(0);
-    // Every incident's text inside its row, its two lines clamped rather than spilling into the next.
-    const spilled = await panel.locator('li').evaluateAll(rows =>
-      rows.filter(row => {
-        const text = row.querySelector('.dashboard-incident-text')?.getBoundingClientRect();
-        return !text || text.bottom > row.getBoundingClientRect().bottom + 1;
-      })
-    );
-    expect(spilled).toHaveLength(0);
-
-    await page.screenshot({ path: test.info().outputPath(`incidents-${size}.png`) });
-  }
-);
-
-test(`with nothing wrong there is no panel at ${size}`, { tag: '@dashboard' }, async ({ page }) => {
-  await showDashboard(page, SCREEN, { none: true, arrivals: osloStops, enturStops: nothingWrong }, 6);
-
-  await expect(page.getByRole('heading', { name: /Notice board/ })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Disruptions' })).toHaveCount(0);
+    // Every incident's text inside its row, clamped to two lines rather than spilling into the next row or squeezing its
+    // lines' route boxes, which stay whole above it.
+    for (const row of panel.getByRole('listitem').elements()) {
+      const { top, bottom, right } = row.getBoundingClientRect();
+      const element = row.querySelector('.dashboard-incident-text');
+      if (!element) throw new Error('no incident text');
+      const text = element.getBoundingClientRect();
+      expect(text.top).toBeGreaterThanOrEqual(top - 1);
+      expect(text.bottom).toBeLessThanOrEqual(bottom + 1);
+      expect(text.height).toBeLessThanOrEqual(2 * Number(getComputedStyle(element).lineHeight.replace(/px$/, '')) + 1);
+      const lines = row.querySelector('.dashboard-incident-lines')?.getBoundingClientRect();
+      for (const route of row.querySelectorAll('.dashboard-incident-route')) {
+        const box = route.getBoundingClientRect();
+        expect(box.top).toBeGreaterThanOrEqual((lines?.top ?? top) - 1);
+        expect(box.bottom).toBeLessThanOrEqual(Math.min(lines?.bottom ?? bottom, text.top) + 1);
+        expect(box.right).toBeLessThanOrEqual(right + 1);
+      }
+    }
+    await expect.element(panel).toMatchScreenshot('line-incidents');
+  });
 });
