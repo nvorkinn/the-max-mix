@@ -1,4 +1,5 @@
-// Installs the Husky git hooks. Runs from the `prepare` script and never fails an install:
+// Installs the Husky git hooks. Runs from the `prepare` script and at the start of each Claude Code session
+// (.claude/settings.json), and never fails either:
 // it does nothing outside a git checkout (CI without .git) or without husky (--omit=dev).
 import { existsSync } from 'node:fs';
 import path from 'node:path';
