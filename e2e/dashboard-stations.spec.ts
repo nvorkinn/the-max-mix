@@ -28,7 +28,7 @@ for (const screen of SCREENS) {
   for (const count of [3, 6]) {
     test(
       `${count} stops take turns in one place at a time at ${screen.width}x${screen.height}`,
-      { tag: '@layout' },
+      { tag: '@dashboard' },
       async ({ page }) => {
         await page.clock.install({ time: NOW });
         const reference = arrivalsAt(NOW, false);
@@ -112,7 +112,7 @@ function londonAndOslo() {
 for (const screen of SCREENS) {
   test(
     `a London stop carries the roundel and a Norwegian one Ruter's mark, its modes on one board, at ${screen.width}x${screen.height}`,
-    { tag: '@layout' },
+    { tag: '@dashboard' },
     async ({ page }) => {
       await showDashboard(page, screen, { arrivals: londonAndOslo }, 6);
       await expect(page.getByRole('region', { name: 'TfL Elephant & Castle' })).toBeVisible();

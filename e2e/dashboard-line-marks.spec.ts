@@ -20,7 +20,7 @@ const SCREENS = [
 for (const screen of SCREENS) {
   test(
     `every line's mark fits its square at ${screen.width}x${screen.height}`,
-    { tag: '@layout' },
+    { tag: '@dashboard' },
     async ({ page }) => {
       const shown: string[] = [];
       /* eslint-disable no-await-in-loop -- two stations' boards at a time */

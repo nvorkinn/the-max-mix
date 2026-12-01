@@ -18,7 +18,7 @@ const box = async (locator: Locator) => {
 for (const screen of SCREENS) {
   test(
     `the song playing sits under the clock at ${screen.width}x${screen.height}`,
-    { tag: '@layout' },
+    { tag: '@dashboard' },
     async ({ page }) => {
       await showDashboard(page, screen);
       const dashboard = page.getByRole('tabpanel', { name: 'Dashboard' });

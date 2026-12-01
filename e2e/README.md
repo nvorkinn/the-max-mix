@@ -1,37 +1,52 @@
 # Browser tests
 
 [Playwright](https://playwright.dev) tests of the built app, with Spotify (and, for the kiosk, the Pi's local service and
-GitHub) faked. They check what the unit tests cannot: layout, focus, stacking of dialogs and whole journeys in a real
-browser. Run them with `npm run build && npm run test:e2e`.
+GitHub) faked. They are for journeys across the app that need the built app or a real browser: a reload, going
+offline, a camera or a microphone, focus across dialogs. Run them with `npm run build && npm run test:e2e`.
 
-## One file for each feature
+## Which layer a test belongs in
 
-| File                 | Feature (tag)                                                                                                    |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `app.spec.ts`        | The app as a whole (`@app`): loads without errors, zoom                                                          |
-| `player.spec.ts`     | Player controls (`@player`): play/pause, seek, next/previous, shuffle, repeat, like, volume                      |
-| `queue.spec.ts`      | The queue (`@queue`)                                                                                             |
-| `music.spec.ts`      | Choosing music on the screen: playlists, Liked Songs, recent (`@music`)                                          |
-| `lyrics.spec.ts`     | Lyrics (`@lyrics`)                                                                                               |
-| `podcasts.spec.ts`   | Podcasts (`@podcasts`): the Podcasts tab with NRK linked, its shows, episodes and player                         |
-| `speakers.spec.ts`   | Speakers (`@speakers`): the drawer and AirPlay on the kiosk                                                      |
-| `lights.spec.ts`     | Lights (`@lights`): the Lights tab on a kiosk with Home Assistant lights                                         |
-| `messages.spec.ts`   | Messages (`@messages`): the inbox and its badge, playing and deleting, recording a voice or video and sending it |
-| `settings.spec.ts`   | Settings (`@settings`): colour, polling, screen sleep, kiosk-only buttons                                        |
-| `sleep.spec.ts`      | Screen sleep (`@sleep`): idle sleep, quiet hours, polling while asleep                                           |
-| `dialogs.spec.ts`    | Focus and dismissal of the dialogs: Settings, Speakers, debug (`@dialogs`)                                       |
-| `voice.spec.ts`      | Voice assistant (`@voice`): the glow while it listens and thinks, the answer while it speaks, taps go through    |
-| `update.spec.ts`     | Software update (`@update`): popup, streamed console, restart, failure                                           |
-| `setup.spec.ts`      | Setup and signing in (`@setup`)                                                                                  |
-| `status.spec.ts`     | Playback status (`@status`): errors, offline, rate limits and the quota, trouble with the tablet's own player    |
-| `appearance.spec.ts` | Colours and contrast of dialogs (`@appearance`)                                                                  |
-| `layout.spec.ts`     | What fits the 1280x800 screen: touch targets, long names, fonts (`@layout`)                                      |
-| `visual.spec.ts`     | Screenshots compared with `screenshots/` (`@visual`, CI only)                                                    |
+- Logic, timers, cooldown waits, polling, saves and request counts: a unit test (vitest with fake timers), beside the code.
+- How one screen or component looks, fits or is laid out: a visual test beside the component (`*.visual.test.tsx`).
+- A journey across the app that needs the built app or a real browser API: an e2e test here.
+- An e2e test installs a page clock only to skip a wait inside a journey, never to check when something happens.
+- E2E runs at 1280x800 only, with one feature tag per spec file and no tests built in loops.
 
-Each file is one `test.describe('<Feature>', { tag: '@feature' }, …)`, so the report reads _Feature › what it checks_,
-and a test can carry further tags (`test('…', { tag: '@queue' }, …)`). `fake-spotify.ts` is the shared fake account (and counts its playback reads); `fake-soloist.ts` fakes the kiosk's own player, Spotify Soloist, behind the Pi
-service's `/soloist` WebSocket (tests make it drop); `settings.ts` opens Settings on a section; `spotify-tab.ts` opens the app (which starts on the Dashboard) on the Spotify tab; `clock.ts` moves a faked clock for the tests
-that count polling or wait out an idle timer.
+E2E budget: 146 tests. `scripts/e2e-areas.test.ts` fails when the spec files hold more tests than this.
+
+## Test map
+
+One row for each feature. Before adding a test, find the feature here and extend its spec file and journey rather than
+adding a new one. Update this map in the same pull request as the tests: `scripts/e2e-areas.test.ts` fails when a spec
+file or a unit test named here does not exist, or a spec file is missing. Unit tests are under `web/src/`.
+
+| Feature (tag)                            | E2E spec files                                                                                                                                                                                                                                                               | Unit tests                                                                                                                                                                                                                             | Visual tests |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| The app as a whole (`@app`)              | `app.spec.ts`, `kiosk-name.spec.ts`                                                                                                                                                                                                                                          | `brand.test.ts`, `components/TabletView.test.tsx`                                                                                                                                                                                      |              |
+| First-time setup (`@registration`)       | `registration.spec.ts`, `device-config.spec.ts`                                                                                                                                                                                                                              | `components/setup/SetupWizard.test.tsx`, `components/setup/useRegistration.test.ts`, `countdown/registration.test.ts`, `hooks/useSetupStatus.test.ts`, `hooks/useDeviceConfig.test.ts`, `countdown/config.test.ts`                     |              |
+| Setup and signing in (`@setup`)          | `setup.spec.ts`                                                                                                                                                                                                                                                              | `components/SpotifySetup.test.tsx`, `components/SpotifySignInDialog.test.tsx`, `spotify/auth.test.ts`, `hooks/usePhoneSignIn.test.ts`                                                                                                  |              |
+| Player (`@player`)                       | `player.spec.ts`                                                                                                                                                                                                                                                             | `components/AlbumArtPlayer.test.tsx`, `components/AlbumArtPlayer.volume.test.tsx`, `hooks/useSpotifyPlayer.test.ts`, `hooks/useSpotifyPlayer.soloist.test.ts`, `components/TrackImages.test.tsx`, `components/PersonSwitcher.test.tsx` |              |
+| Queue (`@queue`)                         | `queue.spec.ts`                                                                                                                                                                                                                                                              | `components/TrackQueue.test.tsx`, `components/TabletView.test.tsx`                                                                                                                                                                     |              |
+| Choose music (`@music`)                  | `music.spec.ts`                                                                                                                                                                                                                                                              | `components/MusicPicker.test.tsx`                                                                                                                                                                                                      |              |
+| Lyrics (`@lyrics`)                       | `lyrics.spec.ts`                                                                                                                                                                                                                                                             | `components/LyricsPanel.test.tsx`, `lyrics/lrc.test.ts`, `utils/lyricsStyle.test.ts`                                                                                                                                                   |              |
+| Podcasts (`@podcasts`)                   | `podcasts.spec.ts`                                                                                                                                                                                                                                                           | `components/PodcastsView.test.tsx`, `hooks/usePodcasts.test.ts`, `hooks/usePodcastPlayer.test.ts`, `podcasts/episodes.test.ts`                                                                                                         |              |
+| Speakers (`@speakers`)                   | `speakers.spec.ts`                                                                                                                                                                                                                                                           | `components/SpeakersView.test.tsx`, `components/TabletView.sonos.test.tsx`, `speakers/useSpeakerSelection.test.ts`                                                                                                                     |              |
+| Lights (`@lights`)                       | `lights.spec.ts`                                                                                                                                                                                                                                                             | `components/LightsView.test.tsx`, `hooks/useLights.test.ts`                                                                                                                                                                            |              |
+| Messages (`@messages`)                   | `messages.spec.ts`                                                                                                                                                                                                                                                           | `components/MessagesView.test.tsx`, `components/messages/ClipComposer.test.tsx`, `components/messages/ClipPlayback.test.tsx`, `hooks/useClipInbox.test.ts`                                                                             |              |
+| Settings (`@settings`)                   | `settings.spec.ts`, `appearance.spec.ts`, `dialogs.spec.ts`                                                                                                                                                                                                                  | `components/SettingsPanel.test.tsx`, `components/KioskSystem.test.tsx`, the tests in `components/settings/`                                                                                                                            |              |
+| Screen sleep (`@sleep`)                  | `sleep.spec.ts`                                                                                                                                                                                                                                                              | `hooks/useScreenSleep.test.ts`, `components/SleepScreen.test.tsx`, `utils/screenSleep.test.ts`, `utils/quietHours.test.ts`                                                                                                             |              |
+| Voice assistant (`@voice`)               | `voice.spec.ts`                                                                                                                                                                                                                                                              | `components/VoiceActivity.test.tsx`, `hooks/useVoiceActivity.test.ts`                                                                                                                                                                  |              |
+| Software update (`@update`)              | `update.spec.ts`                                                                                                                                                                                                                                                             | `components/KioskSystem.test.tsx`, `components/UpdatePrompt.test.tsx`, `hooks/useKioskUpdate.test.ts`                                                                                                                                  |              |
+| Playback status and recovery (`@status`) | `status.spec.ts`                                                                                                                                                                                                                                                             | `spotify/api.test.ts`, `spotify/http.test.ts`, `spotify/polling.test.ts`, `components/TabletView.polling.test.tsx`, `components/TabletView.offline.test.tsx`, `components/PlaybackNotice.test.ts`                                      |              |
+| Dashboard (`@dashboard`)                 | `dashboard-incidents.spec.ts`, `dashboard-layout.spec.ts`, `dashboard-line-marks.spec.ts`, `dashboard-motion.spec.ts`, `dashboard-notices.spec.ts`, `dashboard-now-playing.spec.ts`, `dashboard-routes.spec.ts`, `dashboard-scheduled.spec.ts`, `dashboard-stations.spec.ts` | `components/Dashboard.test.tsx`, `components/dashboard/dashboard-animations.test.tsx`, `components/dashboard/dashboard-parts.test.tsx`, the tests in `dashboard/`                                                                      |              |
+| Layout (`@layout`)                       | `layout.spec.ts`, `tabs.spec.ts`                                                                                                                                                                                                                                             | `components/PanelNav.test.tsx`, `hooks/usePanelView.test.ts`                                                                                                                                                                           |              |
+| Screenshots (`@visual`)                  | `visual.spec.ts`                                                                                                                                                                                                                                                             |                                                                                                                                                                                                                                        |              |
+
+Each spec file is one `test.describe('<Feature>', { tag: '@feature' }, …)`, so the report reads _Feature › what it
+checks_. `fake-spotify.ts` is the shared fake account (and counts its playback reads); `fake-soloist.ts` fakes the
+kiosk's own player, Spotify Soloist, behind the Pi service's `/soloist` WebSocket (tests make it drop); `settings.ts`
+opens Settings on a section; `spotify-tab.ts` opens the app (which starts on the Dashboard) on the Spotify tab;
+`clock.ts` moves a faked clock where a journey has to skip a wait.
 
 ## Finding the tests for a pull request
 
@@ -43,12 +58,14 @@ feature's tests.
 When you add a feature:
 
 1. Add an area for it to `scripts/e2e-areas.ts` (its source files and a tag), so changes to it find its tests.
-2. Tag its tests with the same tag. A feature with an area but no tests shows up in the comment as _no browser test
-   covers it yet_: that is on purpose, and the unit tests in `scripts/e2e-areas.test.ts` keep the tags and areas in step.
+2. Add a row for it to the test map above.
+3. Tag its spec file with the same tag. A feature with an area but no tests shows up in the comment as _no browser
+   test covers it yet_: that is on purpose, and the unit tests in `scripts/e2e-areas.test.ts` keep the tags, areas and
+   this map in step.
 
 ## Traces and shards
 
-CI discovers the tests and assigns them to three machines using the median durations in `shard-timings.json`.
+CI discovers the tests and assigns them to four machines using the median durations in `shard-timings.json`.
 New or renamed tests get the suite median. The reports are merged into one. To refresh the timing estimates, download
 the JSON reports from several recent CI runs and run `node scripts/e2e-shard.ts timings <report1.json> <report2.json>`.
 Each test runs once, with no retries, so a flaky test fails the run. CI records no traces, because tracing every test
