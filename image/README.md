@@ -60,7 +60,7 @@ the app. Everything it keeps is in `/data/voice-assistant`, so it outlives every
 | File               | What it holds                                                                                                                                              |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `settings.env`     | `LVA_NAME` (its name in Home Assistant), `LVA_WAKE_WORD` (until Home Assistant chooses one) and `LVA_MIC` (a source's `node.name`, for another microphone) |
-| `preferences.json` | What Home Assistant set: the wake words, volume, sensitivities and microphone settings                                                                     |
+| `preferences.json` | What Home Assistant set: the wake words, volume (30% to start with), sensitivities and microphone settings                                                 |
 | `downloads/`       | Wake words Home Assistant had it download                                                                                                                  |
 
 The first start writes `settings.env` with the kiosk's own name (`KIOSK_NAME`, else a friend's kiosk's name, else the

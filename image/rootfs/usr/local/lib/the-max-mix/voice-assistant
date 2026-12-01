@@ -6,7 +6,9 @@
 #   settings.env      LVA_NAME, its name in Home Assistant; LVA_WAKE_WORD, the wake word it starts with until Home
 #                     Assistant chooses one; LVA_MIC, a PipeWire source's node.name, when not the first USB microphone.
 #                     Written with the defaults the first time; a change counts from the next start.
-#   preferences.json  what Home Assistant set: the wake words, volume, sensitivities and microphone settings
+#   preferences.json  what Home Assistant set: the wake words, volume, sensitivities and microphone settings. Started
+#                     the first time with the volume at 30%, so replies stay quiet next to the music; Home Assistant's
+#                     media player for the kiosk changes it from there.
 #   downloads/        the wake words Home Assistant had it download
 #
 # It plays into kiosk_voice, the sink PipeWire's 50-kiosk-voice.conf makes, whose loopback kiosk-server keeps linked to
@@ -36,6 +38,10 @@ if [[ ! -f $settings ]]; then
     'LVA_WAKE_WORD=okay_nabu' \
     'LVA_MIC=' > "$settings.new"
   mv "$settings.new" "$settings"
+fi
+if [[ ! -f $dir/preferences.json ]]; then
+  printf '%s\n' '{"volume": 0.3}' > "$dir/preferences.json.new"
+  mv "$dir/preferences.json.new" "$dir/preferences.json"
 fi
 name=$(value "$settings" LVA_NAME)
 wake_word=$(value "$settings" LVA_WAKE_WORD)
