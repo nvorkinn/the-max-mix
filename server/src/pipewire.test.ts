@@ -71,15 +71,16 @@ const spotifyStream = (id: number, clientId: number) => ({
   }
 });
 
-// The voice assistant loopback's output stream (50-kiosk-voice.conf), which is always there.
-const voiceLoopback = (id: number, mediaClass: string) => ({
+// One of Linux Voice Assistant's mpv streams.
+const voiceAssistantStream = (id: number, mediaClass: string) => ({
   id,
   type: 'PipeWire:Interface:Node',
   info: {
     props: {
-      'node.name': mediaClass === 'Audio/Sink' ? 'kiosk_voice' : 'kiosk_voice_out',
+      'node.name': 'mpv',
       'media.class': mediaClass,
-      'application.name': 'Linux Voice Assistant'
+      'application.name': 'mpv Media Player',
+      'application.process.binary': 'python3.13'
     }
   }
 });
@@ -125,10 +126,11 @@ describe('parseDump', () => {
     expect(players.map(node => node.id)).toEqual([70, 110]);
   });
 
-  it("counts the voice assistant loopback's output as a player, and not its sink", () => {
-    // Linux Voice Assistant's own mpv streams play into kiosk_voice and stay there: "mpv" is someone else's (above).
-    const graph = parseDump(dump([voiceLoopback(130, 'Stream/Output/Audio'), voiceLoopback(131, 'Audio/Sink')]));
-    expect(playersOf(graph).map(node => node.id)).toEqual([70, 130]);
+  it("leaves Linux Voice Assistant's answers out: they go to the kiosk's reply speaker, not with the music", () => {
+    const graph = parseDump(
+      dump([voiceAssistantStream(130, 'Stream/Output/Audio'), voiceAssistantStream(131, 'Stream/Input/Audio')])
+    );
+    expect(playersOf(graph).map(node => node.id)).toEqual([70]);
   });
 
   it("counts Soloist's stream as a player, by its client's program", () => {

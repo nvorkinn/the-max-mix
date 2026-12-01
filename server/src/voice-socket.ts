@@ -74,9 +74,13 @@ function send(socket: WebSocket, text: string): void {
 
 type Connect = (url: string) => WebSocket;
 
-/** Follows the assistant's WebSocket while any app connection is open, and tells them what it is doing. */
+/**
+ * Follows the assistant's WebSocket while any app connection is open or anything on the Pi follows it (voice-reply.ts
+ * does, all the time), and tells them what it is doing.
+ */
 export class VoiceBridge {
   readonly #apps = new Set<WebSocket>();
+  readonly #followers = new Set<(activity: VoiceActivity) => void>();
   readonly #url: string;
   readonly #connect: Connect;
   readonly #retryMs: number;
@@ -104,7 +108,7 @@ export class VoiceBridge {
       if (this.#assistant !== assistant) return;
       this.#assistant = null;
       this.#set(VOICE_IDLE);
-      if (this.#apps.size > 0) {
+      if (this.#isWanted) {
         this.#retry = setTimeout(() => {
           this.#open();
         }, this.#retryMs);
@@ -117,6 +121,11 @@ export class VoiceBridge {
     this.#activity = activity;
     const text = voiceMessage(activity);
     for (const app of this.#apps) send(app, text);
+    for (const follower of this.#followers) follower(activity);
+  }
+
+  get #isWanted(): boolean {
+    return this.#apps.size > 0 || this.#followers.size > 0;
   }
 
   #stop(): void {
@@ -128,12 +137,18 @@ export class VoiceBridge {
     assistant?.close();
   }
 
+  /** Hands `follower` the activity after every change, from now on. */
+  follow(follower: (activity: VoiceActivity) => void): void {
+    this.#followers.add(follower);
+    if (!this.#assistant && this.#retry === undefined) this.#open();
+  }
+
   /** Takes on one app connection until it closes. */
   add(app: WebSocket): void {
     this.#apps.add(app);
     const leave = () => {
       this.#apps.delete(app);
-      if (this.#apps.size === 0) this.#stop();
+      if (!this.#isWanted) this.#stop();
     };
     app.on('close', leave);
     app.on('error', leave);

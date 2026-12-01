@@ -58,6 +58,11 @@ async function groupOf(room: string): Promise<{ group: ZoneGroup; member: ZoneMe
   throw new Error(`no room called ${room} on this network.`);
 }
 
+/** The address of the room's own speaker on the home network (by its name, ignoring case), for audio clips (sonos-clip.ts). */
+export async function roomHost(room: string): Promise<string> {
+  return (await groupOf(room)).member.host;
+}
+
 /** The group that plays the room: its coordinator, as a device to send commands to. */
 async function coordinatorFor(room: string): Promise<SonosDevice> {
   return deviceOf((await groupOf(room)).group.coordinator);
