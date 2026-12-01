@@ -26,7 +26,7 @@ KIOSK_RELEASE_OS=<names everything but the app: the base layer and image/>
 It drops in the built artefacts: the web app at `/opt/the-max-mix/app`, `server/src` (without its tests) with its
 `node_modules` (installed from [server/package-lock.json](../server/package-lock.json)) at
 `/opt/the-max-mix/server`, and `shared/src` beside it at `/opt/the-max-mix/shared`, so the server's imports of it
-resolve as they do in the repository. Spotify Soloist is not in the image: its terms do not allow passing it
+resolve as they do in the repository, and Linux Voice Assistant at `/opt/linux-voice-assistant` (below). Spotify Soloist is not in the image: its terms do not allow passing it
 on, and each build expires after 90 days, so `kiosk-soloist-update.timer` fetches it onto `/data/soloist`, where
 `/usr/local/bin/soloist` links (the build makes the link).
 
@@ -39,6 +39,31 @@ Nothing on the Pi names `/opt/the-max-mix` itself, apart from the first boot. `k
 `/run/the-max-mix/app` at the app each boot uses (`app-select`): the image's own, or the newer one on `/data` when it
 was put over this slot's release. The units and wrappers run kiosk-server's programs through
 `/usr/local/lib/the-max-mix/app-node`, which follows that link.
+
+## Linux Voice Assistant
+
+[Linux Voice Assistant](https://github.com/OHF-Voice/linux-voice-assistant) (Apache-2.0) makes the kiosk a Home
+Assistant voice satellite over the ESPHome API (port 6053; Home Assistant finds it over mDNS). The release is pinned in
+[voice-assistant/release.env](voice-assistant/release.env) and its Python packages, with their hashes, in
+[voice-assistant/requirements.txt](voice-assistant/requirements.txt): `build.sh voice-assistant` fetches that commit and
+installs those wheels for the Pi (Python 3.13, arm64), as an artefact beside the app, and the bundle puts it at
+`/opt/linux-voice-assistant` with its bytecode compiled. The build stops if Pi OS's Python is not 3.13. To move to a new
+release, change both files.
+
+`linux-voice-assistant.service` is a user unit for the kiosk user, so it records and plays through that user's PipeWire
+session. Its program (`/usr/local/lib/the-max-mix/voice-assistant`) listens on the first USB microphone PipeWire has,
+and waits for one when there is none. Its peripheral WebSocket API is on its own port, 6055, on `127.0.0.1` only, for
+the app. Everything it keeps is in `/data/voice-assistant`, so it outlives every update:
+
+| File               | What it holds                                                                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings.env`     | `LVA_NAME` (its name in Home Assistant), `LVA_WAKE_WORD` (until Home Assistant chooses one) and `LVA_MIC` (a source's `node.name`, for another microphone) |
+| `preferences.json` | What Home Assistant set: the wake words, volume, sensitivities and microphone settings                                                                     |
+| `downloads/`       | Wake words Home Assistant had it download                                                                                                                  |
+
+The first start writes `settings.env` with the kiosk's own name (`KIOSK_NAME`, else a friend's kiosk's name, else the
+host name) and `okay_nabu`. A change counts from the next start: `sudo systemctl --user -M kiosk@ restart
+linux-voice-assistant`. A factory reset wipes the folder.
 
 ## The Pi's own settings
 
