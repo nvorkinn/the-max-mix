@@ -12,7 +12,7 @@ export const COLOURED_ART_PNG =
 
 /**
  * Where an image is found, by its track's or playlist's id: on Unsplash for the e2e tests, which route every one of them
- * to PIXEL_GIF or COLOURED_ART_PNG; a visual test, which cannot route, gives a data: URL instead.
+ * to PIXEL_GIF; a visual test, which cannot route, gives a data: URL instead.
  */
 type ArtUrl = (id: string) => string;
 const UNSPLASH: ArtUrl = id => `https://images.unsplash.com/${id}`;

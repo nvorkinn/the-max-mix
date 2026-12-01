@@ -3,13 +3,10 @@ import { getClientId } from '../web/src/spotify/settings.ts';
 import type { SpotifyDevice, Track } from '../web/src/types.ts';
 import { KIOSK_SERVICE } from '../web/src/utils/kioskService.ts';
 import { fakeCountdownServer } from './fake-countdown.ts';
-import { COLOURED_ART_PNG, fakeAccount, PIXEL_GIF, track } from './fake-spotify-account.ts';
+import { fakeAccount, PIXEL_GIF, track } from './fake-spotify-account.ts';
 
 /** An opaque black 1x1 GIF that stands in for every album cover and playlist image in the tests. */
 export const PIXEL = Buffer.from(PIXEL_GIF, 'base64');
-
-/** A 2x2 PNG cover, orange on top and blue below, for tests that look at the tint read from the album art. */
-export const COLOURED_ART = Buffer.from(COLOURED_ART_PNG, 'base64');
 
 /**
  * The kiosk's lyrics service has lyrics for no song, so the panel beside the artwork opens on the queue. The lyrics are
