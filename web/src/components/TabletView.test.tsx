@@ -10,6 +10,7 @@ import { fetchSpotify, recordSpotifyRetryAfter, resetSpotifyRateLimit, SpotifyAp
 import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json';
 import * as deviceConfig from '../countdown/config';
 import { QUIET_DIM_MS } from '../hooks/useScreenSleep';
+import { DEFAULT_LYRICS_STYLE, getLyricsStyle, setLyricsStyle } from '../utils/lyricsStyle';
 import { renderOnSpotifyTab } from '../test/onSpotifyTab';
 import TabletView from './TabletView';
 
@@ -582,6 +583,16 @@ describe('TabletView', () => {
     localStorage.removeItem('maxmix.themeColour');
   });
 
+  it('keeps the colour picked on the tablet while nobody owns the kiosk', async () => {
+    localStorage.setItem('maxmix.themeColour', 'teal');
+    const load = vi.spyOn(deviceConfig, 'loadDeviceConfig').mockResolvedValue(null);
+    const { container } = renderOnSpotifyTab(<TabletView />);
+    await flush();
+    expect(load).toHaveBeenCalled();
+    expect(defined(container.querySelector('.tablet-container'))).toHaveAttribute('data-colour', 'teal');
+    vi.restoreAllMocks();
+  });
+
   describe("once someone owns the kiosk, countdown-server's config", () => {
     const OWNED = { ...fixture.config, style: { skin: 'day', colour: 'teal', dynamic: false } } as TouchscreenConfig;
 
@@ -676,6 +687,39 @@ describe('TabletView', () => {
         vi.restoreAllMocks();
         localStorage.clear();
       });
+    });
+
+    it("takes the lyrics' look, keeps it on the tablet for a start without the server, and saves a change there", async () => {
+      const lyricsLook = { size: 'large', align: 'center' } as const;
+      vi.spyOn(deviceConfig, 'loadDeviceConfig').mockResolvedValue({ ...OWNED, lyrics: lyricsLook });
+      const save = vi
+        .spyOn(deviceConfig, 'saveConfigSection')
+        .mockImplementation((section, value) =>
+          Promise.resolve({ saved: { ...OWNED, lyrics: lyricsLook, [section]: value } })
+        );
+      renderOnSpotifyTab(<TabletView />);
+      await flush();
+      expect(getLyricsStyle()).toEqual(lyricsLook);
+
+      vi.useFakeTimers();
+      openAppearance();
+      expect(screen.getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Centre' })).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(screen.getByRole('button', { name: 'Right' }));
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      expect(save.mock.calls[0]).toEqual(['lyrics', { size: 'large', align: 'right' }]);
+      expect(getLyricsStyle()).toEqual({ size: 'large', align: 'right' });
+      vi.restoreAllMocks();
+      act(() => setLyricsStyle(DEFAULT_LYRICS_STYLE));
+    });
+
+    it('writes the tab bar clock in the time format it says', async () => {
+      vi.useFakeTimers({ now: new Date(2026, 0, 1, 16, 46) });
+      vi.spyOn(deviceConfig, 'loadDeviceConfig').mockResolvedValue({ ...OWNED, clock_format: '12h' });
+      render(<TabletView />);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(document.querySelector('.floating-bar .dashboard-clock')).toHaveTextContent(/^\s*4:46\sPM\s*$/i);
+      vi.restoreAllMocks();
     });
 
     it('puts a change back when it does not save', async () => {
@@ -1170,6 +1214,19 @@ describe('TabletView', () => {
         browserDeviceId: 'web-1',
         playbackState: { is_playing: true, item: track, device: { id: 'dev1', name: 'Soundbar' } }
       });
+    });
+
+    it('keeps the screen sleep picked in Settings for the next start while nobody owns the kiosk', async () => {
+      renderOnSpotifyTab(<TabletView />);
+      await flush();
+      showSettingsTab();
+      fireEvent.click(
+        within(screen.getByRole('navigation', { name: 'Settings' })).getByRole('button', { name: 'Screen' })
+      );
+      const choices = within(screen.getByRole('group', { name: 'Screen sleep' }));
+      fireEvent.click(choices.getByRole('button', { name: '15 min' }));
+      expect(choices.getByRole('button', { name: '15 min' })).toHaveAttribute('aria-pressed', 'true');
+      expect(localStorage.getItem('maxmix.screenSleep')).toBe('15');
     });
 
     describe('left alone with nothing playing', () => {
