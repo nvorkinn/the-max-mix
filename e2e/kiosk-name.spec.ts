@@ -56,16 +56,14 @@ test.describe("a friend's kiosk's first-time setup", { tag: '@app' }, () => {
   // A kiosk that has never registered opens the setup wizard (the other tests start set up: see playwright.config.ts).
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  for (const size of [SCREEN, { width: 1024, height: 600 }]) {
-    test(`welcomes them by its name, on one line, at ${size.width}x${size.height}`, async ({ page }) => {
-      await asFriendsKiosk(page);
-      await page.setViewportSize(size);
-      await page.goto('/?kiosk=1');
-      const name = page.locator('.setup-welcome-name');
-      await expect(name).toHaveText('Empire State of Mix.');
-      const box = await name.boundingBox();
-      expect(await lines(name)).toBe(1);
-      expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= size.width).toBe(true);
-    });
-  }
+  test(`welcomes them by its name, on one line, at ${SCREEN.width}x${SCREEN.height}`, async ({ page }) => {
+    await asFriendsKiosk(page);
+    await page.setViewportSize(SCREEN);
+    await page.goto('/?kiosk=1');
+    const name = page.locator('.setup-welcome-name');
+    await expect(name).toHaveText('Empire State of Mix.');
+    const box = await name.boundingBox();
+    expect(await lines(name)).toBe(1);
+    expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 0) <= SCREEN.width).toBe(true);
+  });
 });

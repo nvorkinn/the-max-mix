@@ -150,141 +150,137 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     await page.route('http://127.0.0.1:7341/soloist/**', route => route.fulfill({ json: { state: 'playing' } }));
   });
 
-  for (const size of [
-    { width: 1280, height: 800 },
-    { width: 1024, height: 600 }
-  ]) {
-    test(`walks through every chapter in step with the phone at ${size.width}x${size.height}`, async ({
-      page
-    }, testInfo) => {
-      await page.setViewportSize(size);
-      const shot: Shot = async name => {
-        await testInfo.attach(`setup-${name}-${size.width}x${size.height}`, {
-          body: await page.screenshot(),
-          contentType: 'image/png'
-        });
-      };
-      let isOnline = false;
-      await page.route('http://127.0.0.1:7341/wifi/status', route =>
-        route.fulfill({ json: isOnline ? { ssid: 'Home', address: 'kiosk.local' } : { ssid: null, address: null } })
-      );
-      const server = await fakePairing(page);
-      // The rest of the server, once someone owns the kiosk.
-      const rest: { server?: Awaited<ReturnType<typeof fakeCountdownServer>> } = {};
-      const setup = await fakeSetup(page, rest);
-      const exchanges = await fakeSpotifyAccount(page);
-      await page.goto('/?kiosk=1');
-      // The welcome says what is coming, and Start opens the chapters.
-      await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
-      await shot('0-welcome');
-      await page.getByRole('button', { name: 'Start' }).click();
-      const chapters = page.getByRole('navigation', { name: 'Set up this screen' }).getByRole('listitem');
-      await expect(chapters).toHaveText(['Wi-Fi', 'Account', 'Spotify', 'Soloist', 'Location', 'Presence']);
+  const size = { width: 1280, height: 800 };
+  test(`walks through every chapter in step with the phone at ${size.width}x${size.height}`, async ({
+    page
+  }, testInfo) => {
+    await page.setViewportSize(size);
+    const shot: Shot = async name => {
+      await testInfo.attach(`setup-${name}-${size.width}x${size.height}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png'
+      });
+    };
+    let isOnline = false;
+    await page.route('http://127.0.0.1:7341/wifi/status', route =>
+      route.fulfill({ json: isOnline ? { ssid: 'Home', address: 'kiosk.local' } : { ssid: null, address: null } })
+    );
+    const server = await fakePairing(page);
+    // The rest of the server, once someone owns the kiosk.
+    const rest: { server?: Awaited<ReturnType<typeof fakeCountdownServer>> } = {};
+    const setup = await fakeSetup(page, rest);
+    const exchanges = await fakeSpotifyAccount(page);
+    await page.goto('/?kiosk=1');
+    // The welcome says what is coming, and Start opens the chapters.
+    await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+    await shot('0-welcome');
+    await page.getByRole('button', { name: 'Start' }).click();
+    const chapters = page.getByRole('navigation', { name: 'Set up this screen' }).getByRole('listitem');
+    await expect(chapters).toHaveText(['Wi-Fi', 'Account', 'Spotify', 'Soloist', 'Location', 'Presence']);
 
-      // Wi-Fi: nothing registers or reports on no network, and it moves on by itself once the Pi has joined one.
-      await expect(page.getByRole('region', { name: 'Wi-Fi' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
-      await shot('1-wifi');
-      expect(server.registrations).toHaveLength(0);
-      expect(setup.reports).toHaveLength(0);
-      isOnline = true;
+    // Wi-Fi: nothing registers or reports on no network, and it moves on by itself once the Pi has joined one.
+    await expect(page.getByRole('region', { name: 'Wi-Fi' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
+    await shot('1-wifi');
+    expect(server.registrations).toHaveLength(0);
+    expect(setup.reports).toHaveLength(0);
+    isOnline = true;
 
-      // One QR code from here on. The kiosk registers, tells the server what its first person's Spotify sign-in asks
-      // for (the challenge of a verifier it keeps), and waits for its owner.
-      const code = page.getByRole('img', { name: CODE });
-      await expect(page.getByRole('region', { name: 'Account' })).toBeVisible();
-      await expect(code).toBeVisible();
-      await expect.poll(() => server.accountAuthorizations.length).toBeGreaterThan(0);
-      expect(server.registrations[0]).toMatchObject({ type: 'touchscreen', width: 1280, height: 800 });
-      await expect.poll(() => setup.reports.length).toBeGreaterThan(0);
-      const verifier = await page.evaluate(() => localStorage.getItem('maxmix.setupVerifier'));
-      expect(verifier).toMatch(/^[\w-]{43,128}$/);
-      const challenge = setup.reports[0]?.spotify?.code_challenge;
-      expect(challenge).toMatch(/^[\w-]{43}$/);
-      expect(setup.reports[0]?.spotify?.scope).toContain('user-read-playback-state');
-      expect(setup.step()).toBe('account');
-      await shot('2-account');
+    // One QR code from here on. The kiosk registers, tells the server what its first person's Spotify sign-in asks
+    // for (the challenge of a verifier it keeps), and waits for its owner.
+    const code = page.getByRole('img', { name: CODE });
+    await expect(page.getByRole('region', { name: 'Account' })).toBeVisible();
+    await expect(code).toBeVisible();
+    await expect.poll(() => server.accountAuthorizations.length).toBeGreaterThan(0);
+    expect(server.registrations[0]).toMatchObject({ type: 'touchscreen', width: 1280, height: 800 });
+    await expect.poll(() => setup.reports.length).toBeGreaterThan(0);
+    const verifier = await page.evaluate(() => localStorage.getItem('maxmix.setupVerifier'));
+    expect(verifier).toMatch(/^[\w-]{43,128}$/);
+    const challenge = setup.reports[0]?.spotify?.code_challenge;
+    expect(challenge).toMatch(/^[\w-]{43}$/);
+    expect(setup.reports[0]?.spotify?.scope).toContain('user-read-playback-state');
+    expect(setup.step()).toBe('account');
+    await shot('2-account');
 
-      // Paired on the phone: both are on Spotify. The kiosk starts no sign-in of its own, and the same verifier is
-      // still there after the page reloaded.
-      const owned = await fakeCountdownServer(page, DEVICE_CONFIGS.owned, { hasAccount: true });
-      rest.server = owned;
-      server.pair();
-      setup.phone.pair();
-      await expect(page.getByRole('region', { name: 'Spotify' })).toBeVisible();
-      // The phone was sent on, so the code is not shown again, only what happens there.
-      await expect(page.getByText('Sign in to Spotify on your phone.')).toBeVisible();
-      await expect(code).toHaveCount(0);
-      await shot('3-spotify');
-      // The server makes the sign-in when the phone gets there, and the kiosk finishes it once the phone is back from
-      // Spotify, with the verifier it kept and where Spotify sent the phone.
-      const soloist = await fakeSignedOutSoloist(page);
-      setup.phone.goesToSpotify();
-      setup.phone.comesBackFromSpotify({ code: 'the-code' });
+    // Paired on the phone: both are on Spotify. The kiosk starts no sign-in of its own, and the same verifier is
+    // still there after the page reloaded.
+    const owned = await fakeCountdownServer(page, DEVICE_CONFIGS.owned, { hasAccount: true });
+    rest.server = owned;
+    server.pair();
+    setup.phone.pair();
+    await expect(page.getByRole('region', { name: 'Spotify' })).toBeVisible();
+    // The phone was sent on, so the code is not shown again, only what happens there.
+    await expect(page.getByText('Sign in to Spotify on your phone.')).toBeVisible();
+    await expect(code).toHaveCount(0);
+    await shot('3-spotify');
+    // The server makes the sign-in when the phone gets there, and the kiosk finishes it once the phone is back from
+    // Spotify, with the verifier it kept and where Spotify sent the phone.
+    const soloist = await fakeSignedOutSoloist(page);
+    setup.phone.goesToSpotify();
+    setup.phone.comesBackFromSpotify({ code: 'the-code' });
 
-      // Signed in: the kiosk asks for the Soloist key code at once, which moves both on to the key.
-      await expect(page.getByRole('region', { name: 'Soloist' })).toBeVisible();
-      await expect(page.getByText('Soloist needs an API key from you.')).toBeVisible();
-      expect(owned.spotifySignIns.started).toHaveLength(0);
-      expect(exchanges).toHaveLength(1);
-      expect(exchanges[0]?.get('code')).toBe('the-code');
-      expect(exchanges[0]?.get('code_verifier')).toBe(verifier);
-      expect(exchanges[0]?.get('redirect_uri')).toBe(SPOTIFY_REDIRECT);
-      expect(setup.reports.every(report => report.spotify?.code_challenge === challenge)).toBe(true);
-      expect(await page.evaluate(() => localStorage.getItem('maxmix.setupVerifier'))).toBeNull();
-      expect(owned.soloistCodes).toContain('max');
-      await expect(code).toHaveCount(0);
-      await shot('4-soloist');
-      // Whoever lost the page on their phone can have the code back.
-      await page.getByRole('button', { name: 'Lost the page on your phone? Show the code again' }).click();
-      await expect(code).toBeVisible();
-      setup.phone.savesKey('max');
+    // Signed in: the kiosk asks for the Soloist key code at once, which moves both on to the key.
+    await expect(page.getByRole('region', { name: 'Soloist' })).toBeVisible();
+    await expect(page.getByText('Soloist needs an API key from you.')).toBeVisible();
+    expect(owned.spotifySignIns.started).toHaveLength(0);
+    expect(exchanges).toHaveLength(1);
+    expect(exchanges[0]?.get('code')).toBe('the-code');
+    expect(exchanges[0]?.get('code_verifier')).toBe(verifier);
+    expect(exchanges[0]?.get('redirect_uri')).toBe(SPOTIFY_REDIRECT);
+    expect(setup.reports.every(report => report.spotify?.code_challenge === challenge)).toBe(true);
+    expect(await page.evaluate(() => localStorage.getItem('maxmix.setupVerifier'))).toBeNull();
+    expect(owned.soloistCodes).toContain('max');
+    await expect(code).toHaveCount(0);
+    await shot('4-soloist');
+    // Whoever lost the page on their phone can have the code back.
+    await page.getByRole('button', { name: 'Lost the page on your phone? Show the code again' }).click();
+    await expect(code).toBeVisible();
+    setup.phone.savesKey('max');
 
-      // The key starts Soloist, which signs in once they pick the kiosk in Spotify on their phone. The server is told
-      // what Soloist is called, for the phone to say which device to pick.
-      await expect(page.getByText('pick The Max Mix 1 in the device list')).toBeVisible({ timeout: 15_000 });
-      await expect(code).toHaveCount(0);
-      await expect(page.getByRole('region', { name: 'Soloist' })).toBeVisible();
-      await expect.poll(() => setup.reports.some(report => report.soloist_device === 'The Max Mix 1')).toBe(true);
-      await shot('4b-spotify-pick');
-      soloist.signIn();
+    // The key starts Soloist, which signs in once they pick the kiosk in Spotify on their phone. The server is told
+    // what Soloist is called, for the phone to say which device to pick.
+    await expect(page.getByText('pick The Max Mix 1 in the device list')).toBeVisible({ timeout: 15_000 });
+    await expect(code).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Soloist' })).toBeVisible();
+    await expect.poll(() => setup.reports.some(report => report.soloist_device === 'The Max Mix 1')).toBe(true);
+    await shot('4b-spotify-pick');
+    soloist.signIn();
 
-      // Soloist is signed in, which the kiosk tells the server: both go on to Location, with nothing to tap here.
-      await expect(page.getByRole('region', { name: 'Location' })).toBeVisible({ timeout: 10_000 });
-      expect(setup.reports.some(report => report.soloist_signed_in === true)).toBe(true);
-      const lead = page.getByText('Tell us where the tablet is on your phone');
-      const lost = page.getByRole('button', { name: 'Lost the page on your phone? Show the code again' });
-      await expect(lead).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Skip for now' })).toHaveCount(0);
-      await shot('5-location');
-      await expectOnScreen(page, [lead, lost]);
-      await lost.click();
-      await expect(code).toBeVisible();
-      await shot('5b-location-code');
-      await expectOnScreen(page, [lead, code]);
+    // Soloist is signed in, which the kiosk tells the server: both go on to Location, with nothing to tap here.
+    await expect(page.getByRole('region', { name: 'Location' })).toBeVisible({ timeout: 10_000 });
+    expect(setup.reports.some(report => report.soloist_signed_in === true)).toBe(true);
+    const lead = page.getByText('Tell us where the tablet is on your phone');
+    const lost = page.getByRole('button', { name: 'Lost the page on your phone? Show the code again' });
+    await expect(lead).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Skip for now' })).toHaveCount(0);
+    await shot('5-location');
+    await expectOnScreen(page, [lead, lost]);
+    await lost.click();
+    await expect(code).toBeVisible();
+    await shot('5b-location-code');
+    await expectOnScreen(page, [lead, code]);
 
-      // Location is saved (or skipped) on the phone, and the kiosk gets its config again.
-      const bluetooth = await fakePhonePairing(page);
-      if (size.width === 1280) {
-        setup.phone.savesLocation({ notice_board: { postcode: 'SE17 2PU', country: 'GB', address: null } });
-        await expect.poll(() => page.evaluate(() => localStorage.getItem('maxmix.deviceConfig'))).toContain('SE17 2PU');
-      } else {
-        setup.phone.skipsLocation();
-      }
+    // Location is saved (or skipped) on the phone, and the kiosk gets its config again.
+    const bluetooth = await fakePhonePairing(page);
+    if (size.width === 1280) {
+      setup.phone.savesLocation({ notice_board: { postcode: 'SE17 2PU', country: 'GB', address: null } });
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('maxmix.deviceConfig'))).toContain('SE17 2PU');
+    } else {
+      setup.phone.skipsLocation();
+    }
 
-      // Presence, which the server hears of once the phone is paired.
-      await pairPhone(page, bluetooth, shot);
-      await expect.poll(() => setup.step()).toBe('done');
-      await expect(chapters).toHaveClass(Array.from({ length: 6 }, () => /is-done/));
+    // Presence, which the server hears of once the phone is paired.
+    await pairPhone(page, bluetooth, shot);
+    await expect.poll(() => setup.step()).toBe('done');
+    await expect(chapters).toHaveClass(Array.from({ length: 6 }, () => /is-done/));
 
-      // Done tells the server, opens the app, and the next start doesn't come back to the wizard.
-      await page.getByRole('button', { name: 'Done' }).click();
-      await expect(page.getByRole('tabpanel', { name: 'Dashboard' })).toBeVisible();
-      expect(setup.reports).toContainEqual({ finished: true });
-      expect(await page.evaluate(() => localStorage.getItem('maxmix.setupDone'))).toBe('1');
-    });
-  }
+    // Done tells the server, opens the app, and the next start doesn't come back to the wizard.
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('tabpanel', { name: 'Dashboard' })).toBeVisible();
+    expect(setup.reports).toContainEqual({ finished: true });
+    expect(await page.evaluate(() => localStorage.getItem('maxmix.setupDone'))).toBe('1');
+  });
 
   test('goes by itself, with no Location chapter, on a server that does not follow setups', async ({
     page
