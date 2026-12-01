@@ -1077,11 +1077,18 @@ describe('TabletView', () => {
     expect(player.current.retryPlayback).not.toHaveBeenCalled();
   });
 
-  it('disables transport when the device is restricted', async () => {
+  it('disables transport when the device is restricted, says why and offers another speaker', async () => {
     setPlayer({ playbackState: { is_playing: false, item: track, device: { name: 'K', is_restricted: true } } });
     renderOnSpotifyTab(<TabletView />);
     await flush();
-    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+    const nowPlaying = screen.getByRole('region', { name: 'Now playing' });
+    expect(within(nowPlaying).getByRole('button', { name: 'Play' })).toBeDisabled();
+    expect(within(nowPlaying).getByText("Can't control this speaker")).toBeInTheDocument();
+    fireEvent.click(within(nowPlaying).getByRole('button', { name: 'Choose speaker' }));
+    await flush();
+    expect(document.querySelector('.side-panel')).toHaveAttribute('data-showing', 'speakers');
+    expect(player.current.togglePlay).not.toHaveBeenCalled();
+    expect(player.current.transferPlayback).not.toHaveBeenCalled();
   });
 
   it('moves playback to a ticked speaker only on Save, then goes straight back to Speakers', async () => {
