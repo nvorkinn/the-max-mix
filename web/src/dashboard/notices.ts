@@ -121,17 +121,36 @@ const joined = (...parts: (string | null)[]) => parts.filter(Boolean).join(' ');
 // Words a sentence can't end on, so "St. Paul's" isn't taken for the end of one.
 const ABBREVIATIONS = new Set(['st', 'rd', 'ave', 'mt', 'no']);
 
-/** The first sentence of a provider's text, without the "NORTHERN LINE:" or "WATERLOO ROAD, Southwark:" before it. */
-function headline(text: string): string {
+/** A provider's text without the "NORTHERN LINE:" or "WATERLOO ROAD, Southwark:" before it, which the title says. */
+function withoutLead(text: string): string {
   const colon = text.indexOf(': ');
-  let rest = colon > 0 && colon < 60 ? text.slice(colon + 2) : text;
-  rest = rest.charAt(0).toUpperCase() + rest.slice(1);
-  for (let end = rest.indexOf('. '); end !== -1; end = rest.indexOf('. ', end + 1)) {
-    const lastWord = rest.slice(0, end).split(' ').at(-1)?.toLowerCase() ?? '';
-    if (!ABBREVIATIONS.has(lastWord)) return rest.slice(0, end + 1);
-  }
-  return rest;
+  const rest = colon > 0 && colon < 60 ? text.slice(colon + 2) : text;
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
 }
+
+/** A provider's text, its lead left out, in its sentences. */
+function sentences(text: string): string[] {
+  const rest = withoutLead(text);
+  const said: string[] = [];
+  let start = 0;
+  for (let end = rest.indexOf('. '); end !== -1; end = rest.indexOf('. ', end + 1)) {
+    const lastWord = rest.slice(start, end).split(' ').at(-1)?.toLowerCase() ?? '';
+    if (ABBREVIATIONS.has(lastWord)) continue;
+    said.push(rest.slice(start, end + 1));
+    start = end + 2;
+  }
+  return [...said, rest.slice(start)].filter(Boolean);
+}
+
+/** The first sentence of a provider's text, without the "NORTHERN LINE:" or "WATERLOO ROAD, Southwark:" before it. */
+const headline = (text: string): string => sentences(text)[0] ?? '';
+
+/** "GOOD SERVICE on the rest of the line." as "Good service on the rest of the line.": TfL shouts its statuses. */
+const calmed = (sentence: string) =>
+  sentence.replace(/^[A-Z]{2,}(?: [A-Z]{2,})+\b/, words => words.charAt(0) + words.slice(1).toLowerCase());
+
+/** A provider's text for a tap: its lead left out (the title says it), a sentence to a line. */
+const readable = (text: string): string => sentences(text).map(calmed).join('\n');
 
 // ---------------------------------------------------------------------------------------------------------------------
 // TfL's line statuses (v1:notices:tfl-lines:<stop id>), in TfL's /Line/{ids}/Status shape, which the contract leaves
@@ -262,7 +281,7 @@ export function lineNotices(
                 say('notice.line.status', { status: key }, language),
                 periodWhen(period, now, clockFormat, language)
               ),
-          detail: reason || description
+          detail: reason ? readable(reason) : description
         }
       };
       if (reason) byReason.set(`${mode}:${reason}`, entry);
@@ -276,6 +295,7 @@ export function lineNotices(
 // The Met Office's warnings feed for the postcode's region (v1:notices:met-office:<postcode>).
 
 const WARNING_TITLE = /^(red|amber|yellow) warning of (.+?) affecting/i;
+const WARNING_AREAS = / affecting (.+?)(?: valid from |$)/i;
 const WARNING_VALIDITY = /valid from (\d{2})(\d{2}) \w{3} (\d{1,2}) (\w{3}) to (\d{2})(\d{2}) \w{3} (\d{1,2}) (\w{3})/i;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
@@ -359,13 +379,17 @@ function weatherNotices(
     if (ends && ends < now) continue;
     const level = colour.toLowerCase();
     const warning = say('notice.weather.warning', { colour: level, hazard: hazard.toLowerCase() }, language);
+    const when = sayWhen(starts, ends, now, clockFormat, language);
+    // "London & South East England: Lambeth, Southwark": the places, from between "affecting" and "valid from".
+    const where = WARNING_AREAS.exec(description)?.[1]?.trim() ?? '';
     notices.push({
       id: `met-office:${index}:${level}:${hazard.toLowerCase()}`,
       kind: 'weather',
       severity: level === 'yellow' ? 'minor' : 'severe',
       title: say('notice.weather.title', {}, language),
-      summary: joined(warning, sayWhen(starts, ends, now, clockFormat, language)),
-      detail: description || title
+      summary: joined(warning, when),
+      detail: where || description || title,
+      items: [{ id: 'warning', title: warning.charAt(0).toUpperCase() + warning.slice(1), line: when ?? '' }]
     });
   }
   return notices;
@@ -417,7 +441,7 @@ export function stationNotices(
       severity: 'info',
       title: say('notice.station.title', { station }, language),
       summary: shortOf.get(description) ?? headline(text),
-      detail: description
+      detail: readable(description)
     });
   }
   return notices;
@@ -565,7 +589,7 @@ export function metAlertsNotices(
         say('notice.weather.warning', { colour, hazard }, language),
         sayWhen(starts, ends, now, clockFormat, language)
       ),
-      detail: said.length > 0 ? said.join(' ') : text(properties['title'])
+      detail: said.length > 0 ? said.join('\n') : text(properties['title'])
     });
   }
   return notices;
@@ -786,6 +810,18 @@ const NWS_SEVERITY: Readonly<Record<NwsAlert['severity'], Severity>> = {
   Unknown: 'info'
 };
 
+/** An NWS description in its paragraphs, "* WHAT...Heavy snow" said as "What: Heavy snow". */
+function nwsParagraphs(description: string | null | undefined): string[] {
+  return (description ?? '')
+    .split(/\n\s*\n/)
+    .map(paragraph =>
+      squash(paragraph).replace(
+        /^\* ([A-Z][A-Z ]*)\.\.\./,
+        (_, label: string) => `${label.charAt(0)}${label.slice(1).toLowerCase()}: `
+      )
+    );
+}
+
 /**
  * The notices for the NWS's alerts that haven't ended at `now`: the event and when it applies, with the NWS's own
  * words kept for a tap.
@@ -803,14 +839,16 @@ export function nwsNotices(
     const starts = alert.onset ? new Date(alert.onset) : null;
     const ends = to ? new Date(to) : null;
     if (!event || (ends && ends < now)) continue;
-    const said = [alert.headline, alert.description, alert.instruction].map(part => squash(part)).filter(Boolean);
+    const said = [alert.headline, ...nwsParagraphs(alert.description), alert.instruction]
+      .map(part => squash(part))
+      .filter(Boolean);
     notices.push({
       id: `nws:${alert.id}`,
       kind: 'weather',
       severity: NWS_SEVERITY[alert.severity],
       title: say('notice.weather.title', {}, language),
       summary: joined(event, sayWhen(starts, ends, now, clockFormat, language)),
-      detail: said.length > 0 ? said.join(' ') : event
+      detail: said.length > 0 ? said.join('\n') : event
     });
   }
   return notices;

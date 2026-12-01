@@ -53,7 +53,18 @@ describe('parcelNotices', () => {
       ['Parcel delivered', 'Book', 'everyday']
     ]);
     expect(notices.every(notice => notice.kind === 'parcel')).toBe(true);
-    expect(notices[0]?.detail).toBe('Running shoes (DHL, JD0000000000000001)');
+    expect(notices[0]?.items).toEqual([{ id: 'DHL:JD0000000000000001', title: 'Running shoes', line: 'DHL' }]);
+  });
+
+  it('lists each parcel for a tap, one known only by its tracking number as "Order 2"', () => {
+    const [notice] = parcelNotices(
+      [parcel({ description: 'Desk lamp' }), parcel({ description: 'JD01', carrier: 'DPD', tracking_number: 'JD01' })],
+      NOW
+    );
+    expect(notice?.items).toEqual([
+      { id: 'Royal Mail:AB000000001GB', title: 'Desk lamp', line: 'Royal Mail' },
+      { id: 'DPD:JD01', title: 'Order 2', line: 'DPD · JD01' }
+    ]);
   });
 
   it('says today and tomorrow, and a late one or one with no day yet', () => {
