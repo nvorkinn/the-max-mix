@@ -6,6 +6,8 @@
 #   build.sh upstream                     prints Raspberry Pi OS Lite (arm64) from Imager's official list, as JSON
 #   build.sh base <upstream.json> <out>   Pi OS Lite plus image/packages.txt -> <out>/base.tar.zst (cached by CI: it
 #                                         changes only with packages.txt, the apt archives, Pi OS or the weekly refresh)
+#   build.sh voice-assistant <out>        Linux Voice Assistant, as image/voice-assistant pins it, with its Python packages
+#                                         for the Pi -> <out> (an artefact: wheels only, so any machine can make it)
 #   build.sh bundle <base.tar.zst> <artefacts> <ref> <out>
 #                                         base + rootfs/, units, accounts, persist.list, release.env and the built
 #                                         artefacts -> <out>/the-max-mix.raucb, signed with $RAUC_KEY (a file) for
@@ -14,7 +16,8 @@
 #                                         in nothing else: the-max-mix.app.tar.gz, and the-max-mix.app.json, which
 #                                         names it, with its signature by the same key (the-max-mix.app.json.sig).
 #                                         <artefacts> holds app/ (the built web app), server/ (package.json,
-#                                         node_modules, src/) and shared/ (src/); <ref> is the tag or the channel
+#                                         node_modules, src/), shared/ (src/) and voice-assistant/ (from the step
+#                                         above); <ref> is the tag or the channel
 #                                         (dev, branch-<name>). Nothing is compiled here.
 #   build.sh card <the-max-mix.raucb> <out>
 #                                         a promotion: that bundle's slot images, unchanged, on a six-partition card
@@ -161,6 +164,45 @@ base() {
   step "Base layer: $(mib "$out/base.tar.zst")"
 }
 
+# Linux Voice Assistant (github.com/OHF-Voice/linux-voice-assistant, Apache-2.0), the Home Assistant voice satellite:
+# its source at the commit image/voice-assistant/release.env names, and its Python packages from
+# image/voice-assistant/requirements.txt, installed for the Pi (Python 3.13 on arm64) by their hashes. Every package
+# has a wheel, so this runs anywhere and compiles nothing. The image runs it from /opt/linux-voice-assistant with
+# Raspberry Pi OS's own Python (linux-voice-assistant.service).
+voice_assistant() {
+  local out=$1
+  local LVA_VERSION LVA_COMMIT
+  LVA_VERSION=$(sed -n 's/^LVA_VERSION=//p' "$here/voice-assistant/release.env")
+  LVA_COMMIT=$(sed -n 's/^LVA_COMMIT=//p' "$here/voice-assistant/release.env")
+  work=$(mktemp -d)
+  step "Fetching Linux Voice Assistant $LVA_VERSION ($LVA_COMMIT)"
+  git init --quiet "$work/source"
+  git -C "$work/source" fetch --quiet --depth 1 https://github.com/OHF-Voice/linux-voice-assistant.git "$LVA_COMMIT"
+  if [[ $(git -C "$work/source" rev-parse FETCH_HEAD) != "$LVA_COMMIT" ]]; then
+    echo "Linux Voice Assistant: fetched $(git -C "$work/source" rev-parse FETCH_HEAD), not $LVA_COMMIT" >&2
+    exit 1
+  fi
+  rm -rf "$out"
+  mkdir -p "$out"
+  # The program, its sounds and wake words, and its licence; not its tests, docs or Docker files.
+  git -C "$work/source" archive FETCH_HEAD linux_voice_assistant sounds wakewords LICENSE.md | tar --extract --directory="$out"
+  # Its log names this; the repository's own says only "placeholder".
+  echo "${LVA_VERSION#v}" > "$out/version.txt"
+
+  step "Installing its Python packages for the Pi"
+  python3 -m venv "$work/pip"
+  local platforms=() minor
+  for minor in $(seq 17 41); do
+    platforms+=(--platform "manylinux_2_${minor}_aarch64")
+  done
+  "$work/pip/bin/pip" install --quiet --disable-pip-version-check --target "$out/site-packages" "${platforms[@]}" \
+    --platform manylinux2014_aarch64 --python-version 3.13 --implementation cp --abi cp313 --only-binary=:all: \
+    --no-deps --require-hashes --requirement "$here/voice-assistant/requirements.txt"
+  # Console scripts for the build machine's Python, which the Pi never runs.
+  rm -rf "$out/site-packages/bin"
+  step "Linux Voice Assistant: $(du --summarize --block-size=1M "$out" | cut -f1) MiB"
+}
+
 # Fills <root> (a copy of the base layer) with everything image/ says, and the artefacts.
 assemble() {
   local root=$1 artefacts=$2 ref=$3 commit=$4 os=$5
@@ -190,6 +232,11 @@ assemble() {
   cp -r "$artefacts/shared" "$root/opt/the-max-mix/shared"
   chown -R root:root "$root/opt/the-max-mix"
   chmod -R u=rwX,go=rX "$root/opt/the-max-mix"
+  # Linux Voice Assistant (voice_assistant above), which linux-voice-assistant.service runs as the kiosk user
+  rm -rf "$root/opt/linux-voice-assistant"
+  cp -r "$artefacts/voice-assistant" "$root/opt/linux-voice-assistant"
+  chown -R root:root "$root/opt/linux-voice-assistant"
+  chmod -R u=rwX,go=rX "$root/opt/linux-voice-assistant"
 
   # Spotify Soloist lives on /data (kiosk-soloist-update): its terms keep it out of the image.
   ln -sfn /data/soloist/soloist "$root/usr/local/bin/soloist"
@@ -210,6 +257,17 @@ assemble() {
   fi
   in_root "$root" systemd-sysusers
   in_root "$root" locale-gen
+  # Linux Voice Assistant's packages are wheels for Python 3.13 (image/voice-assistant/requirements.txt): a Pi OS with
+  # another Python needs them made again.
+  local python
+  python=$(in_root "$root" python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+  if [[ $python != 3.13 ]]; then
+    echo "Pi OS has Python $python; image/voice-assistant/requirements.txt is for 3.13" >&2
+    exit 1
+  fi
+  # Its bytecode, made now: the root file system is read-only on the Pi. Checked by hash, not by date, so the same
+  # files give the same blocks every build.
+  in_root "$root" python3 -m compileall -q --invalidation-mode unchecked-hash /opt/linux-voice-assistant > /dev/null
   local action unit
   while read -r action unit; do
     case $action in
@@ -527,6 +585,7 @@ shift || true
 case $command:$# in
   upstream:0) upstream ;;
   base:2) base "$@" ;;
+  voice-assistant:1) voice_assistant "$@" ;;
   bundle:4) bundle "$@" ;;
   card:2) card "$@" ;;
   *) usage ;;
