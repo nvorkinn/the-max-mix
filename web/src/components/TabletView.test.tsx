@@ -9,6 +9,7 @@ import { clearLyricsCache } from '../hooks/useLyrics';
 import { fetchSpotify, recordSpotifyRetryAfter, resetSpotifyRateLimit, SpotifyApiError } from '../spotify/http';
 import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json';
 import * as deviceConfig from '../countdown/config';
+import * as kioskLights from '../lights/kiosk';
 import { QUIET_DIM_MS } from '../hooks/useScreenSleep';
 import { DEFAULT_LYRICS_STYLE, getLyricsStyle, setLyricsStyle } from '../utils/lyricsStyle';
 import { renderOnSpotifyTab } from '../test/onSpotifyTab';
@@ -1079,6 +1080,23 @@ describe('TabletView', () => {
     expect(api.getQueue).toHaveBeenCalledTimes(1);
   });
 
+  it('works the player from the card on the Dashboard, which stays after a pause to play the song again', async () => {
+    setPlayer({ playbackState: { is_playing: true, item: track, device: { name: 'Kitchen' } } });
+    const { rerender } = render(<TabletView />);
+    await flush();
+    const card = () =>
+      within(screen.getByRole('tabpanel', { name: 'Dashboard' })).getByRole('region', { name: 'Now playing' });
+    fireEvent.click(within(card()).getByRole('button', { name: 'Pause' }));
+    expect(player.current.togglePlay).toHaveBeenCalledOnce();
+    fireEvent.click(within(card()).getByRole('button', { name: 'Next' }));
+    expect(player.current.nextTrack).toHaveBeenCalledOnce();
+
+    setPlayer({ playbackState: { is_playing: false, item: track, device: { name: 'Kitchen' } } });
+    rerender(<TabletView />);
+    await flush();
+    expect(within(card()).getByRole('button', { name: 'Play' })).toBeEnabled();
+  });
+
   it('routes player controls to the hook, converting volume to 0..1', async () => {
     setPlayer({
       playbackState: {
@@ -1239,6 +1257,26 @@ describe('TabletView', () => {
         browserDeviceId: 'web-1',
         playbackState: { is_playing: true, item: track, device: { id: 'dev1', name: 'Soundbar' } }
       });
+    });
+
+    it('has a Lights tab only while the Pi has lights to switch', async () => {
+      const lights = vi.spyOn(kioskLights, 'configureLights').mockResolvedValue({ state: 'off', lights: [] });
+      vi.spyOn(kioskLights, 'watchLights').mockReturnValue(vi.fn());
+      const { unmount } = render(<TabletView />);
+      await flush();
+      expect(screen.getAllByRole('tab').map(tab => tab.textContent.trim())).toEqual([
+        'Spotify',
+        'Dashboard',
+        'Settings'
+      ]);
+      unmount();
+
+      const worktop = { id: 'light.kitchen', name: 'Worktop', on: true, brightness: 40, dimmable: true };
+      const light = { ...worktop, colour: null, colourful: false, available: true };
+      lights.mockResolvedValue({ state: 'ready', lights: [light] });
+      render(<TabletView />);
+      await flush();
+      expect(screen.getByRole('tab', { name: 'Lights' })).toBeInTheDocument();
     });
 
     it('keeps the screen sleep picked in Settings for the next start while nobody owns the kiosk', async () => {

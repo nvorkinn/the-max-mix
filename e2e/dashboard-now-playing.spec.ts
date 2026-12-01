@@ -1,8 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { showDashboard } from './dashboard.ts';
 
-// While a song plays, the Dashboard shows it in a card under the clock, clear of the weather, with pause and skip
-// working the player. A pause leaves the card there to play the song again.
+// While a song plays, the Dashboard shows it in a card under the clock, clear of the weather.
 
 const SCREEN = { width: 1280, height: 800 };
 
@@ -38,15 +37,3 @@ test(
     expect(pause.width).toBeGreaterThanOrEqual(36);
   }
 );
-
-test('the card works the player and stays after a pause', async ({ page }) => {
-  const spotify = await showDashboard(page, SCREEN);
-  const card = page.getByRole('tabpanel', { name: 'Dashboard' }).getByRole('region', { name: 'Now playing' });
-
-  await card.getByRole('button', { name: 'Pause' }).click();
-  await expect.poll(() => spotify.commands).toContain('PUT /v1/me/player/pause');
-  await expect(card.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-
-  await card.getByRole('button', { name: 'Next' }).click();
-  await expect.poll(() => spotify.commands.some(command => command.startsWith('POST /v1/me/player/next'))).toBe(true);
-});

@@ -914,19 +914,17 @@ export function silentWav(seconds: number): Buffer {
 
 /**
  * Stands in for countdown-server's NRK podcasts for an owned kiosk (start it with fakeCountdownServer's `hasAccount`):
- * the owner's account (getAccount) with NRK `linked`, `podcasts` as getPodcasts answers them, and each episode's
+ * the owner's account (getAccount) with NRK linked, `podcasts` as getPodcasts answers them, and each episode's
  * playback (getPodcastPlayback): its audio at podkast.nrk.no, which the test answers with `audio`, played from its
  * progress in `podcasts`, and reported at `report`'s cadence. Returns the reports (putPodcastProgress) as they arrive.
  */
 export async function fakePodcasts(
   page: Page,
   {
-    linked = true,
     podcasts = podcastsExample(),
     report = { first_after_s: 5, every_s: 30 },
     audio = silentWav(5)
   }: {
-    linked?: boolean;
     podcasts?: FakePodcasts;
     report?: { first_after_s: number; every_s: number };
     audio?: Buffer;
@@ -936,7 +934,7 @@ export async function fakePodcasts(
   await page.route(`${API}/api/devices/account`, route => {
     const cors = corsFor(route.request().headers()['origin']);
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    const account = { parcel: { linked: false }, spotify: { linked: true }, nrk: { linked } };
+    const account = { parcel: { linked: false }, spotify: { linked: true }, nrk: { linked: true } };
     return route.fulfill({ status: 200, headers: cors, json: account });
   });
   await page.route(`${API}/api/devices/podcasts`, route => {
