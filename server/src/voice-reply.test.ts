@@ -127,6 +127,8 @@ describe('ReplyRecording', () => {
   });
 });
 
+const KITCHEN = { host: '192.168.0.161', playerId: 'RINCON_74CA60A95AE001400', householdId: 'Sonos_abc' };
+
 const activity = (state: VoiceActivity['state']): VoiceActivity => ({ state, heard: null, reply: null });
 
 function voiceReply(settings: string) {
@@ -134,7 +136,7 @@ function voiceReply(settings: string) {
   const playClip = vi.fn(() => Promise.resolve());
   const reply = new VoiceReply({
     readSettings: () => Promise.resolve(settings),
-    roomHost: room => Promise.resolve(room === 'Kitchen' ? '192.168.0.161' : '192.168.0.9'),
+    roomSpeaker: room => Promise.resolve({ ...KITCHEN, host: room === 'Kitchen' ? KITCHEN.host : '192.168.0.9' }),
     playClip,
     baseUrl: () => 'http://192.168.0.222:6330',
     record: () => {
@@ -155,7 +157,7 @@ describe('VoiceReply', () => {
     expect(recorders).toHaveLength(1);
     reply.onActivity(activity('speaking'));
     await vi.waitFor(() => {
-      expect(playClip).toHaveBeenCalledWith('192.168.0.161', `http://192.168.0.222:6330${REPLY_PATH}?n=1`, 25);
+      expect(playClip).toHaveBeenCalledWith(KITCHEN, `http://192.168.0.222:6330${REPLY_PATH}?n=1`, 25);
     });
     expect(recorders).toHaveLength(1);
 

@@ -146,7 +146,7 @@ import type { SoloistRequest, SoloistState } from './soloist.ts';
 import { playClip } from './sonos-clip.ts';
 import { SonosEventHub } from './sonos-events.ts';
 import type { SonosChange } from './sonos-events.ts';
-import { libraryEvents, roomHost } from './sonos-library.ts';
+import { libraryEvents, roomSpeaker } from './sonos-library.ts';
 import { parseRoom, parseSonosRequest, runSonosRequest, sonos, SonosError } from './sonos.ts';
 import type { SonosOperations, SonosRequest } from './sonos.ts';
 import { speakerOutputs, speakerSinks, validChoices, validVolume } from './speakers.ts';
@@ -1203,7 +1203,7 @@ export function serveSpeakers(
   const voice = new VoiceBridge();
   const voiceReply = new VoiceReply({
     readSettings: readVoiceSettings,
-    roomHost,
+    roomSpeaker,
     playClip,
     baseUrl: () => {
       const address = deps.wifi.address();

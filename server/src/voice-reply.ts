@@ -9,10 +9,11 @@ import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { VoiceActivity } from '../../shared/src/voice.ts';
 import { CHANNELS, RATE } from './flac.ts';
+import type { ClipSpeaker } from './sonos-clip.ts';
 import type { Recorder } from './tablet-stream.ts';
 
 /** Linux Voice Assistant's settings (usr/local/lib/the-max-mix/voice-assistant writes them on its first start). */
-export const VOICE_SETTINGS = '/data/voice-assistant/settings.env';
+const VOICE_SETTINGS = '/data/voice-assistant/settings.env';
 /** The sink Linux Voice Assistant plays into (node.name in 50-kiosk-voice.conf). */
 const VOICE_SINK = 'kiosk_voice';
 const PW_RECORD = '/usr/bin/pw-record';
@@ -168,10 +169,10 @@ export class ReplyRecording {
 export interface VoiceReplyDeps {
   /** settings.env's text; rejects when there is none. */
   readSettings: () => Promise<string>;
-  /** The address of the room's speaker on the home network. */
-  roomHost: (room: string) => Promise<string>;
-  /** Has the speaker at `host` play the audio at `url` as a clip at `volume`. */
-  playClip: (host: string, url: string, volume: number) => Promise<void>;
+  /** The room's own speaker. */
+  roomSpeaker: (room: string) => Promise<ClipSpeaker>;
+  /** Has `speaker` play the audio at `url` as a clip at `volume`. */
+  playClip: (speaker: ClipSpeaker, url: string, volume: number) => Promise<void>;
   /** Where speakers fetch REPLY_PATH from (the tablet's stream server), or null while the Pi has no address. */
   baseUrl: () => string | null;
   record?: StartRecorder;
@@ -243,7 +244,7 @@ export class VoiceReply {
       }
       this.count += 1;
       await this.deps.playClip(
-        await this.deps.roomHost(settings.room),
+        await this.deps.roomSpeaker(settings.room),
         `${base}${REPLY_PATH}?n=${this.count}`,
         settings.volume
       );
