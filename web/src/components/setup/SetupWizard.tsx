@@ -8,13 +8,12 @@ import {
   deviceCredentials,
   deviceSecret,
   finishSetup,
-  forgetSetupVerifier,
   pairingPageUrl,
   pairingToken
 } from '../../countdown/registration';
 import { countdownServer } from '../../countdown/server';
 import { usePhonePairing } from '../../hooks/usePhonePairing';
-import { usePhoneSignIn, useSetupSignIn } from '../../hooks/usePhoneSignIn';
+import { useSetupSignIn } from '../../hooks/usePhoneSignIn';
 import { useScreenSleep } from '../../hooks/useScreenSleep';
 import { useSetupStatus } from '../../hooks/useSetupStatus';
 import { useSoloistKey } from '../../hooks/useSoloistKey';
@@ -102,27 +101,11 @@ function useSetupAddress(): string | null {
   return address;
 }
 
-const signedIn = () => {
-  // The first person is signed in, so the verifier kept for it since the kiosk registered has done its work.
-  forgetSetupVerifier();
-  reloadPage();
-};
-
 /**
- * On a server that doesn't follow the setup: starts the Spotify sign-in that the owner's phone is sent on to once the
- * kiosk is theirs (countdown-server's /device/setup), and finishes it here when the phone is back. Its own QR code
- * isn't shown: the setup code covers it.
+ * Finishes the sign-in the server made for the phone from the challenge the kiosk reported (useSetupSignIn), once the
+ * setup's status names it.
  */
-function SpotifySignIn() {
-  usePhoneSignIn(signedIn);
-  return null;
-}
-
-/**
- * On a server that follows the setup: finishes the sign-in the server made for the phone from the challenge the kiosk
- * reported (useSetupSignIn), once the setup's status names it.
- */
-function FollowedSignIn({ signIn }: Readonly<{ signIn: ServerSignIn | undefined }>) {
+function SpotifySignIn({ signIn }: Readonly<{ signIn: ServerSignIn | undefined }>) {
   useSetupSignIn(signIn, reloadPage);
   return null;
 }
@@ -366,10 +349,6 @@ function Presence({
  * and the kiosk finishes it with the verifier it kept (useSetupSignIn), then asks for the person's Soloist key code,
  * which is what moves the step on. Wi-Fi stays the kiosk's own business, as the phone has no part in it.
  *
- * A server that doesn't follow setups (one from before it did) leaves the kiosk to go by what it knows itself, as it
- * always did: it starts the Spotify sign-in, ticks each chapter as it lands, and says that Soloist is set up before
- * Presence opens at Continue. There is then no Location chapter: the owner sets that in Settings.
- *
  * Pairing and signing in reload the page, so every chapter's state is read from what the kiosk keeps and what the
  * server says. Done marks the setup finished and opens the app.
  */
@@ -427,27 +406,16 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   const [soloistSignedIn, setSoloistSignedIn] = useState(false);
   const soloist = useSoloistSignIn(key === 'saved' && !soloistSignedIn);
   if (!soloistSignedIn && soloist.isSignedIn === true) setSoloistSignedIn(true);
-  // Soloist was seen being set up here (its key still to come, or it still to be signed in), not found done already:
-  // then the chapter says that it is done, and goes on to Presence at Continue, not under the phone in their hand.
-  const [soloistWaited, setSoloistWaited] = useState(false);
-  const isSoloistWaiting =
-    (key !== 'saved' && key !== 'unavailable') || (key === 'saved' && soloist.isSignedIn === false);
-  if (!soloistWaited && isSoloistWaiting) setSoloistWaited(true);
-  const [soloistAcknowledged, setSoloistAcknowledged] = useState(false);
-  const isSoloistSet = key === 'saved' && soloistSignedIn;
-  const isSayingSoloistSet = isSoloistSet && soloistWaited && !soloistAcknowledged;
   const [phonePaired, setPhonePaired] = useState(person !== undefined && person.phoneAddress !== '');
   const markPaired = useCallback(() => setPhonePaired(true), []);
   const address = useSetupAddress();
 
   // Where the setup stands on the server, which the owner's phone shows too. Before anyone owns the kiosk both are on
-  // Account, whatever the server follows, so the kiosk's own word is enough until then.
+  // Account, whatever the server says, so the kiosk's own word is enough until then.
   const { status, report } = useSetupStatus(wifiDone);
-  const isFollowed = status !== undefined && status !== null;
   const step = registered ? status?.step : undefined;
-  // Owned, and the server hasn't yet said whether it follows the setup: nothing to show but that the kiosk is waiting.
+  // Owned, and the server hasn't yet said where the setup stands: nothing to show but that the kiosk is waiting.
   const isAsking = registered && status === undefined;
-  const chapters = status === null ? CHAPTERS.filter(chapter => chapter !== 'location') : CHAPTERS;
 
   let current: Chapter;
   let done: Record<Chapter, boolean>;
@@ -466,16 +434,11 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
     current = wifiDone ? STEP_CHAPTERS[step] : 'wifi';
     needsNetwork = step !== 'presence' && step !== 'done';
   } else {
-    done = {
-      wifi: wifiDone,
-      account: registered,
-      spotify: person !== undefined,
-      soloist: isSoloistSet && !isSayingSoloistSet,
-      location: true,
-      presence: phonePaired
-    };
-    current = chapters.find(chapter => !done[chapter]) ?? 'presence';
-    needsNetwork = isAsking || !(done.account && done.spotify && done.soloist);
+    // Nobody owns the kiosk yet, or the server hasn't said where the setup stands: the kiosk goes by its own word,
+    // Wi-Fi then Account, and waits on the chapter after them once it is owned.
+    done = { wifi: wifiDone, account: registered, spotify: false, soloist: false, location: false, presence: false };
+    current = CHAPTERS.find(chapter => !done[chapter]) ?? 'wifi';
+    needsNetwork = true;
   }
   // Everything before Presence happens over the network. Off it, the chapters would wait for ever, so setup goes back
   // to the Wi-Fi chapter, and picks up where it was once the kiosk is on a network again. Presence needs none.
@@ -485,17 +448,17 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   }
   useRegistration(wifiDone && !registered, reloadPage);
 
-  // What only the kiosk knows of its setup, told to a server that follows it as each thing comes to be so.
+  // What only the kiosk knows of its setup, told to the server as each thing comes to be so.
   const soloistDevice = soloist.deviceName ? soloist.deviceName.slice(0, 64) : undefined;
   useEffect(() => {
-    if (!isFollowed || !registered) return;
+    if (!registered) return;
     const facts = {
       ...(soloistDevice && { soloist_device: soloistDevice }),
       ...(soloistSignedIn && { soloist_signed_in: true }),
       ...(phonePaired && { phone_paired: true })
     };
     if (Object.keys(facts).length > 0) void report(facts);
-  }, [isFollowed, registered, soloistDevice, soloistSignedIn, phonePaired, report]);
+  }, [registered, soloistDevice, soloistSignedIn, phonePaired, report]);
 
   // Location was saved, or skipped, on the phone: the kiosk gets its config again, so the app opens with the postcode,
   // the weather's place and the stops that were chosen.
@@ -509,9 +472,7 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
     takePhoneToPair();
     finishSetup();
     // The server is told, so the phone says so too; Done opens the app whether or not it hears.
-    if (isFollowed) {
-      await Promise.race([report({ finished: true }), new Promise(resolve => setTimeout(resolve, FINISH_REPORT_MS))]);
-    }
+    await Promise.race([report({ finished: true }), new Promise(resolve => setTimeout(resolve, FINISH_REPORT_MS))]);
     onFinished();
   };
   const onDone = () => void finish();
@@ -542,27 +503,7 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   } else if (current === 'presence') {
     // Nobody is signed in on this kiosk to pair a phone for (its storage was cleared since): there is only Done left.
     page = <Complete person={undefined} onDone={onDone} />;
-  } else if (current === 'soloist' && step === undefined && isSayingSoloistSet) {
-    page = (
-      <div className="setup-wizard-center">
-        <div className="wifi-join-progress">
-          <span className="wifi-join-progress-mark">
-            <Check aria-hidden="true" />
-          </span>
-          <p className="wifi-join-progress-line" role="status">
-            {t('setup.soloist_set')}
-          </p>
-          <button
-            type="button"
-            className="button search-dialog-confirm wifi-join-progress-button"
-            onClick={() => setSoloistAcknowledged(true)}
-          >
-            {t('common.continue')}
-          </button>
-        </div>
-      </div>
-    );
-  } else if (current === 'soloist' && (step === 'soloist_sign_in' || (step === undefined && key === 'saved'))) {
+  } else if (current === 'soloist' && step === 'soloist_sign_in') {
     page = <SpotifyPick device={soloist.isSignedIn === false ? (soloist.deviceName ?? KIOSK_NAME) : null} />;
   } else if (current === 'account') {
     page = (
@@ -578,7 +519,7 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   } else {
     page = (
       <>
-        {current === 'spotify' && (step ? <FollowedSignIn signIn={status?.spotify_sign_in} /> : <SpotifySignIn />)}
+        {current === 'spotify' && <SpotifySignIn signIn={status?.spotify_sign_in} />}
         <OnPhone lead={t(current === 'soloist' ? 'setup.soloist' : 'setup.spotify_on_phone')} address={address} />
       </>
     );
@@ -622,7 +563,7 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
             <span className="setup-wizard-name">{BRAND_NAME}.</span>
           </div>
           <ol className="settings-nav-list">
-            {chapters.map(chapter => (
+            {CHAPTERS.map(chapter => (
               <li
                 key={chapter}
                 aria-current={chapter === current ? 'step' : undefined}

@@ -706,10 +706,6 @@ export const STRINGS = {
     en: 'Lost the page on your phone? Show the code again',
     nb: 'Mistet siden på telefonen? Vis koden igjen'
   },
-  'setup.soloist_set': {
-    en: 'Soloist is set up and signed in to Spotify.',
-    nb: 'Soloist er satt opp og logget inn på Spotify.'
-  },
   'setup.pick_in_spotify': {
     en: 'The tablet now needs to sign in to Spotify for the first time. Open Spotify on your phone and pick {device} in the device list.',
     nb: 'Nettbrettet må nå logge inn på Spotify for første gang. Åpne Spotify på telefonen og velg {device} i enhetslisten.'
