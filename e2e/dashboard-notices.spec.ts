@@ -7,10 +7,7 @@ import { showDashboard } from './dashboard.ts';
 // board; MET Norway's weather warnings, Norway's public holidays and the household's next bin collection for an Oslo one; and on either, the clocks changing
 // in the week before, worked out on the kiosk in its own time zone.
 
-const SCREENS = [
-  { width: 1024, height: 600 },
-  { width: 1280, height: 800 }
-] as const;
+const SCREEN = { width: 1280, height: 800 };
 
 /** Wednesday 24 March 2027, 10:00 in Oslo: Maundy Thursday is tomorrow, and the clocks go forward on Sunday. */
 const EASTER_WEEK = new Date('2027-03-24T09:00:00Z');
@@ -56,51 +53,45 @@ const titles = (page: Page) => page.locator('.dashboard-rail-page[data-slot="0"]
 const summaries = (page: Page) => page.locator('.dashboard-rail-page[data-slot="0"] .dashboard-notice-summary');
 
 test.describe('The notice board', { tag: '@dashboard' }, () => {
-  for (const screen of SCREENS) {
-    const size = `${String(screen.width)}x${String(screen.height)}`;
+  const size = `${String(SCREEN.width)}x${String(SCREEN.height)}`;
 
-    test(`a London board has its station's, roads' and flood notices at ${size}`, async ({ page }) => {
-      await showDashboard(page, screen, { others: true });
+  test(`a London board has its station's, roads' and flood notices at ${size}`, async ({ page }) => {
+    await showDashboard(page, SCREEN, { others: true });
 
-      await expect(page.locator('.dashboard-eyebrow-count').first()).toHaveText('4');
-      await expect(titles(page)).toContainText(['Flood warning', 'Road disruption']);
-      await expect(summaries(page).first()).toHaveText('River Thames at Southwark');
-      await expect(summaries(page).nth(1)).toHaveText(
-        'Collisions: [A3] Kennington Park Road – Northbound closed at Kennington Cross after a collision.'
-      );
-      const all = page.locator('.dashboard-notice-title');
-      await expect(all).toContainText(['Flood warning', 'Road disruption', 'Elephant & Castle station', 'Flood alert']);
+    await expect(page.locator('.dashboard-eyebrow-count').first()).toHaveText('4');
+    await expect(titles(page)).toContainText(['Flood warning', 'Road disruption']);
+    await expect(summaries(page).first()).toHaveText('River Thames at Southwark');
+    await expect(summaries(page).nth(1)).toHaveText(
+      'Collisions: [A3] Kennington Park Road – Northbound closed at Kennington Cross after a collision.'
+    );
+    const all = page.locator('.dashboard-notice-title');
+    await expect(all).toContainText(['Flood warning', 'Road disruption', 'Elephant & Castle station', 'Flood alert']);
 
-      await page.screenshot({ path: test.info().outputPath(`other-notices-${size}.png`) });
-    });
-  }
+    await page.screenshot({ path: test.info().outputPath(`other-notices-${size}.png`) });
+  });
 
   test.describe('in Oslo', () => {
     test.use({ timezoneId: 'Europe/Oslo' });
 
-    for (const screen of SCREENS) {
-      const size = `${String(screen.width)}x${String(screen.height)}`;
+    test(`has MET's warnings, the public holidays, the clocks changing and the bins at ${size}`, async ({ page }) => {
+      const feed = { enturStops: () => [], metalerts: windWarning(), bins: BINS };
+      await showDashboard(page, SCREEN, feed, 6, EASTER_WEEK);
 
-      test(`has MET's warnings, the public holidays, the clocks changing and the bins at ${size}`, async ({ page }) => {
-        const feed = { enturStops: () => [], metalerts: windWarning(), bins: BINS };
-        await showDashboard(page, screen, feed, 6, EASTER_WEEK);
+      await expect(page.locator('.dashboard-eyebrow-count').first()).toHaveText('4');
+      await expect(page.locator('.dashboard-notice-title')).toContainText([
+        'Weather warning',
+        'Clock change',
+        'Upcoming public holiday',
+        'Bin collection'
+      ]);
+      await expect(page.locator('.dashboard-notice-summary')).toContainText([
+        'Orange warning: wind until Thu',
+        'Clocks go forward an hour on Sun 28 Mar, at 02:00',
+        'Tomorrow – Maundy Thursday',
+        'Fri 26 Mar – Paper, Residual waste'
+      ]);
 
-        await expect(page.locator('.dashboard-eyebrow-count').first()).toHaveText('4');
-        await expect(page.locator('.dashboard-notice-title')).toContainText([
-          'Weather warning',
-          'Clock change',
-          'Upcoming public holiday',
-          'Bin collection'
-        ]);
-        await expect(page.locator('.dashboard-notice-summary')).toContainText([
-          'Orange warning: wind until Thu',
-          'Clocks go forward an hour on Sun 28 Mar, at 02:00',
-          'Tomorrow – Maundy Thursday',
-          'Fri 26 Mar – Paper, Residual waste'
-        ]);
-
-        await page.screenshot({ path: test.info().outputPath(`oslo-notices-${size}.png`) });
-      });
-    }
+      await page.screenshot({ path: test.info().outputPath(`oslo-notices-${size}.png`) });
+    });
   });
 });

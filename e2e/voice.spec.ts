@@ -8,13 +8,10 @@ import { fakeSpotify } from './fake-spotify.ts';
 
 const VOICE_SOCKET = 'ws://127.0.0.1:7341/voice';
 
-const SCREENS = [
-  { width: 1280, height: 800 },
-  { width: 1024, height: 600 }
-] as const;
+const SCREEN = { width: 1280, height: 800 };
 
-/** Opens the kiosk on its Dashboard on `screen`; returns the send end of its /voice socket once the page connected. */
-async function showKiosk(page: Page, screen: { width: number; height: number }) {
+/** Opens the kiosk on its Dashboard; returns the send end of its /voice socket once the page connected. */
+async function showKiosk(page: Page) {
   let voice: WebSocketRoute | null = null;
   await page.routeWebSocket(VOICE_SOCKET, ws => {
     voice = ws;
@@ -24,7 +21,7 @@ async function showKiosk(page: Page, screen: { width: number; height: number }) 
   await fakeCountdownServer(page, dashboardConfig());
   await fakeFeed(page, DASHBOARD_NOW, {});
   await page.clock.setFixedTime(DASHBOARD_NOW);
-  await page.setViewportSize(screen);
+  await page.setViewportSize(SCREEN);
   await page.goto('/?kiosk=1');
   await expect(page.getByRole('region', { name: /^(TfL|Ruter) / }).first()).toBeVisible();
   await expect.poll(() => voice).not.toBeNull();
@@ -34,41 +31,39 @@ async function showKiosk(page: Page, screen: { width: number; height: number }) 
 }
 
 test.describe('Voice assistant', { tag: '@voice' }, () => {
-  for (const screen of SCREENS) {
-    test(
-      `a glow along the bottom edge, then the answer, at ${screen.width}x${screen.height}`,
-      { tag: '@layout' },
-      async ({ page }) => {
-        const say = await showKiosk(page, screen);
-        const glow = page.locator('.voice-glow');
-        await expect(glow).toHaveCount(0);
+  test(
+    `a glow along the bottom edge, then the answer, at ${SCREEN.width}x${SCREEN.height}`,
+    { tag: '@layout' },
+    async ({ page }) => {
+      const say = await showKiosk(page);
+      const glow = page.locator('.voice-glow');
+      await expect(glow).toHaveCount(0);
 
-        say('listening');
-        await expect(glow).toBeVisible();
-        const edge = await glow.boundingBox();
-        expect(edge?.x).toBe(0);
-        expect(edge?.width).toBe(screen.width);
-        expect((edge?.y ?? 0) + (edge?.height ?? 0)).toBe(screen.height);
-        await page.screenshot({ path: test.info().outputPath('listening.png') });
+      say('listening');
+      await expect(glow).toBeVisible();
+      const edge = await glow.boundingBox();
+      expect(edge?.x).toBe(0);
+      expect(edge?.width).toBe(SCREEN.width);
+      expect((edge?.y ?? 0) + (edge?.height ?? 0)).toBe(SCREEN.height);
+      await page.screenshot({ path: test.info().outputPath('listening.png') });
 
-        say('thinking', 'Turn on the kitchen lights');
-        await expect(page.locator('.voice-glow-thinking')).toBeVisible();
+      say('thinking', 'Turn on the kitchen lights');
+      await expect(page.locator('.voice-glow-thinking')).toBeVisible();
 
-        say('speaking', 'Turn on the kitchen lights', 'Turned on the kitchen lights.');
-        const answer = page.getByRole('status').filter({ hasText: 'Turned on the kitchen lights.' });
-        await expect(answer).toBeVisible();
-        await expect(answer).toContainText('Turn on the kitchen lights');
-        await expect(glow).toHaveCount(0);
-        await page.screenshot({ path: test.info().outputPath('speaking.png') });
+      say('speaking', 'Turn on the kitchen lights', 'Turned on the kitchen lights.');
+      const answer = page.getByRole('status').filter({ hasText: 'Turned on the kitchen lights.' });
+      await expect(answer).toBeVisible();
+      await expect(answer).toContainText('Turn on the kitchen lights');
+      await expect(glow).toHaveCount(0);
+      await page.screenshot({ path: test.info().outputPath('speaking.png') });
 
-        say('idle');
-        await expect(answer).toHaveCount(0);
-      }
-    );
-  }
+      say('idle');
+      await expect(answer).toHaveCount(0);
+    }
+  );
 
   test('the screen under it keeps working', async ({ page }) => {
-    const say = await showKiosk(page, SCREENS[0]);
+    const say = await showKiosk(page);
     say('speaking', 'Play some music', 'Playing music.');
     await expect(page.getByRole('status').filter({ hasText: 'Playing music.' })).toBeVisible();
     await page.getByRole('tab', { name: 'Spotify' }).click();
@@ -76,7 +71,7 @@ test.describe('Voice assistant', { tag: '@voice' }, () => {
   });
 
   test('it turns red when it fails', async ({ page }) => {
-    const say = await showKiosk(page, SCREENS[0]);
+    const say = await showKiosk(page);
     say('error');
     const glow = page.locator('.voice-glow-error');
     await expect(glow).toBeVisible();

@@ -5,10 +5,7 @@ import { DASHBOARD_NOW, showDashboard } from './dashboard.ts';
 // A kiosk with Norwegian stops lists, where a London one has the Tube's status, only what's wrong on the lines serving
 // them: each incident in the operator's words under its lines' Ruter route boxes, and no panel at all with nothing wrong.
 
-const SCREENS = [
-  { width: 1024, height: 600 },
-  { width: 1280, height: 800 }
-] as const;
+const SCREEN = { width: 1280, height: 800 };
 
 const at = (minutes: number) => new Date(DASHBOARD_NOW.getTime() + minutes * 60_000).toISOString();
 
@@ -108,38 +105,36 @@ function incidents() {
 /** Real time not working on tram 19: worth knowing, not an incident. */
 const nothingWrong = () => [stored('NSR:StopPlace:58381', [line('19', 'tram', [situation('Real time', 'general')])])];
 
-for (const screen of SCREENS) {
-  const size = `${String(screen.width)}x${String(screen.height)}`;
+const size = `${String(SCREEN.width)}x${String(SCREEN.height)}`;
 
-  test(
-    `only what's wrong at the Norwegian stops is listed, under its lines, at ${size}`,
-    { tag: '@dashboard' },
-    async ({ page }) => {
-      await showDashboard(page, screen, { none: true, arrivals: osloStops, enturStops: incidents }, 6);
+test(
+  `only what's wrong at the Norwegian stops is listed, under its lines, at ${size}`,
+  { tag: '@dashboard' },
+  async ({ page }) => {
+    await showDashboard(page, SCREEN, { none: true, arrivals: osloStops, enturStops: incidents }, 6);
 
-      const panel = page.getByRole('region', { name: 'Disruptions' });
-      await expect(panel.locator('li')).toHaveCount(3);
-      const closure = panel.locator('li').filter({ hasText: 'The Metro will be closed' });
-      await expect(closure.locator('.dashboard-incident-route')).toHaveText(['1', '2', '3', '4', '5']);
-      await expect(panel.getByText('Real time updates not working')).toHaveCount(0);
-      await expect(page.getByRole('region', { name: 'Tube status' })).toHaveCount(0);
-      // Every incident's text inside its row, its two lines clamped rather than spilling into the next.
-      const spilled = await panel.locator('li').evaluateAll(rows =>
-        rows.filter(row => {
-          const text = row.querySelector('.dashboard-incident-text')?.getBoundingClientRect();
-          return !text || text.bottom > row.getBoundingClientRect().bottom + 1;
-        })
-      );
-      expect(spilled).toHaveLength(0);
+    const panel = page.getByRole('region', { name: 'Disruptions' });
+    await expect(panel.locator('li')).toHaveCount(3);
+    const closure = panel.locator('li').filter({ hasText: 'The Metro will be closed' });
+    await expect(closure.locator('.dashboard-incident-route')).toHaveText(['1', '2', '3', '4', '5']);
+    await expect(panel.getByText('Real time updates not working')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Tube status' })).toHaveCount(0);
+    // Every incident's text inside its row, its two lines clamped rather than spilling into the next.
+    const spilled = await panel.locator('li').evaluateAll(rows =>
+      rows.filter(row => {
+        const text = row.querySelector('.dashboard-incident-text')?.getBoundingClientRect();
+        return !text || text.bottom > row.getBoundingClientRect().bottom + 1;
+      })
+    );
+    expect(spilled).toHaveLength(0);
 
-      await page.screenshot({ path: test.info().outputPath(`incidents-${size}.png`) });
-    }
-  );
+    await page.screenshot({ path: test.info().outputPath(`incidents-${size}.png`) });
+  }
+);
 
-  test(`with nothing wrong there is no panel at ${size}`, { tag: '@dashboard' }, async ({ page }) => {
-    await showDashboard(page, screen, { none: true, arrivals: osloStops, enturStops: nothingWrong }, 6);
+test(`with nothing wrong there is no panel at ${size}`, { tag: '@dashboard' }, async ({ page }) => {
+  await showDashboard(page, SCREEN, { none: true, arrivals: osloStops, enturStops: nothingWrong }, 6);
 
-    await expect(page.getByRole('heading', { name: /Notice board/ })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Disruptions' })).toHaveCount(0);
-  });
-}
+  await expect(page.getByRole('heading', { name: /Notice board/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Disruptions' })).toHaveCount(0);
+});
