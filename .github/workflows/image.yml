@@ -20,9 +20,11 @@ on:
 permissions:
   contents: read
 
+# One build per branch at a time. A new commit on a pull request cancels the build for the one before it; a build on main
+# is never cancelled once it has started (a newer push to main still replaces one that is waiting its turn).
 concurrency:
   group: image-${{ github.event_name == 'delete' && github.event.ref || github.head_ref || github.ref_name }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plan:
