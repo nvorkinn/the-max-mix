@@ -71,6 +71,20 @@ const spotifyStream = (id: number, clientId: number) => ({
   }
 });
 
+// Linux Voice Assistant's mpv streams, named by its unit's PULSE_PROP_OVERRIDE.
+const voiceAssistantStream = (id: number, mediaClass: string) => ({
+  id,
+  type: 'PipeWire:Interface:Node',
+  info: {
+    props: {
+      'node.name': 'mpv',
+      'media.class': mediaClass,
+      'application.name': 'Linux Voice Assistant',
+      'application.process.binary': 'python3.13'
+    }
+  }
+});
+
 describe('parseDump', () => {
   it('reads the players and the default sink', () => {
     expect(playersOf(GRAPH).map(node => node.id)).toEqual([70]);
@@ -114,19 +128,9 @@ describe('parseDump', () => {
 
   it("counts Linux Voice Assistant's answers as a player, by the name its unit gives its streams", () => {
     // mpv's own name is "mpv", which stays someone else's; the microphone's input stream is not a player.
-    const stream = (id: number, mediaClass: string) => ({
-      id,
-      type: 'PipeWire:Interface:Node',
-      info: {
-        props: {
-          'node.name': 'mpv',
-          'media.class': mediaClass,
-          'application.name': 'Linux Voice Assistant',
-          'application.process.binary': 'python3.13'
-        }
-      }
-    });
-    const graph = parseDump(dump([stream(130, 'Stream/Output/Audio'), stream(131, 'Stream/Input/Audio')]));
+    const graph = parseDump(
+      dump([voiceAssistantStream(130, 'Stream/Output/Audio'), voiceAssistantStream(131, 'Stream/Input/Audio')])
+    );
     expect(playersOf(graph).map(node => node.id)).toEqual([70, 130]);
   });
 
