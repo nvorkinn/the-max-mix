@@ -79,6 +79,8 @@
 //                           {"channel", "current", "installed", "failed", "busy", "result", "latest"}
 //   GET  /health            {"heartbeatAgeMs"}: how long ago the app last sent a heartbeat, or null; for kiosk-health
 //   WS   /soloist           Spotify Soloist's events, and the app's commands to it (soloist-socket.ts)
+//   WS   /voice             what the voice assistant is doing: {"type": "voice", "state", "heard", "reply"}, on
+//                           connecting and after every change (voice-socket.ts, shared/src/voice.ts)
 //   Home Assistant's lights (lights.ts), the ones the kiosk's config allows; the app's origin only:
 //   POST /lights/config     {"server", "secret"}   read the kiosk's config from countdown-server for its lights: 200, the
 //                           status: {"state": "off" | "signed-out" | "connecting" | "ready" | "unreachable",
@@ -153,6 +155,7 @@ import type { TimezoneResult } from './timezone.ts';
 import { attachUpdateSocket } from './update-socket.ts';
 import type { Update } from './update-socket.ts';
 import { runUpdate } from './update.ts';
+import { VOICE_PATH, VoiceBridge } from './voice-socket.ts';
 import { chromiumPid, CHECK_MS, monotonicNow, stopChromium, Watchdog } from './watchdog.ts';
 
 const SPEAKERS_PORT = 7341;
@@ -1267,9 +1270,13 @@ export function serveSpeakers(
   });
   const server = createServer((request, response) => void handler(request, response));
   const soloist = new SoloistBridge();
+  const voice = new VoiceBridge();
   attachUpdateSocket(server, origin, runAnUpdate, {
     [SOLOIST_PATH]: connection => {
       soloist.add(connection);
+    },
+    [VOICE_PATH]: connection => {
+      voice.add(connection);
     }
   });
   return server.listen(SPEAKERS_PORT, '127.0.0.1');
