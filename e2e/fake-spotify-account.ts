@@ -75,3 +75,20 @@ export function fakeAccount(artUrl = UNSPLASH) {
   ];
   return { playback, queue, playlists, recentlyPlayed };
 }
+
+/**
+ * What Spotify's search finds in the account for `query`: the queued songs and the playlists whose names hold it, each
+ * song on an album of its own, and among the playlists a null, as Spotify sends.
+ */
+export function searchAnswer(
+  { queue, playlists }: Pick<ReturnType<typeof fakeAccount>, 'queue' | 'playlists'>,
+  query: string
+) {
+  const wanted = query.toLowerCase();
+  const songs = queue.filter(({ name = '' }) => name.toLowerCase().includes(wanted));
+  return {
+    tracks: { items: songs.map(song => ({ ...song, album: { ...song.album, uri: `spotify:album:${song.id}` } })) },
+    albums: { items: [] },
+    playlists: { items: [null, ...playlists.filter(({ name }) => name.toLowerCase().includes(wanted))] }
+  };
+}

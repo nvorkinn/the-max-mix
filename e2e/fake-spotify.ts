@@ -3,7 +3,7 @@ import { getClientId } from '../web/src/spotify/settings.ts';
 import type { SpotifyDevice, Track } from '../web/src/types.ts';
 import { KIOSK_SERVICE } from '../web/src/utils/kioskService.ts';
 import { fakeCountdownServer } from './fake-countdown.ts';
-import { fakeAccount, PIXEL_GIF, track } from './fake-spotify-account.ts';
+import { fakeAccount, PIXEL_GIF, searchAnswer, track } from './fake-spotify-account.ts';
 
 /** An opaque black 1x1 GIF that stands in for every album cover and playlist image in the tests. */
 export const PIXEL = Buffer.from(PIXEL_GIF, 'base64');
@@ -72,18 +72,7 @@ export async function fakeSpotify(page: Page) {
         return route.fulfill({ json: { items: playlists } });
       }
       case 'GET /v1/search': {
-        // Finds the queued songs and the playlists whose names hold the words searched for; each song is on one album.
-        const wanted = (url.searchParams.get('q') ?? '').toLowerCase();
-        const songs = queue.filter(({ name = '' }) => name.toLowerCase().includes(wanted));
-        return route.fulfill({
-          json: {
-            tracks: {
-              items: songs.map(song => ({ ...song, album: { ...song.album, uri: `spotify:album:${song.id}` } }))
-            },
-            albums: { items: [] },
-            playlists: { items: [null, ...playlists.filter(({ name }) => name.toLowerCase().includes(wanted))] }
-          }
-        });
+        return route.fulfill({ json: searchAnswer({ queue, playlists }, url.searchParams.get('q') ?? '') });
       }
       case 'GET /v1/me/player/recently-played': {
         return route.fulfill({ json: { items: recentlyPlayed } });

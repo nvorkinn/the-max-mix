@@ -17,6 +17,7 @@ describe('main', () => {
 
   afterEach(() => {
     document.body.replaceChildren();
+    document.head.querySelector('meta[name="kiosk-name"]')?.remove();
   });
 
   it('renders the app', async () => {
@@ -27,6 +28,12 @@ describe('main', () => {
   it('titles the window THE MAX MIX on a kiosk without a name of its own', async () => {
     await import('./main');
     expect(document.title).toBe('THE MAX MIX');
+  });
+
+  it("titles the window by a friend's kiosk's own name, in capitals, from the page the Pi serves", async () => {
+    document.head.insertAdjacentHTML('beforeend', '<meta name="kiosk-name" content="Empire State of Mix" />');
+    await import('./main');
+    expect(document.title).toBe('EMPIRE STATE OF MIX');
   });
 
   it('leaves zoom to the browser', () => {

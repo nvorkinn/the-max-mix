@@ -6,7 +6,7 @@ import { SAFE_START_VOLUME } from '../audio/safeVolume';
 import { tabletChoice } from '../speakers/selection';
 import type { SpeakerChoice } from '../speakers/selection';
 import type { SpeakerSelection } from '../speakers/useSpeakerSelection';
-import { SpotifyRoom } from '../test/visual';
+import { expectTouchTargets, SpotifyRoom } from '../test/visual';
 import { basePalette } from '../utils/themeColour';
 import AlbumArtPlayer from './AlbumArtPlayer';
 import SpeakersView from './SpeakersView';
@@ -75,6 +75,11 @@ describe('SpeakersView', () => {
   it('ticks the Spotify Connect speaker that plays', async () => {
     const screen = await speakers(selection({ family: 'connect', id: 'test-speaker' }, {}), false);
     await expect.element(screen.getByRole('checkbox', { name: 'Test speaker' })).toBeChecked();
+    // In the photo tabs' near-white, with every control big enough for a finger.
+    const view = screen.container.querySelector('.speakers-view');
+    if (!view) throw new Error('No Speakers view');
+    expect(getComputedStyle(view).color).toBe('rgb(245, 246, 255)');
+    expectTouchTargets(view);
     await expect(screen.container).toMatchScreenshot('speakers-view');
   });
 
