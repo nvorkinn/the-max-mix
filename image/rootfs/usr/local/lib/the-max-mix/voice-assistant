@@ -32,7 +32,7 @@ if [[ ! -f $settings ]]; then
   printf '%s\n' \
     '# Linux Voice Assistant (linux-voice-assistant.service). A change counts from its next start.' \
     "LVA_NAME=$name" \
-    'LVA_WAKE_WORD=okay_nabu' \
+    'LVA_WAKE_WORD=hey_home_assistant' \
     'LVA_MIC=' > "$settings.new"
   mv "$settings.new" "$settings"
 fi
@@ -62,7 +62,7 @@ export PYTHONPATH=/opt/linux-voice-assistant/site-packages
 exec /usr/bin/python3 -m linux_voice_assistant \
   --name "${name:-$(hostname)}" \
   --audio-input-device "$mic" \
-  --wake-model "${wake_word:-okay_nabu}" \
+  --wake-model "${wake_word:-hey_home_assistant}" \
   --preferences-file "$dir/preferences.json" \
   --download-dir "$dir/downloads" \
   --peripheral-host 127.0.0.1 \

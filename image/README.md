@@ -62,7 +62,7 @@ the app. Everything it keeps is in `/data/voice-assistant`, so it outlives every
 | `downloads/`       | Wake words Home Assistant had it download                                                                                                                  |
 
 The first start writes `settings.env` with the kiosk's own name (`KIOSK_NAME`, else a friend's kiosk's name, else the
-host name) and `okay_nabu`. A change counts from the next start: `sudo systemctl --user -M kiosk@ restart
+host name) and `hey_home_assistant`. A change counts from the next start: `sudo systemctl --user -M kiosk@ restart
 linux-voice-assistant`. A factory reset wipes the folder.
 
 ## The Pi's own settings
