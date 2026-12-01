@@ -93,6 +93,18 @@ describe('SettingsPanel', () => {
     expect(within(facts).queryByText('Software')).not.toBeInTheDocument();
   });
 
+  it("offers none of the kiosk's own controls off the kiosk, and opens the debug console from About", async () => {
+    history.replaceState(null, '', '/?kiosk=0');
+    const onOpenDebug = vi.fn();
+    const update = { checkNow: vi.fn() } as unknown as KioskUpdate;
+    render(<SettingsPanel {...base} initialSection="about" kioskUpdate={update} onOpenDebug={onOpenDebug} />);
+    for (const name of ['Restart kiosk', 'Reboot Pi', 'Check for updates']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Debug console' }));
+    expect(onOpenDebug).toHaveBeenCalledOnce();
+  });
+
   it("shows the Pi's IP address on the kiosk's About page", async () => {
     history.replaceState(null, '', '/?kiosk=1');
     vi.stubGlobal(
@@ -430,6 +442,23 @@ describe('SettingsPanel', () => {
       expect(within(choices).getByRole('button', { name: '5 min' })).toHaveAttribute('aria-pressed', 'true');
       await userEvent.click(within(choices).getByRole('button', { name: 'Never' }));
       expect(onScreenSleepChange).toHaveBeenCalledWith(0);
+    });
+
+    it('opens each of its pages from the navigation', async () => {
+      render(<SettingsPanel {...base} screenSleep={5} onScreenSleepChange={vi.fn()} />);
+      const nav = screen.getByRole('navigation', { name: 'Settings' });
+      const pages = ['Wi-Fi', 'Screen', 'Appearance', 'Spotify', 'About'];
+      expect(
+        within(nav)
+          .getAllByRole('button')
+          .map(button => button.textContent)
+      ).toEqual(pages);
+      for (const page of pages) {
+        // eslint-disable-next-line no-await-in-loop -- one page after another
+        await userEvent.click(within(nav).getByRole('button', { name: page }));
+        expect(within(nav).getByRole('button', { name: page })).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByRole('region', { name: page })).toBeInTheDocument();
+      }
     });
 
     it('keeps the screen settings off General once someone owns the kiosk, and shows brightness with a backlight', async () => {
