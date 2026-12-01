@@ -112,6 +112,24 @@ describe('parseDump', () => {
     expect(players.map(node => node.id)).toEqual([70, 110]);
   });
 
+  it("counts Linux Voice Assistant's answers as a player, by the name its unit gives its streams", () => {
+    // mpv's own name is "mpv", which stays someone else's; the microphone's input stream is not a player.
+    const stream = (id: number, mediaClass: string) => ({
+      id,
+      type: 'PipeWire:Interface:Node',
+      info: {
+        props: {
+          'node.name': 'mpv',
+          'media.class': mediaClass,
+          'application.name': 'Linux Voice Assistant',
+          'application.process.binary': 'python3.13'
+        }
+      }
+    });
+    const graph = parseDump(dump([stream(130, 'Stream/Output/Audio'), stream(131, 'Stream/Input/Audio')]));
+    expect(playersOf(graph).map(node => node.id)).toEqual([70, 130]);
+  });
+
   it("counts Soloist's stream as a player, by its client's program", () => {
     // The node comes before its client, as pw-dump may list them; a Spotify stream from another program is not a player.
     const soloist = [spotifyStream(110, 108), client(108, 'soloist')];
