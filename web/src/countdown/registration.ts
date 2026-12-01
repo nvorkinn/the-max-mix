@@ -184,42 +184,23 @@ function setupClient(): Client | null {
 }
 
 /**
- * Whether the server has no setup routes at all, when a call to one failed outright. A browser can't read such a
- * server's 404 from the call itself: the route's CORS preflight is answered 404 too, which fails the call as if the
- * network had. So this asks the route with nothing that needs a preflight (no secret): 404 from a server without it,
- * 401 from one with. False when that can't be asked either.
+ * Tells the server something of the kiosk's setup (PUT /api/devices/setup). Answers where the setup then stands, or
+ * null when it can't be told now (the server can't be reached, or doesn't know the kiosk yet).
  */
-async function lacksSetupRoutes(client: Client): Promise<boolean> {
-  try {
-    const response = await fetch(new URL('/api/devices/setup', client.baseUrl));
-    return response.status === 404;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Tells the server something of the kiosk's setup (PUT /api/devices/setup). Answers where the setup then stands,
- * `unsupported` when the server has no such route (404: one from before the setup was followed), or null when it
- * can't be told now (the server can't be reached, or doesn't know the kiosk yet).
- */
-export async function sendSetupReport(
-  report: SetupReport,
-  signal?: AbortSignal
-): Promise<SetupStatus | 'unsupported' | null> {
+export async function sendSetupReport(report: SetupReport, signal?: AbortSignal): Promise<SetupStatus | null> {
   const client = setupClient();
   if (!client) return null;
   try {
-    const { data, response } = await reportSetup(client, report, { ...(signal && { signal }) });
-    return response.status === 404 ? 'unsupported' : (data ?? null);
+    const { data } = await reportSetup(client, report, { ...(signal && { signal }) });
+    return data ?? null;
   } catch {
-    return (await lacksSetupRoutes(client)) ? 'unsupported' : null;
+    return null;
   }
 }
 
 /**
  * Where the kiosk's setup stands (GET /api/devices/setup): `unreported` when the server has none for it (404: the
- * kiosk has never reported, or the server has no such route), or null when it can't be told now.
+ * kiosk has never reported), or null when it can't be told now.
  */
 export async function setupStatus(signal?: AbortSignal): Promise<SetupStatus | 'unreported' | null> {
   const client = setupClient();
@@ -228,7 +209,7 @@ export async function setupStatus(signal?: AbortSignal): Promise<SetupStatus | '
     const { data, response } = await getSetup(client, {}, { ...(signal && { signal }) });
     return response.status === 404 ? 'unreported' : (data ?? null);
   } catch {
-    return (await lacksSetupRoutes(client)) ? 'unreported' : null;
+    return null;
   }
 }
 

@@ -73,7 +73,7 @@ describe('useRegistration', () => {
 
   it('sends the report again while it gets no answer, and once more for a screen registered again', async () => {
     vi.mocked(registerScreen).mockResolvedValue('0a1b2c3d4e5f');
-    vi.mocked(sendSetupReport).mockResolvedValueOnce(null).mockResolvedValue('unsupported');
+    vi.mocked(sendSetupReport).mockResolvedValueOnce(null);
     vi.mocked(pairingState)
       .mockResolvedValueOnce('waiting')
       .mockResolvedValueOnce('unregistered')
@@ -87,7 +87,7 @@ describe('useRegistration', () => {
     await waitFor(() => {
       expect(pairingState).toHaveBeenCalledTimes(2);
     });
-    // Answered now (by a server that doesn't follow setups), so not sent again until the screen is registered anew.
+    // Answered now, so not sent again until the screen is registered anew.
     expect(sendSetupReport).toHaveBeenCalledTimes(2);
     await advance(PAIRING_POLL_MS);
     await waitFor(() => {

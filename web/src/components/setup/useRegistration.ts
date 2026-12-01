@@ -20,7 +20,7 @@ export const REGISTER_RETRY_MS = 10_000;
  * QR code and signed in on their phone. Then it keeps its device ID and calls `onPaired`.
  *
  * As soon as it is registered, before anyone owns it, the kiosk also sends its first setup report (setupStart): the
- * challenge of the Spotify sign-in its owner's phone goes on to, which a server that follows the setup makes itself.
+ * challenge of the Spotify sign-in its owner's phone goes on to, which the server makes itself.
  * A report that got no answer is sent again with the next ask.
  */
 export function useRegistration(isRunning: boolean, onPaired: () => void): void {

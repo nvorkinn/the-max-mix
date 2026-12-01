@@ -269,10 +269,8 @@ describe('the setup on the server', () => {
     expect(JSON.parse(init?.body as string)).toEqual(touchscreen.setup_start);
   });
 
-  it('tells a server without the route from one that cannot be asked now', async () => {
+  it('answers null when the server cannot be told now', async () => {
     deviceSecret();
-    answers(new Response(null, { status: 404 }));
-    expect(await sendSetupReport({ phone_paired: true })).toBe('unsupported');
     answers(Response.json({ error: 'unknown device' }, { status: 401 }));
     expect(await sendSetupReport({ phone_paired: true })).toBeNull();
     answers(new Error('Failed to fetch'));
@@ -298,27 +296,6 @@ describe('the setup on the server', () => {
     answers(Response.json({ error: 'unknown device' }, { status: 401 }));
     expect(await setupStatus()).toBeNull();
     answers(new Error('Failed to fetch'));
-    expect(await setupStatus()).toBeNull();
-  });
-
-  it('tells a server whose preflight fails for want of the route, by asking with nothing to preflight', async () => {
-    deviceSecret();
-    // A browser fails the call itself, as it does off the network; the plain ask after it is answered.
-    const preflightFails = (probe: Response) =>
-      vi
-        .spyOn(globalThis, 'fetch')
-        .mockImplementation((_url, init) =>
-          init === undefined ? Promise.resolve(probe.clone()) : Promise.reject(new TypeError('Failed to fetch'))
-        );
-    const fetch = preflightFails(new Response('Not Found', { status: 404 }));
-    expect(await sendSetupReport({ phone_paired: true })).toBe('unsupported');
-    expect(await setupStatus()).toBe('unreported');
-    const [url, init] = fetch.mock.calls[1] ?? [];
-    expect((url as URL).href).toBe('https://api.countdown.build/api/devices/setup');
-    expect(init).toBeUndefined();
-    // A server with the route turns the plain ask away for its missing secret: the call failed for another reason.
-    preflightFails(Response.json({ error: 'missing secret' }, { status: 401 }));
-    expect(await sendSetupReport({ phone_paired: true })).toBeNull();
     expect(await setupStatus()).toBeNull();
   });
 
