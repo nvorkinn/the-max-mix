@@ -6,6 +6,12 @@ on:
   push:
     branches: [main]
 
+# A new commit on a pull request cancels the run for the one before it. Every other run (a push to main) gets a group of
+# its own, so it is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 

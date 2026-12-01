@@ -64,6 +64,38 @@ describe('the departure boards', () => {
     expect(destinations().slice(2)).toEqual(['Clapham Junction', 'White City']);
   });
 
+  it('dims the overtaken row as the other passes it, and not under reduced motion', () => {
+    const animate = vi.fn();
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query }));
+    const offsetTop = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop');
+    Object.defineProperties(HTMLElement.prototype, {
+      animate: { value: animate, configurable: true },
+      getAnimations: { value: () => [], configurable: true },
+      // jsdom lays nothing out, so each row stands one 40px row below the one before it.
+      offsetTop: {
+        get(this: HTMLElement) {
+          return [...(this.parentElement?.children ?? [])].indexOf(this) * 40;
+        },
+        configurable: true
+      }
+    });
+    try {
+      const { rerender } = render(buses(at(2)));
+      rerender(buses(at(2.6)));
+      expect(animate.mock.contexts).toContain(rowOf('White City'));
+      expect(animate.mock.contexts).not.toContain(rowOf('Clapham Junction'));
+      animate.mockClear();
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query }));
+      rerender(buses(at(2)));
+      expect(destinations().slice(2)).toEqual(['White City', 'Clapham Junction']);
+      expect(animate).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+      Reflect.deleteProperty(HTMLElement.prototype, 'getAnimations');
+      if (offsetTop) Object.defineProperty(HTMLElement.prototype, 'offsetTop', offsetTop);
+    }
+  });
+
   it('keeps counting down while a row moves, and does not restart a fade on every tick', () => {
     const { rerender } = render(buses(at(2)));
     const gone = at(3.1).getTime();

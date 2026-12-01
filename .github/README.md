@@ -13,6 +13,11 @@ listed in `all-checks.yml`, so Global PR Status waits for it. The browser tests 
 calls: they run on two machines, and their reports are merged into one. Dispatch `e2e.yml` on its own for a report with
 a trace of every test.
 
+A new commit on a pull request cancels the Tests, Lint and Image bundle runs still going for the commit before it
+(`concurrency` with `cancel-in-progress`). Runs on `main` are never cancelled: Tests and Lint give each push to `main` a
+group of its own, and Image bundle only cancels on pull requests. Global PR Status looks only at the newest commit, so
+the cancelled runs on the old one do not matter.
+
 On a pull request, its `screenshots` job copies the Playwright report (without traces; see `e2e.yml`) and the
 screenshots that differ from their baselines to the `gh-pages` branch, under `pr-<number>/`, and keeps one comment on
 the PR up to date: baseline, new and difference images for each screen that changed, before and after images for each

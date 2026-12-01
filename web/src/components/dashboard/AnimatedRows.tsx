@@ -103,7 +103,12 @@ export default function AnimatedRows<T>({ items, keyOf, render }: Readonly<Anima
       element.style.transition = `transform ${ROW_SLIDE_MS}ms cubic-bezier(0.4, 0, 0.2, 1)`;
       element.style.transform = '';
       // A row that drops back (it was overtaken) dims as the other passes it, so their text never reads as one jumble.
-      if (from < 0 && typeof element.animate === 'function') {
+      // Under reduced motion the slide is instant, so there is nothing to dim for.
+      if (
+        from < 0 &&
+        typeof element.animate === 'function' &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ) {
         element.animate(
           [{ opacity: 1 }, { opacity: 0.15, offset: 0.2 }, { opacity: 0.15, offset: 0.7 }, { opacity: 1 }],
           { duration: ROW_SLIDE_MS }
