@@ -126,10 +126,8 @@ describe('parseDump', () => {
   });
 
   it("counts the voice assistant loopback's output as a player, and not its sink", () => {
-    // Linux Voice Assistant's own mpv streams play into kiosk_voice and stay there: they are "mpv", someone else's.
-    const graph = parseDump(
-      dump([voiceLoopback(130, 'Stream/Output/Audio'), voiceLoopback(131, 'Audio/Sink'), otherStream(132, 'mpv')])
-    );
+    // Linux Voice Assistant's own mpv streams play into kiosk_voice and stay there: "mpv" is someone else's (above).
+    const graph = parseDump(dump([voiceLoopback(130, 'Stream/Output/Audio'), voiceLoopback(131, 'Audio/Sink')]));
     expect(playersOf(graph).map(node => node.id)).toEqual([70, 130]);
   });
 
