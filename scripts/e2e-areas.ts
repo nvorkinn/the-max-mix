@@ -156,8 +156,6 @@ export const AREAS: Area[] = [
       /^web\/src\/utils\/(debugLog|httpLog|bluetoothMonitor)/
     ]
   },
-  // No source file is only about this area: its tests are found through the files they change, or the areas above.
-  { tag: 'appearance', title: 'Appearance of dialogs', sources: [] },
   {
     tag: 'sleep',
     title: 'Screen sleep',
@@ -181,7 +179,7 @@ export const AREAS: Area[] = [
       /^web\/src\/hooks\/usePanelView/,
       /^web\/src\/hooks\/useHold/
     ],
-    alsoAffects: ['appearance', 'dashboard']
+    alsoAffects: ['dashboard']
   },
   {
     tag: 'dashboard',
