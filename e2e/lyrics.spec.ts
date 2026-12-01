@@ -11,7 +11,7 @@ const syncedLyrics = Array.from({ length: 120 }, (_, index) => {
 }).join('\n');
 
 test.describe('Lyrics', { tag: '@lyrics' }, () => {
-  test('lyric reading and follow fit 1280x800', async ({ page }) => {
+  test('lyrics sync to a line tapped, follow the song, and wait while they are read', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.route('https://images.unsplash.com/**', route =>
       route.fulfill({ status: 200, contentType: 'image/gif', body: PIXEL })
@@ -21,10 +21,26 @@ test.describe('Lyrics', { tag: '@lyrics' }, () => {
     await kioskLyrics(page, { source: 'LRCLIB', lrc: syncedLyrics });
     await openSpotifyTab(page);
     // The song has lyrics, so the panel opens on them, though songs are queued.
-    await expect(page.getByRole('button', { name: 'Lyrics', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const lyricsButton = page.getByRole('button', { name: 'Lyrics', exact: true });
+    await expect(lyricsButton).toHaveAttribute('aria-pressed', 'true');
     const panel = page.getByRole('region', { name: 'Lyrics', exact: true });
     const list = panel.getByRole('list');
     const active = list.locator('[aria-current="true"]');
+
+    // Tapping Lyrics again syncs them to the line tapped next. Before the page clock goes in: the position the page
+    // projects and the one the fake Spotify reports must agree.
+    const lineNumber = async () => Number((await active.textContent())?.replace('Placeholder line ', ''));
+    await expect(active).toBeVisible();
+    await lyricsButton.click();
+    await expect(lyricsButton).toHaveClass(/is-syncing/);
+    const later = (await lineNumber()) + 3;
+    await list.getByRole('button', { name: `Placeholder line ${later}`, exact: true }).click();
+    // The tapped line is the one being sung now; a line lasts two seconds, so the next may have started already.
+    await expect.poll(lineNumber).toBeGreaterThanOrEqual(later);
+    expect(await lineNumber()).toBeLessThanOrEqual(later + 1);
+    await expect(lyricsButton).not.toHaveClass(/is-syncing/);
+    await expect(list.getByRole('button')).toHaveCount(0);
+
     // How far the line being sung is from its place, one line above the middle of the list.
     const followOffset = () =>
       list.evaluate(element => {
@@ -32,7 +48,6 @@ test.describe('Lyrics', { tag: '@lyrics' }, () => {
         if (!(line instanceof HTMLElement)) throw new TypeError('Missing active lyric line');
         return Math.abs(line.offsetTop - element.scrollTop - element.clientHeight / 2 - line.clientHeight / 2);
       });
-    await expect(list).toBeVisible();
     await list.scrollIntoViewIfNeeded();
     await expect.poll(followOffset).toBeLessThan(2);
     await page.clock.install();
@@ -68,32 +83,5 @@ test.describe('Lyrics', { tag: '@lyrics' }, () => {
     await page.getByRole('button', { name: 'Next track' }).click();
     await expect(list).toHaveAttribute('aria-label', 'Lyrics of Starboy');
     await expect(list).toHaveAttribute('data-following', 'true');
-  });
-
-  test('tapping Lyrics again syncs the lyrics to the line tapped next', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.route('https://images.unsplash.com/**', route =>
-      route.fulfill({ status: 200, contentType: 'image/gif', body: PIXEL })
-    );
-    await fakeSpotify(page);
-    // After fakeSpotify, whose own answer (no lyrics) this one takes over from.
-    await kioskLyrics(page, { source: 'LRCLIB', lrc: syncedLyrics });
-    await openSpotifyTab(page);
-    // No clock tricks here: the position the page projects and the one the fake Spotify reports must agree.
-    const lyricsButton = page.getByRole('button', { name: 'Lyrics', exact: true });
-    await expect(lyricsButton).toHaveAttribute('aria-pressed', 'true');
-    const list = page.getByRole('region', { name: 'Lyrics', exact: true }).getByRole('list');
-    const active = list.locator('[aria-current="true"]');
-    const lineNumber = async () => Number((await active.textContent())?.replace('Placeholder line ', ''));
-    await expect(active).toBeVisible();
-    await lyricsButton.click();
-    await expect(lyricsButton).toHaveClass(/is-syncing/);
-    const later = (await lineNumber()) + 3;
-    await list.getByRole('button', { name: `Placeholder line ${later}`, exact: true }).click();
-    // The tapped line is the one being sung now; a line lasts two seconds, so the next may have started already.
-    await expect.poll(lineNumber).toBeGreaterThanOrEqual(later);
-    expect(await lineNumber()).toBeLessThanOrEqual(later + 1);
-    await expect(lyricsButton).not.toHaveClass(/is-syncing/);
-    await expect(list.getByRole('button')).toHaveCount(0);
   });
 });

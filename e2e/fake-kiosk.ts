@@ -35,16 +35,25 @@ export const airPlayOutput = (name: string, volume: number | null = null): FakeO
 
 /**
  * The Pi as the app sees it (server/src/server.ts) on the kiosk: it lists these outputs, and a route request links
- * the sound to exactly the ones it names, as the real one reports afterwards. Sonos and Bluetooth find nothing. Returns
- * the route and volume requests the page sends, as they arrive.
+ * the sound to exactly the ones it names, as the real one reports afterwards. It finds these Sonos rooms, each a group
+ * of its own at 40%, and streams this tablet's sound to a room asked to, until it is paused. Bluetooth finds nothing.
+ * Returns the route and volume requests the page sends, and what it asks of Sonos, as they arrive.
  */
-export async function fakeKioskOutputs(page: Page, outputs: FakeOutput[]) {
+export async function fakeKioskOutputs(page: Page, outputs: FakeOutput[], sonosRooms: string[] = []) {
   const routes: string[][] = [];
   const volumes: { output: string; volume: number }[] = [];
+  /** Each request to Sonos that changes something, as "stream Kitchen", "volume Kitchen 25" or "pause Kitchen". */
+  const sonos: string[] = [];
+  let streaming: string[] = [];
   await page.route('http://127.0.0.1:7341/**', async route => {
     const request: Request = route.request();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
     const path = new URL(request.url()).pathname;
+    if (path.startsWith('/sonos/')) {
+      const answer = sonosAnswer(request, sonosRooms, streaming, sonos);
+      streaming = answer.streaming;
+      return route.fulfill(answer.json ? { headers: CORS, json: answer.json } : { status: 204, headers: CORS });
+    }
     if (path === '/speakers') {
       return route.fulfill({ headers: CORS, json: { speakers: outputs.map(output => output.name), outputs } });
     }
@@ -64,7 +73,31 @@ export async function fakeKioskOutputs(page: Page, outputs: FakeOutput[]) {
   await page.addInitScript(() => {
     localStorage.setItem('maxmix.kiosk', 'true');
   });
-  return { routes, volumes };
+  return { routes, volumes, sonos };
+}
+
+/** The Pi's Sonos answer for fakeKioskOutputs, with which rooms stream after it. */
+function sonosAnswer(request: Request, rooms: string[], streaming: string[], asked: string[]) {
+  const { pathname, searchParams } = new URL(request.url());
+  if (request.method() === 'GET') {
+    if (pathname === '/sonos/groups') {
+      const groups = rooms.map(name => ({ id: `RINCON_${name}`, rooms: [{ id: `RINCON_${name}`, name }] }));
+      return { streaming, json: { groups, ms: 0 } };
+    }
+    if (pathname === '/sonos/stream') return { streaming, json: { rooms: streaming } };
+    const room = searchParams.get('room') ?? '';
+    const now = { playing: streaming.includes(room), positionMs: 0, track: null, next: [], volume: 40 };
+    return { streaming, json: pathname === '/sonos/now' ? now : undefined };
+  }
+  const body = request.postDataJSON() as { room: string; volume?: number; action?: string };
+  if (pathname === '/sonos/stream') {
+    asked.push(`stream ${body.room}`);
+    return { streaming: [body.room], json: undefined };
+  }
+  if (pathname === '/sonos/volume') asked.push(`volume ${body.room} ${String(body.volume)}`);
+  else if (pathname === '/sonos/control') asked.push(`${String(body.action)} ${body.room}`);
+  const isPaused = pathname === '/sonos/control' && body.action === 'pause';
+  return { streaming: isPaused ? [] : streaming, json: undefined };
 }
 
 /** The networks the Pi's Wi-Fi sees (server/src/nmcli.ts), the one it is on first. */
