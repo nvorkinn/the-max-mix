@@ -187,6 +187,46 @@ describe('Dashboard', () => {
     }
   });
 
+  it('gives six stops their turns from part way through, changing one place a turn and never moving a board across', () => {
+    const [tube, bus] = sampleDashboard(SAMPLE_NOW, '24h').boards as [DepartureBoardProps, DepartureBoardProps];
+    const stops = ['Elephant & Castle', 'Kennington', 'Borough', 'Lambeth North', 'Walworth Road', 'Camberwell'];
+    const boards = stops.map((stopName, index) => ({
+      ...(index < 4 ? tube : bus),
+      id: `stop:${String(index)}`,
+      stopName
+    }));
+    const board = (slot: number) =>
+      document.querySelector(`[data-slot="${CSS.escape(String(slot))}"] .dashboard-board`);
+    const shown = () => [0, 1].map(slot => board(slot)?.querySelector('h2')?.textContent.trim());
+
+    // Three turns into a run, the feed brings four more stops to the two the Dashboard has: each place shows the stop
+    // it would have by now.
+    const { rerender } = render(atTurn(boards.slice(0, 2), 3));
+    expect(shown()).toEqual(['Elephant & Castle', 'Kennington']);
+    rerender(atTurn(boards, 3));
+    expect(shown()).toEqual(['Walworth Road', 'Lambeth North']);
+
+    const expected = [
+      ['Walworth Road', 'Camberwell'],
+      ['Elephant & Castle', 'Camberwell'],
+      ['Elephant & Castle', 'Kennington'],
+      ['Borough', 'Kennington'],
+      ['Borough', 'Lambeth North'],
+      ['Walworth Road', 'Lambeth North']
+    ];
+    for (const [index, pair] of expected.entries()) {
+      const turn = 4 + index;
+      // The place that keeps its stop keeps its board, rows and all.
+      const kept = board(turn % 2);
+      rerender(atTurn(boards, turn));
+      expect(shown()).toEqual(pair);
+      expect(board(turn % 2)).toBe(kept);
+      expect(document.querySelectorAll('.dashboard-board')).toHaveLength(2);
+    }
+    // In six turns every stop has had its turn.
+    expect(new Set(expected.flat())).toEqual(new Set(stops));
+  });
+
   it('changes the left place and the right in turn, bringing in the next stop', () => {
     const turns = (count: number) =>
       Array.from({ length: 2 * count + 1 }, (_, turn) => shownBoards(count, turn * BOARD_TURN_MS));
