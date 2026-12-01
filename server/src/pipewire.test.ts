@@ -71,7 +71,7 @@ const spotifyStream = (id: number, clientId: number) => ({
   }
 });
 
-// Linux Voice Assistant's mpv streams, named by its unit's PULSE_PROP_OVERRIDE.
+// One of Linux Voice Assistant's mpv streams.
 const voiceAssistantStream = (id: number, mediaClass: string) => ({
   id,
   type: 'PipeWire:Interface:Node',
@@ -79,7 +79,7 @@ const voiceAssistantStream = (id: number, mediaClass: string) => ({
     props: {
       'node.name': 'mpv',
       'media.class': mediaClass,
-      'application.name': 'Linux Voice Assistant',
+      'application.name': 'mpv Media Player',
       'application.process.binary': 'python3.13'
     }
   }
@@ -126,12 +126,11 @@ describe('parseDump', () => {
     expect(players.map(node => node.id)).toEqual([70, 110]);
   });
 
-  it("counts Linux Voice Assistant's answers as a player, by the name its unit gives its streams", () => {
-    // mpv's own name is "mpv", which stays someone else's; the microphone's input stream is not a player.
+  it("leaves Linux Voice Assistant's answers out: they go to the kiosk's reply speaker, not with the music", () => {
     const graph = parseDump(
       dump([voiceAssistantStream(130, 'Stream/Output/Audio'), voiceAssistantStream(131, 'Stream/Input/Audio')])
     );
-    expect(playersOf(graph).map(node => node.id)).toEqual([70, 130]);
+    expect(playersOf(graph).map(node => node.id)).toEqual([70]);
   });
 
   it("counts Soloist's stream as a player, by its client's program", () => {

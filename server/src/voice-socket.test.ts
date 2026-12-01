@@ -172,6 +172,22 @@ describe('VoiceBridge', () => {
     expect(messages[4]).toMatchObject({ state: 'thinking' });
   });
 
+  it('follows the assistant for the Pi itself, with no app connected', async () => {
+    const assistant = await fakeAssistant();
+    const bridge = new VoiceBridge({ url: assistant.url, retryMs: 20 });
+    const seen: string[] = [];
+    bridge.follow(activity => {
+      seen.push(activity.state);
+    });
+    await waitFor(() => assistant.connections() === 1);
+    assistant.emit(event('thinking'));
+    await waitFor(() => seen.length > 0);
+    expect(seen).toEqual(['thinking']);
+    assistant.drop();
+    await waitFor(() => assistant.connections() === 2);
+    expect(seen).toEqual(['thinking', 'idle']);
+  });
+
   it('greets a second app with the activity now', async () => {
     const assistant = await fakeAssistant();
     const url = await service(assistant.url);

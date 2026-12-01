@@ -5,11 +5,15 @@
 #
 #   settings.env      LVA_NAME, its name in Home Assistant; LVA_WAKE_WORD, the wake word it starts with until Home
 #                     Assistant chooses one; LVA_MIC, a PipeWire source's node.name, when not the first USB microphone.
-#                     Written with the defaults the first time; a change counts from the next start.
+#                     LVA_REPLY_ROOM, the Sonos room next to the kiosk, the one speaker its answers play on, and
+#                     LVA_REPLY_VOLUME, their volume there (0 to 100), both for kiosk-server (server/src/voice-reply.ts).
+#                     Written with the defaults the first time; a change counts from the next start (the reply room
+#                     and volume from the next answer).
 #   preferences.json  what Home Assistant set: the wake words, volume, sensitivities and microphone settings
 #   downloads/        the wake words Home Assistant had it download
 #
-# Its peripheral WebSocket API stays on its own port, 6055, on 127.0.0.1 only, for the app.
+# It plays into kiosk_voice, the sink PipeWire's 50-kiosk-voice.conf makes, which kiosk-server records each answer from
+# for the reply room; without one, answers are only shown on the screen. Its peripheral WebSocket API stays on its own port, 6055, on 127.0.0.1 only, for the app.
 set -euo pipefail
 
 dir=/data/voice-assistant
@@ -33,7 +37,9 @@ if [[ ! -f $settings ]]; then
     '# Linux Voice Assistant (linux-voice-assistant.service). A change counts from its next start.' \
     "LVA_NAME=$name" \
     'LVA_WAKE_WORD=hey_home_assistant' \
-    'LVA_MIC=' > "$settings.new"
+    'LVA_MIC=' \
+    'LVA_REPLY_ROOM=' \
+    'LVA_REPLY_VOLUME=20' > "$settings.new"
   mv "$settings.new" "$settings"
 fi
 name=$(value "$settings" LVA_NAME)
@@ -62,6 +68,7 @@ export PYTHONPATH=/opt/linux-voice-assistant/site-packages
 exec /usr/bin/python3 -m linux_voice_assistant \
   --name "${name:-$(hostname)}" \
   --audio-input-device "$mic" \
+  --audio-output-device pulse/kiosk_voice \
   --wake-model "${wake_word:-hey_home_assistant}" \
   --preferences-file "$dir/preferences.json" \
   --download-dir "$dir/downloads" \

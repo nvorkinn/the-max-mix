@@ -161,10 +161,17 @@ export class TabletStream {
   }
 }
 
-/** Serves the tablet's stream on `port`, on every address (the speakers are on the home network). */
-export function serveTabletStream(port: number, stream = new TabletStream()): Server {
+/**
+ * Serves the tablet's stream on `port`, on every address (the speakers are on the home network), and whatever
+ * `isServedElsewhere` serves (it says whether it did): the voice assistant's answers (voice-reply.ts).
+ */
+export function serveTabletStream(
+  port: number,
+  stream = new TabletStream(),
+  isServedElsewhere: (request: IncomingMessage, response: ServerResponse) => boolean = () => false
+): Server {
   const server = createServer((request, response) => {
-    stream.handle(request, response);
+    if (!isServedElsewhere(request, response)) stream.handle(request, response);
   });
   server.listen(port, '0.0.0.0');
   return server;

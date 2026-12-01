@@ -143,9 +143,10 @@ import type { ScreenInfo } from './screen.ts';
 import { SOLOIST_PATH, SoloistBridge } from './soloist-socket.ts';
 import { SoloistPlayer, validSoloistRequest } from './soloist.ts';
 import type { SoloistRequest, SoloistState } from './soloist.ts';
+import { playClip } from './sonos-clip.ts';
 import { SonosEventHub } from './sonos-events.ts';
 import type { SonosChange } from './sonos-events.ts';
-import { libraryEvents } from './sonos-library.ts';
+import { libraryEvents, roomSpeaker } from './sonos-library.ts';
 import { parseRoom, parseSonosRequest, runSonosRequest, sonos, SonosError } from './sonos.ts';
 import type { SonosOperations, SonosRequest } from './sonos.ts';
 import { speakerOutputs, speakerSinks, validChoices, validVolume } from './speakers.ts';
@@ -155,6 +156,7 @@ import type { TimezoneResult } from './timezone.ts';
 import { attachUpdateSocket } from './update-socket.ts';
 import type { Update } from './update-socket.ts';
 import { runUpdate } from './update.ts';
+import { readVoiceSettings, VoiceReply } from './voice-reply.ts';
 import { VOICE_PATH, VoiceBridge } from './voice-socket.ts';
 import { chromiumPid, CHECK_MS, monotonicNow, stopChromium, Watchdog } from './watchdog.ts';
 
@@ -1198,7 +1200,18 @@ export function serveSpeakers(
   });
   const soloistPlayer = new SoloistPlayer({ stateDir: deps.soloistStateDir, deviceName: deps.soloistDeviceName });
   const streamPort = Number(process.env['SONOS_STREAM_PORT']) || DEFAULT_STREAM_PORT;
-  serveTabletStream(streamPort);
+  const voice = new VoiceBridge();
+  const voiceReply = new VoiceReply({
+    readSettings: readVoiceSettings,
+    roomSpeaker,
+    playClip,
+    baseUrl: () => {
+      const address = deps.wifi.address();
+      return address ? `http://${address}:${streamPort}` : null;
+    }
+  });
+  voice.follow(voiceReply.onActivity);
+  serveTabletStream(streamPort, undefined, (request, response) => voiceReply.handle(request, response));
   const streamUrl = () => {
     const address = deps.wifi.address();
     return address ? tabletStreamUrl(address, streamPort) : null;
@@ -1270,7 +1283,6 @@ export function serveSpeakers(
   });
   const server = createServer((request, response) => void handler(request, response));
   const soloist = new SoloistBridge();
-  const voice = new VoiceBridge();
   attachUpdateSocket(server, origin, runAnUpdate, {
     [SOLOIST_PATH]: connection => {
       soloist.add(connection);

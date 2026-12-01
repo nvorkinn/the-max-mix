@@ -52,14 +52,17 @@ release, change both files.
 
 `linux-voice-assistant.service` is a user unit for the kiosk user, so it records and plays through that user's PipeWire
 session. Its program (`/usr/local/lib/the-max-mix/voice-assistant`) listens on the first USB microphone PipeWire has,
-and waits for one when there is none. Its peripheral WebSocket API is on its own port, 6055, on `127.0.0.1` only, for
+and waits for one when there is none. It plays into `kiosk_voice`, a sink nothing plays (PipeWire's
+`50-kiosk-voice.conf`): kiosk-server records each answer from it and sends it to the kiosk's reply room, one Sonos
+speaker, as an audio clip over whatever that room plays, never to the music's other speakers. Without a reply room an
+answer is only shown on the screen. Its peripheral WebSocket API is on its own port, 6055, on `127.0.0.1` only, for
 the app. Everything it keeps is in `/data/voice-assistant`, so it outlives every update:
 
-| File               | What it holds                                                                                                                                              |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settings.env`     | `LVA_NAME` (its name in Home Assistant), `LVA_WAKE_WORD` (until Home Assistant chooses one) and `LVA_MIC` (a source's `node.name`, for another microphone) |
-| `preferences.json` | What Home Assistant set: the wake words, volume, sensitivities and microphone settings                                                                     |
-| `downloads/`       | Wake words Home Assistant had it download                                                                                                                  |
+| File               | What it holds                                                                                                                                                                                                                                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings.env`     | `LVA_NAME` (its name in Home Assistant), `LVA_WAKE_WORD` (until Home Assistant chooses one), `LVA_MIC` (a source's `node.name`, for another microphone), `LVA_REPLY_ROOM` (the Sonos room its answers play in) and `LVA_REPLY_VOLUME` (their volume there, 20 to start with) |
+| `preferences.json` | What Home Assistant set: the wake words, volume, sensitivities and microphone settings                                                                                                                                                                                       |
+| `downloads/`       | Wake words Home Assistant had it download                                                                                                                                                                                                                                    |
 
 The first start writes `settings.env` with the kiosk's own name (`KIOSK_NAME`, else a friend's kiosk's name, else the
 host name) and `hey_home_assistant`. A change counts from the next start: `sudo systemctl --user -M kiosk@ restart

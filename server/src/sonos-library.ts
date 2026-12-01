@@ -4,6 +4,7 @@
 // (sonos-events.ts) come in through the library's own listener, on SONOS_LISTENER_PORT.
 import { MetaDataHelper, ServiceEvents, SonosDevice, SonosDeviceDiscovery } from '@svrooij/sonos';
 import { KIOSK_NAME } from './kiosk-name.ts';
+import type { ClipSpeaker } from './sonos-clip.ts';
 import type { SonosEventSource, SonosService, SonosSpeaker } from './sonos-events.ts';
 import { fetchArt, formatTime, NOW_NEXT, parseTime, SonosError, spotifyTrackUri } from './sonos-shared.ts';
 import type { SonosGroup, SonosOperations, SonosQueuedSong } from './sonos-shared.ts';
@@ -56,6 +57,13 @@ async function groupOf(room: string): Promise<{ group: ZoneGroup; member: ZoneMe
     if (member) return { group, member };
   }
   throw new Error(`no room called ${room} on this network.`);
+}
+
+/** The room's own speaker (by its name, ignoring case), for audio clips (sonos-clip.ts). */
+export async function roomSpeaker(room: string): Promise<ClipSpeaker> {
+  const { member } = await groupOf(room);
+  const { CurrentHouseholdID } = await deviceOf(member).DevicePropertiesService.GetHouseholdID();
+  return { host: member.host, playerId: member.uuid, householdId: CurrentHouseholdID };
 }
 
 /** The group that plays the room: its coordinator, as a device to send commands to. */
