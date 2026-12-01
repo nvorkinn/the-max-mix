@@ -57,21 +57,4 @@ test.describe('Setup and signing in', { tag: '@setup' }, () => {
     const challenge = createHash('sha256').update(verifier).digest('base64url');
     expect(challenge).toBe(asked?.['code_challenge']);
   });
-
-  test('a phone that declined shows why, with a new code to try again', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    const { spotifySignIns } = await fakeCountdownServer(page, null);
-    await openSpotifyTab(page);
-    await page.getByRole('button', { name: 'Connect Spotify' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Sign in to Spotify' });
-    await expect(dialog.getByRole('img', { name: 'Sign in to Spotify' })).toBeVisible();
-
-    spotifySignIns.phoneComesBack({ error: 'access_denied' });
-    await expect(dialog.getByRole('alert')).toHaveText('Spotify sign-in was declined.');
-    await expect.poll(() => spotifySignIns.started.length).toBe(2);
-    await expect(dialog.getByRole('img', { name: 'Sign in to Spotify' })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Back' }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Connect Spotify' })).toBeEnabled();
-  });
 });

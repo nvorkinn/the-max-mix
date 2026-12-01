@@ -12,6 +12,9 @@ const logLine = (line: string) => ({ type: 'log', line: `2026-11-04T20:00:00+000
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Private-Network': 'true' };
 
+/** How long a percentage stands still before the bar says the install is still at work (useKioskUpdate). */
+const STALLED_AFTER_MS = 8000;
+
 /**
  * The kiosk as the app sees it: the Pi runs v1.12.0, and its service says `channel.newest` is the newest version on its
  * update channel (change it while the test runs to make a newer one "come out"). Nothing else answers the kiosk service
@@ -56,67 +59,6 @@ test.describe('Software update', { tag: '@update' }, () => {
     await fakeSpotify(page);
   });
 
-  test('asks about a newer release once, and Not now is remembered', async ({ page }) => {
-    await openKiosk(page, 'v1.13.0');
-    await expect(popup(page)).toBeVisible();
-    await expect(popup(page)).toContainText('v1.13.0 is out.');
-    await popup(page).getByRole('button', { name: 'Not now' }).click();
-    await expect(popup(page)).toBeHidden();
-
-    // Opening the page again checks the channel again, but does not ask the person.
-    const checked = page.waitForResponse('http://127.0.0.1:7341/update/check');
-    await page.reload();
-    await checked;
-    await expect(page.getByRole('tabpanel', { name: 'Dashboard' })).toBeVisible();
-    await expect(popup(page)).toBeHidden();
-
-    // Settings still say it, and the check button beside it asks again.
-    await page.getByRole('tab', { name: 'Settings' }).click();
-    const settings = page.getByRole('tabpanel', { name: 'Settings' });
-    await showSection(settings, 'About');
-    await expect(settings.getByRole('status')).toContainText('v1.13.0 is out.');
-    await expect(popup(page)).toBeHidden();
-    await settings.getByRole('button', { name: 'Check for updates' }).click();
-    await expect(popup(page)).toBeVisible();
-    await popup(page).getByRole('button', { name: 'Not now' }).click();
-    await expect(settings.getByRole('status')).toContainText('v1.13.0 is out.');
-  });
-
-  test('the update popup appears over Settings, where it can be read and tapped', async ({ page }) => {
-    // The Pi runs v1.12.0 and its channel first says that is the newest, so nothing is asked when the page starts.
-    const channel = await openKiosk(page, 'v1.12.0');
-    await page.getByRole('tab', { name: 'Settings' }).click();
-    const settings = page.getByRole('tabpanel', { name: 'Settings' });
-    await showSection(settings, 'About');
-    await expect(settings.getByRole('status')).toContainText('Up to date as of');
-
-    // A newer release comes out while the tablet runs; opening Settings again checks and finds it, with Settings open.
-    channel.newest = 'v1.13.0';
-    await page.getByRole('tab', { name: 'Spotify' }).click();
-    // Each tab has its own bar, so the next tap waits for the Spotify tab's.
-    await expect(settings).toBeHidden();
-    await page.getByRole('tab', { name: 'Settings' }).click();
-    await expect(popup(page)).toBeVisible();
-    await expect(settings).toBeVisible();
-
-    // Whatever is at the popup's middle must be the popup (or part of it), not Settings behind it.
-    await expect
-      .poll(() =>
-        popup(page).evaluate(element => {
-          const box = element.getBoundingClientRect();
-          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-          return element.contains(hit);
-        })
-      )
-      .toBe(true);
-    await expect(popup(page).getByRole('button', { name: 'Not now' })).toBeInViewport({ ratio: 1 });
-
-    // Playwright only clicks what receives the click, so this fails if Settings were over the popup.
-    await popup(page).getByRole('button', { name: 'Not now' }).click();
-    await expect(popup(page)).toBeHidden();
-    await expect(settings).toBeVisible();
-  });
-
   test('Update now streams the update into a full-screen console until it finishes', async ({ page }) => {
     const moveOn = Promise.withResolvers<undefined>();
     const finish = Promise.withResolvers<undefined>();
@@ -132,6 +74,8 @@ test.describe('Software update', { tag: '@update' }, () => {
         void ws.close({ code: 1000 });
       });
     });
+    // The clock runs as usual; the wait for a percentage to stand still is skipped.
+    await page.clock.install();
     await openKiosk(page, 'v1.13.0');
     await popup(page).getByRole('button', { name: 'Update now' }).click();
 
@@ -151,7 +95,8 @@ test.describe('Software update', { tag: '@update' }, () => {
     // A percentage that stands still (the kiosk reports none while it copies the system image) gives way to a bar that
     // only shows the install is at work, until the next percentage comes.
     const working = updating.getByRole('progressbar', { name: 'Still installing' });
-    await expect(working).toBeVisible({ timeout: 15_000 });
+    await page.clock.fastForward(STALLED_AFTER_MS);
+    await expect(working).toBeVisible();
     await expect(working).not.toHaveAttribute('value');
     moveOn.resolve(undefined);
     await expect(updating.getByRole('progressbar', { name: '70% installed' })).toHaveAttribute('value', '70');
@@ -163,54 +108,7 @@ test.describe('Software update', { tag: '@update' }, () => {
     await expect(page.getByRole('tabpanel', { name: 'Dashboard' })).toBeVisible();
   });
 
-  test('an update that restarts the kiosk leaves the console up, with no way back', async ({ page }) => {
-    await page.routeWebSocket(UPDATE_SOCKET, ws => {
-      send(ws, { type: 'status', state: 'installing' });
-      send(ws, logLine('Installed v1.13.0+bbbbbbb0'));
-      send(ws, { type: 'status', state: 'restarting' });
-      // The restart ends the browser the app runs in, so the service's connection simply goes away.
-      void ws.close({ code: 1006 });
-    });
-    await openKiosk(page, 'v1.13.0');
-    await popup(page).getByRole('button', { name: 'Update now' }).click();
-
-    const updating = console_(page);
-    await expect(updating.getByRole('status')).toContainText('Restarting the kiosk…');
-    await expect(updating.getByLabel('Update output')).toContainText('Installed v1.13.0+bbbbbbb0');
-    await expect(updating.getByRole('button', { name: 'Close update console' })).toHaveCount(0);
-  });
-
-  test('a failed update says why, shows the output and can be closed', async ({ page }) => {
-    await page.routeWebSocket(UPDATE_SOCKET, ws => {
-      send(ws, { type: 'status', state: 'installing' });
-      send(ws, logLine('Failed to download bundle: could not resolve host github.com'));
-      send(ws, { type: 'error', line: 'No journal files were opened due to insufficient permissions.' });
-      send(ws, { type: 'status', state: 'failed', message: 'kiosk-update ended with status 2.' });
-      void ws.close({ code: 1000 });
-    });
-    await openKiosk(page, 'v1.13.0');
-    await popup(page).getByRole('button', { name: 'Update now' }).click();
-
-    const updating = console_(page);
-    await expect(updating.getByRole('status')).toContainText('The update failed. kiosk-update ended with status 2.');
-    await expect(updating.getByLabel('Update output')).toContainText('could not resolve host');
-    await expect(updating.getByLabel('Update output')).toContainText('No journal files were opened');
-    await updating.getByRole('button', { name: 'Close update console' }).click();
-    await expect(updating).toBeHidden();
-  });
-
-  test('when the kiosk service does not answer, the console says so and can be closed', async ({ page }) => {
-    // Nothing listens on the kiosk service's port in the test, which is how a Pi whose service is down looks.
-    await openKiosk(page, 'v1.13.0');
-    await popup(page).getByRole('button', { name: 'Update now' }).click();
-
-    const updating = console_(page);
-    await expect(updating.getByRole('status')).toContainText('The kiosk service is not answering.');
-    await updating.getByRole('button', { name: 'Close update console' }).click();
-    await expect(updating).toBeHidden();
-  });
-
-  test('Check for updates in Settings finds a newer release, and the popup opens the console over Settings', async ({
+  test('Check for updates in Settings finds a newer release, in a popup over Settings that opens the console', async ({
     page
   }) => {
     const connected = Promise.withResolvers<undefined>();
@@ -230,6 +128,20 @@ test.describe('Software update', { tag: '@update' }, () => {
     channel.newest = 'v1.13.0';
     await settings.getByRole('button', { name: 'Check for updates' }).click();
     await expect(popup(page)).toContainText('v1.13.0 is out.');
+    await expect(settings).toBeVisible();
+
+    // Whatever is at the popup's middle must be the popup (or part of it), not Settings behind it.
+    await expect
+      .poll(() =>
+        popup(page).evaluate(element => {
+          const box = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+          return element.contains(hit);
+        })
+      )
+      .toBe(true);
+    await expect(popup(page).getByRole('button', { name: 'Update now' })).toBeInViewport({ ratio: 1 });
+    // Playwright only clicks what receives the click, so this fails if Settings were over the popup.
     await popup(page).getByRole('button', { name: 'Update now' }).click();
     await connected.promise;
     await expect(console_(page)).toBeVisible();

@@ -61,11 +61,12 @@ export async function fakeSoloist(page: Page, spotify: { devices: SpotifyDevice[
 
 /**
  * Soloist as a new kiosk has it once its owner's key is saved: running, but signed out until they pick the kiosk in
- * Spotify on their phone, which `signIn` stands in for.
+ * Spotify on their phone, which `signIn` stands in for. `saidSignedOut` is whether it has told the page it is signed out.
  */
 export async function fakeSignedOutSoloist(page: Page) {
   const connections: WebSocketRoute[] = [];
   let isSignedIn = false;
+  let hasSaidSignedOut = false;
   const authState = () => ({
     type: 'auth_state',
     logged_in: isSignedIn,
@@ -77,10 +78,13 @@ export async function fakeSignedOutSoloist(page: Page) {
     send(ws, { type: 'bridge', connected: true });
     ws.onMessage(text => {
       const { command } = JSON.parse(String(text)) as { command?: string };
-      if (command === 'get_auth_state' || command === 'get_state') send(ws, authState());
+      if (command !== 'get_auth_state' && command !== 'get_state') return;
+      hasSaidSignedOut ||= !isSignedIn;
+      send(ws, authState());
     });
   });
   return {
+    saidSignedOut: () => hasSaidSignedOut,
     /** They pick the kiosk in Spotify on their phone, and Soloist says it is signed in. */
     signIn: () => {
       isSignedIn = true;
