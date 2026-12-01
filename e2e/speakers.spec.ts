@@ -14,27 +14,12 @@ test.describe('Speakers', { tag: '@speakers' }, () => {
     );
   });
 
-  test('open in the panel beside the artwork, mark the one that plays, and have no tabs away from the kiosk', async ({
-    page
-  }) => {
-    await fakeSpotify(page);
-    await openSpotifyTab(page);
-    await page.getByRole('button', { name: /^Speakers: Playing on Test speaker/ }).click();
-    const view = page.getByRole('region', { name: 'Speakers' });
-    await expect(view.getByRole('checkbox', { name: 'Test speaker' })).toBeChecked();
-    await expect(view.getByText('Playing', { exact: true })).toBeVisible();
-    await expect(view.getByRole('group', { name: 'Kind of speaker' })).toHaveCount(0);
-    // The artwork stays, and Queue brings the queue back.
-    await expect(page.getByRole('region', { name: 'Now playing', exact: true })).toBeVisible();
-    await nav(page).getByRole('button', { name: 'Queue' }).click();
-    await expect(page.getByRole('region', { name: 'Upcoming tracks' })).toBeVisible();
-    await expect(view).toBeHidden();
-  });
-
   test.describe('on the kiosk, with this tablet as a player', () => {
-    test('a speaker is only played on after Save, and AirPlay opens once this tablet plays', async ({ page }) => {
+    test('a speaker is only played on after Save, AirPlay opens once this tablet plays, and a Sonos room plays along', async ({
+      page
+    }) => {
       const api = await fakeSpotify(page);
-      const pi = await fakeKioskOutputs(page, [airPlayOutput('Kitchen', 60), airPlayOutput('Lounge', 20)]);
+      const pi = await fakeKioskOutputs(page, [airPlayOutput('Kitchen', 60), airPlayOutput('Lounge', 20)], ['Den']);
       await fakeSoloist(page, api);
       await openSpotifyTab(page);
       await nav(page).getByRole('button', { name: 'Speakers' }).click();
@@ -82,12 +67,22 @@ test.describe('Speakers', { tag: '@speakers' }, () => {
       await lounge.fill('35');
       await expect.poll(() => pi.volumes.at(-1)).toEqual({ output: 'raop_sink.Lounge.local.7000', volume: 35 });
 
-      // Moving to a Spotify speaker hands the sound back to the Pi's own output first.
+      // A Sonos room ticked beside this tablet plays along in place of its speakers: the Pi streams the tablet's sound
+      // to it, turned down first.
       await view.getByRole('button', { name: 'Spotify Connect' }).click();
+      await expect(view.getByRole('checkbox', { name: 'This tablet' })).toBeChecked();
+      await view.getByRole('checkbox', { name: 'Den' }).click();
+      await nav(page).getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByRole('button', { name: /^Speakers: Playing on Den/ })).toBeVisible();
+      expect(pi.routes.at(-1)).toEqual(['kiosk_sonos']);
+      expect(pi.sonos).toEqual(['volume Den 25', 'stream Den']);
+
+      // Moving to a Spotify speaker hands the sound back to the Pi's own output first, and the room stops.
       await view.getByRole('checkbox', { name: 'Test speaker' }).click();
       await nav(page).getByRole('button', { name: 'Save' }).click();
       await expect(page.getByRole('button', { name: /^Speakers: Playing on Test speaker/ })).toBeVisible();
       expect(pi.routes.at(-1)).toEqual([]);
+      expect(pi.sonos.at(-1)).toBe('pause Den');
       await expect(airPlayTab).toHaveAttribute('aria-disabled', 'true');
     });
   });

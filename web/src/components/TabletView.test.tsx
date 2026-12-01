@@ -502,6 +502,19 @@ describe('TabletView', () => {
     expect(api.getQueue).toHaveBeenCalled();
   });
 
+  it('reads the queue once, after the first playback read', async () => {
+    setPlayer({ isLoading: true, playbackState: null });
+    const { rerender } = renderOnSpotifyTab(<TabletView />);
+    await flush();
+    expect(api.getQueue).not.toHaveBeenCalled();
+
+    setPlayer({ playbackState: playing });
+    rerender(<TabletView />);
+    await flush();
+    expect(api.getQueue).toHaveBeenCalledOnce();
+    expect(screen.getByRole('heading', { name: 'Queued One' })).toBeInTheDocument();
+  });
+
   it('plays a tapped queue song by skipping past the ones before it, once at a time', async () => {
     let finish = () => {};
     api.getQueue.mockResolvedValue({
