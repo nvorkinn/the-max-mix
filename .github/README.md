@@ -53,6 +53,6 @@ multi-ecosystem group.
 - **Required check:** `Global PR Status`.
 - **Repository setting:** Settings > Actions > General > Workflow permissions >
   **Allow GitHub Actions to create and approve pull requests** must stay enabled.
-- `CodeQL` (code scanning, an advanced setup defined in `codeql.yml`) is listed in
-  `all-checks.yml` too, so Global PR Status is also re-evaluated when CodeQL finishes, which is usually the last check.
+- `CodeQL` (code scanning, an advanced setup defined in `codeql.yml`) runs weekly and on every push to `main`, not on
+  pull requests, so it is not in `all-checks.yml`.
 - When you add a workflow that runs on pull requests, add its `name` to `workflows:` in `all-checks.yml`.

@@ -1,12 +1,14 @@
 name: CodeQL
 
+# Code scanning runs weekly and on every push to main, not on pull requests, where it was the slowest check (about
+# 90 s). A new alert shows on the Security tab after the merge rather than on the pull request. Run it by hand from the
+# Actions tab with "Run workflow".
 on:
   push:
     branches: ['main']
-  pull_request:
-    branches: ['main']
   schedule:
     - cron: '20 16 * * 6'
+  workflow_dispatch:
 
 jobs:
   analyze:
