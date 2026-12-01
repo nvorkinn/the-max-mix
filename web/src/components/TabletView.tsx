@@ -68,6 +68,7 @@ import type { MusicChoice, Track } from '../types';
 import type { TabBarProps, TabId } from '../dashboard/props';
 import { nowPlayingCard, PAUSED_SHOWN_MS } from '../dashboard/nowPlaying';
 import { useReportProblem } from '../problems/problems';
+import { useVoiceActivity } from '../hooks/useVoiceActivity';
 import AlbumArtPlayer from './AlbumArtPlayer';
 import SpotifySetup from './SpotifySetup';
 import TrackQueue, { type QueueStatus } from './TrackQueue';
@@ -91,6 +92,7 @@ import { tabPanelId } from './AppTabs';
 import DashboardScreen from './DashboardScreen';
 import TabBackdrop from './TabBackdrop';
 import TabBar from './dashboard/TabBar';
+import VoiceActivity from './VoiceActivity';
 
 /** The minute it is now; the tab bar's clock changes only when this does. */
 const currentMinute = () => Math.floor(Date.now() / 60_000);
@@ -194,6 +196,7 @@ export default function TabletView() {
   const [queueError, setQueueError] = useState<string | null>(null);
   // AirPlay, Bluetooth and Sonos need the Pi's server, so they are offered on the kiosk only.
   const [onKiosk] = useState(isKiosk);
+  const voice = useVoiceActivity(onKiosk);
   // Someone who has just signed in with no phone linked: the kiosk offers to pair theirs straight away.
   const [pairingFor] = useState(() => (onKiosk ? takePhoneToPair() : null));
   const [isPairingOpen, setIsPairingOpen] = useState(pairingFor !== null);
@@ -1051,6 +1054,8 @@ export default function TabletView() {
             <UpdatePrompt newer={kioskUpdate.newer} onUpdate={kioskUpdate.start} onLater={kioskUpdate.dismissPrompt} />
           )}
         <UpdateConsole update={kioskUpdate} />
+
+        <VoiceActivity activity={voice} />
 
         {(sleep.asleep || sleep.dimmed) && (
           <SleepScreen dimmed={sleep.dimmed} backlit={hasBacklight} onWake={sleep.wake} />

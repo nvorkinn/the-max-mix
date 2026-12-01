@@ -20,6 +20,7 @@ browser. Run them with `npm run build && npm run test:e2e`.
 | `settings.spec.ts`   | Settings (`@settings`): colour, polling, screen sleep, kiosk-only buttons                                        |
 | `sleep.spec.ts`      | Screen sleep (`@sleep`): idle sleep, quiet hours, polling while asleep                                           |
 | `dialogs.spec.ts`    | Focus and dismissal of the dialogs: Settings, Speakers, debug (`@dialogs`)                                       |
+| `voice.spec.ts`      | Voice assistant (`@voice`): the glow while it listens and thinks, the answer while it speaks, taps go through    |
 | `update.spec.ts`     | Software update (`@update`): popup, streamed console, restart, failure                                           |
 | `setup.spec.ts`      | Setup and signing in (`@setup`)                                                                                  |
 | `status.spec.ts`     | Playback status (`@status`): errors, offline, rate limits and the quota, trouble with the tablet's own player    |
