@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetupStatus } from 'countdown-api';
 import userEvent from '../../test/user';
 import { loadDeviceConfig } from '../../countdown/config';
-import { deviceCredentials, finishSetup, forgetSetupVerifier } from '../../countdown/registration';
+import { deviceCredentials, finishSetup } from '../../countdown/registration';
 import { usePhonePairing } from '../../hooks/usePhonePairing';
-import { usePhoneSignIn, useSetupSignIn } from '../../hooks/usePhoneSignIn';
+import { useSetupSignIn } from '../../hooks/usePhoneSignIn';
 import { useScreenSleep } from '../../hooks/useScreenSleep';
 import { useSetupStatus } from '../../hooks/useSetupStatus';
 import { useSoloistKey } from '../../hooks/useSoloistKey';
@@ -23,13 +23,12 @@ vi.mock('../../countdown/registration', async importOriginal => ({
   ...(await importOriginal<typeof import('../../countdown/registration')>()),
   deviceCredentials: vi.fn(),
   finishSetup: vi.fn(),
-  forgetSetupVerifier: vi.fn(),
   pairingToken: vi.fn(() => Promise.resolve('a-token'))
 }));
 vi.mock('../../countdown/server', () => ({ countdownServer: () => 'https://countdown.build' }));
 vi.mock('../../countdown/config', () => ({ loadDeviceConfig: vi.fn() }));
 vi.mock('../../hooks/usePhonePairing', () => ({ usePhonePairing: vi.fn() }));
-vi.mock('../../hooks/usePhoneSignIn', () => ({ usePhoneSignIn: vi.fn(), useSetupSignIn: vi.fn() }));
+vi.mock('../../hooks/usePhoneSignIn', () => ({ useSetupSignIn: vi.fn() }));
 vi.mock('../../hooks/useScreenSleep', () => ({ useScreenSleep: vi.fn() }));
 vi.mock('../../hooks/useSetupStatus', () => ({ useSetupStatus: vi.fn() }));
 vi.mock('../../hooks/useSoloistKey', () => ({ useSoloistKey: vi.fn() }));
@@ -89,9 +88,8 @@ const recheck = vi.fn();
 const onWifi = (wifi: WifiState) => vi.mocked(useWifi).mockReturnValue([wifi, recheck]);
 
 const report = vi.fn<(facts: object) => Promise<boolean>>();
-/** What the server says of the setup: a status, null from one that doesn't follow setups, undefined until it has said. */
-const onServer = (status: SetupStatus | null | undefined) =>
-  vi.mocked(useSetupStatus).mockReturnValue({ status, report });
+/** What the server says of the setup: a status, or undefined until it has said. */
+const onServer = (status: SetupStatus | undefined) => vi.mocked(useSetupStatus).mockReturnValue({ status, report });
 
 const chapter = (name: string) => screen.getByRole('region', { name });
 const current = () =>
@@ -109,8 +107,8 @@ beforeEach(() => {
   onWifi({ state: 'connected', ssid: 'Home', address: 'an address' });
   vi.mocked(loadDeviceConfig).mockResolvedValue(null);
   report.mockResolvedValue(true);
-  // A server from before setups were followed, so the kiosk goes by what it knows itself.
-  onServer(null);
+  // The server follows the setup, which is on Account until someone owns the kiosk.
+  onServer({ step: 'account' });
 });
 
 afterEach(() => {
@@ -118,7 +116,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('SetupWizard, on a server that does not follow setups', () => {
+describe('SetupWizard, before anyone owns the kiosk', () => {
   it('welcomes first, then lists the chapters, the one on now lit, and starts on Wi-Fi with no Next button', async () => {
     vi.mocked(deviceCredentials).mockReturnValue(null);
     vi.mocked(peopleOnKiosk).mockReturnValue([]);
@@ -133,6 +131,7 @@ describe('SetupWizard, on a server that does not follow setups', () => {
       'Account',
       'Spotify',
       'Soloist',
+      'Location',
       'Presence'
     ]);
     expect(current()).toBe('Wi-Fi');
@@ -250,163 +249,6 @@ describe('SetupWizard, on a server that does not follow setups', () => {
     expect(await screen.findByRole('img', { name: CODE })).toBeInTheDocument();
     expect(useRegistration).toHaveBeenLastCalledWith(true, expect.any(Function));
   });
-
-  it('goes back to Wi-Fi when the kiosk loses its network, and on again once it is back', async () => {
-    vi.mocked(peopleOnKiosk).mockReturnValue([]);
-    const { rerender } = render(<SetupWizard />);
-    expect(current()).toBe('Spotify');
-    // One answer may be a blip.
-    onWifi({ state: 'disconnected', address: null });
-    rerender(<SetupWizard />);
-    expect(current()).toBe('Spotify');
-    onWifi({ state: 'disconnected', address: null });
-    rerender(<SetupWizard />);
-    expect(current()).toBe('Wi-Fi');
-    expect(await screen.findByText('wifi-settings')).toBeInTheDocument();
-    onWifi({ state: 'connected', ssid: 'Home', address: 'an address' });
-    rerender(<SetupWizard />);
-    expect(current()).toBe('Spotify');
-  });
-
-  it('stays on Presence without a network, which it does not need', () => {
-    const { rerender } = render(<SetupWizard />);
-    expect(current()).toBe('Presence');
-    onWifi({ state: 'disconnected', address: null });
-    rerender(<SetupWizard />);
-    onWifi({ state: 'disconnected', address: null });
-    rerender(<SetupWizard />);
-    expect(current()).toBe('Presence');
-  });
-
-  it('says that Soloist is set up once it has signed in here, and opens Presence at Continue', async () => {
-    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: false, deviceName: KIOSK });
-    const { rerender } = render(<SetupWizard />);
-    expect(current()).toBe('Soloist');
-    // They pick the kiosk in Spotify on their phone.
-    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: true, deviceName: KIOSK });
-    rerender(<SetupWizard />);
-    expect(current()).toBe('Soloist');
-    expect(screen.getByRole('status')).toHaveTextContent('Soloist is set up and signed in to Spotify.');
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(current()).toBe('Presence');
-  });
-
-  it('goes straight to Presence when Soloist was set up before', () => {
-    render(<SetupWizard />);
-    expect(current()).toBe('Presence');
-    expect(screen.queryByText('Soloist is set up and signed in to Spotify.')).not.toBeInTheDocument();
-  });
-
-  it('says to sign in on the phone on Spotify, runs the sign-in, and keeps the code for whoever lost the page', async () => {
-    vi.mocked(peopleOnKiosk).mockReturnValue([]);
-    render(<SetupWizard />);
-    expect(current()).toBe('Spotify');
-    expect(usePhoneSignIn).toHaveBeenCalled();
-    expect(chapter('Spotify')).toHaveTextContent('Sign in to Spotify on your phone.');
-    // The phone was sent on from Account, so the code is not asked for again.
-    expect(screen.queryByRole('img', { name: CODE })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Lost the page on your phone? Show the code again' }));
-    expect(await screen.findByRole('img', { name: CODE })).toBeInTheDocument();
-    expect(useSoloistKey).toHaveBeenLastCalledWith('', false);
-  });
-
-  it('waits on Soloist until the key is saved, asking for it for the person signed in', async () => {
-    vi.mocked(useSoloistKey).mockReturnValue({ pageUrl: 'https://countdown.build/soloist?code=c' });
-    render(<SetupWizard />);
-    expect(current()).toBe('Soloist');
-    expect(useSoloistKey).toHaveBeenLastCalledWith('max', true);
-    expect(chapter('Soloist')).toHaveTextContent('Soloist needs an API key from you.');
-    expect(screen.queryByRole('img', { name: CODE })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Lost the page on your phone? Show the code again' }));
-    expect(await screen.findByRole('img', { name: CODE })).toBeInTheDocument();
-    expect(usePhoneSignIn).not.toHaveBeenCalled();
-    // Soloist only starts once the key is there.
-    expect(useSoloistSignIn).toHaveBeenLastCalledWith(false);
-  });
-
-  it('has them pick the kiosk in Spotify once the key is saved, and moves on once Soloist is signed in', async () => {
-    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: false, deviceName: KIOSK });
-    const { rerender } = render(<SetupWizard />);
-    expect(current()).toBe('Soloist');
-    expect(useSoloistSignIn).toHaveBeenLastCalledWith(true);
-    expect(chapter('Soloist')).toHaveTextContent(`Open Spotify on your phone and pick ${KIOSK} in the device list.`);
-    expect(screen.queryByRole('img', { name: CODE })).not.toBeInTheDocument();
-
-    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: true, deviceName: KIOSK });
-    rerender(<SetupWizard />);
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(current()).toBe('Presence');
-    // Signed in is signed in: a Soloist that restarts later doesn't bring the chapter back.
-    expect(useSoloistSignIn).toHaveBeenLastCalledWith(false);
-    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: false, deviceName: KIOSK });
-    rerender(<SetupWizard />);
-    expect(current()).toBe('Presence');
-  });
-
-  it('only waits, with nothing to do, until Soloist has said whether it is signed in', () => {
-    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: null, deviceName: null });
-    render(<SetupWizard />);
-    expect(current()).toBe('Soloist');
-    expect(chapter('Soloist')).toHaveTextContent('');
-    expect(screen.queryByRole('img', { name: CODE })).not.toBeInTheDocument();
-  });
-
-  it('calls the kiosk The Max Mix when Soloist gave no name', () => {
-    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: false, deviceName: null });
-    render(<SetupWizard />);
-    expect(chapter('Soloist')).toHaveTextContent('pick The Max Mix in the device list.');
-  });
-
-  it('says what to do on the phone on Presence, and only looks for phones once it is OKd', async () => {
-    render(<SetupWizard />);
-    expect(current()).toBe('Presence');
-    expect(chapter('Presence')).toHaveTextContent('Open Settings, then Bluetooth, on your phone, and tap OK.');
-    expect(usePhonePairing).toHaveBeenLastCalledWith('max', false);
-
-    vi.mocked(usePhonePairing).mockReturnValue({
-      ...pairing,
-      pairing: { state: 'scanning', secondsLeft: 100, nearby: [PHONE] }
-    });
-    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
-    expect(usePhonePairing).toHaveBeenLastCalledWith('max', true);
-    expect(chapter('Presence')).toHaveTextContent('Select your phone when it appears.');
-    await userEvent.click(screen.getByRole('button', { name: PHONE.name }));
-    expect(pairing.pick).toHaveBeenCalledWith(PHONE.address, PHONE.name);
-  });
-
-  it('offers to try again when pairing fails', async () => {
-    vi.mocked(usePhonePairing).mockReturnValue({ ...pairing, error: 'No luck' });
-    render(<SetupWizard />);
-    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('No luck');
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(pairing.retry).toHaveBeenCalled();
-  });
-
-  it('finishes once the phone is paired: Done marks setup done and opens the app', async () => {
-    vi.mocked(usePhonePairing).mockReturnValue({
-      ...pairing,
-      pairing: { state: 'paired', name: PHONE.name, address: PHONE.address }
-    });
-    const onFinished = vi.fn();
-    render(<SetupWizard onFinished={onFinished} />);
-    expect(screen.getByText('Setup complete')).toBeInTheDocument();
-    await userEvent.click(await screen.findByRole('button', { name: 'Done' }));
-    expect(takePhoneToPair).toHaveBeenCalled();
-    expect(finishSetup).toHaveBeenCalled();
-    expect(onFinished).toHaveBeenCalled();
-    // Nothing is told to a server that doesn't follow setups, and no config is asked for on its account.
-    expect(report).not.toHaveBeenCalled();
-    expect(loadDeviceConfig).not.toHaveBeenCalled();
-    expect(forgetSetupVerifier).not.toHaveBeenCalled();
-  });
-
-  it('starts on Done when the phone was already paired', () => {
-    vi.mocked(peopleOnKiosk).mockReturnValue([{ ...MAX, phoneAddress: PHONE.address }]);
-    render(<SetupWizard />);
-    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem').every(item => item.classList.contains('is-done'))).toBe(true);
-  });
 });
 
 describe('SetupWizard, following the setup on the server', () => {
@@ -448,15 +290,13 @@ describe('SetupWizard, following the setup on the server', () => {
     expect(report).not.toHaveBeenCalled();
   });
 
-  it('only waits, starting nothing, until the server has said whether it follows the setup', () => {
+  it('only waits, starting no sign-in, until the server has said where the setup stands', () => {
     onServer(undefined);
     vi.mocked(peopleOnKiosk).mockReturnValue([]);
     render(<SetupWizard />);
     expect(current()).toBe('Spotify');
     expect(chapter('Spotify')).toHaveTextContent('');
-    expect(usePhoneSignIn).not.toHaveBeenCalled();
     expect(useSetupSignIn).not.toHaveBeenCalled();
-    expect(report).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -481,7 +321,7 @@ describe('SetupWizard, following the setup on the server', () => {
     expect(await screen.findByRole('img', { name: CODE })).toBeInTheDocument();
   });
 
-  it('finishes the sign-in the server made on Spotify, and starts none of its own', () => {
+  it('finishes the sign-in the server made on Spotify', () => {
     vi.mocked(peopleOnKiosk).mockReturnValue([]);
     onServer({ step: 'spotify' });
     const { rerender } = render(<SetupWizard />);
@@ -491,8 +331,19 @@ describe('SetupWizard, following the setup on the server', () => {
     onServer({ step: 'spotify', spotify_sign_in: SIGN_IN });
     rerender(<SetupWizard />);
     expect(useSetupSignIn).toHaveBeenLastCalledWith(SIGN_IN, expect.any(Function));
-    expect(usePhoneSignIn).not.toHaveBeenCalled();
     expect(useSoloistKey).toHaveBeenLastCalledWith('', false);
+  });
+
+  it('says to sign in on the phone on Spotify, and keeps the code for whoever lost the page', async () => {
+    vi.mocked(peopleOnKiosk).mockReturnValue([]);
+    onServer({ step: 'spotify' });
+    render(<SetupWizard />);
+    expect(current()).toBe('Spotify');
+    expect(chapter('Spotify')).toHaveTextContent('Sign in to Spotify on your phone.');
+    // The phone was sent on from Account, so the code is not asked for again.
+    expect(screen.queryByRole('img', { name: CODE })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Lost the page on your phone? Show the code again' }));
+    expect(await screen.findByRole('img', { name: CODE })).toBeInTheDocument();
   });
 
   it('asks for the Soloist key code as soon as someone is signed in, which is what moves the server on', () => {
@@ -511,10 +362,24 @@ describe('SetupWizard, following the setup on the server', () => {
     expect(useSetupSignIn).not.toHaveBeenCalled();
   });
 
+  it('waits on Soloist until the key is saved, asking for it for the person signed in', async () => {
+    onServer({ step: 'soloist_key' });
+    vi.mocked(useSoloistKey).mockReturnValue({ pageUrl: 'https://countdown.build/soloist?code=c' });
+    render(<SetupWizard />);
+    expect(current()).toBe('Soloist');
+    expect(useSoloistKey).toHaveBeenLastCalledWith('max', true);
+    expect(screen.queryByRole('img', { name: CODE })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Lost the page on your phone? Show the code again' }));
+    expect(await screen.findByRole('img', { name: CODE })).toBeInTheDocument();
+    // Soloist only starts once the key is there.
+    expect(useSoloistSignIn).toHaveBeenLastCalledWith(false);
+  });
+
   it('has them pick the kiosk in Spotify, tells the server its name, then that Soloist has signed in', () => {
     onServer({ step: 'soloist_sign_in' });
     vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: null, deviceName: null });
     const { rerender } = render(<SetupWizard />);
+    expect(useSoloistSignIn).toHaveBeenLastCalledWith(true);
     expect(chapter('Soloist')).toHaveTextContent('');
     expect(report).not.toHaveBeenCalled();
 
@@ -526,8 +391,9 @@ describe('SetupWizard, following the setup on the server', () => {
     vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: true, deviceName: KIOSK });
     rerender(<SetupWizard />);
     expect(report).toHaveBeenLastCalledWith({ soloist_device: KIOSK, soloist_signed_in: true });
+    // Signed in is signed in: Soloist is no longer watched, so one that restarts later doesn't take it back.
+    expect(useSoloistSignIn).toHaveBeenLastCalledWith(false);
     // The phone goes on by itself, so nothing here waits for a tap: the chapter changes when the server's step does.
-    expect(screen.queryByText('Soloist is set up and signed in to Spotify.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
     onServer({ step: 'location', soloist_device: KIOSK });
     rerender(<SetupWizard />);
@@ -539,6 +405,13 @@ describe('SetupWizard, following the setup on the server', () => {
     vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: false, deviceName: 'x'.repeat(80) });
     render(<SetupWizard />);
     expect(report).toHaveBeenLastCalledWith({ soloist_device: 'x'.repeat(64) });
+  });
+
+  it('calls the kiosk The Max Mix when Soloist gave no name', () => {
+    onServer({ step: 'soloist_sign_in' });
+    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: false, deviceName: null });
+    render(<SetupWizard />);
+    expect(chapter('Soloist')).toHaveTextContent('pick The Max Mix in the device list.');
   });
 
   it('leaves Location to the phone, and gets the config again once it is saved or skipped there', async () => {
@@ -574,6 +447,42 @@ describe('SetupWizard, following the setup on the server', () => {
       phone_paired: true
     });
     expect(await screen.findByText('Setup complete')).toBeInTheDocument();
+  });
+
+  it('says what to do on the phone on Presence, and only looks for phones once it is OKd', async () => {
+    onServer({ step: 'presence' });
+    render(<SetupWizard />);
+    expect(current()).toBe('Presence');
+    expect(chapter('Presence')).toHaveTextContent('Open Settings, then Bluetooth, on your phone, and tap OK.');
+    expect(usePhonePairing).toHaveBeenLastCalledWith('max', false);
+
+    vi.mocked(usePhonePairing).mockReturnValue({
+      ...pairing,
+      pairing: { state: 'scanning', secondsLeft: 100, nearby: [PHONE] }
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(usePhonePairing).toHaveBeenLastCalledWith('max', true);
+    expect(chapter('Presence')).toHaveTextContent('Select your phone when it appears.');
+    await userEvent.click(screen.getByRole('button', { name: PHONE.name }));
+    expect(pairing.pick).toHaveBeenCalledWith(PHONE.address, PHONE.name);
+  });
+
+  it('offers to try again when pairing fails', async () => {
+    onServer({ step: 'presence' });
+    vi.mocked(usePhonePairing).mockReturnValue({ ...pairing, error: 'No luck' });
+    render(<SetupWizard />);
+    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('No luck');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(pairing.retry).toHaveBeenCalled();
+  });
+
+  it('starts on Done when the phone was already paired, and tells the server so', () => {
+    onServer({ step: 'presence' });
+    vi.mocked(peopleOnKiosk).mockReturnValue([{ ...MAX, phoneAddress: PHONE.address }]);
+    render(<SetupWizard />);
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    expect(report).toHaveBeenLastCalledWith({ soloist_device: KIOSK, soloist_signed_in: true, phone_paired: true });
   });
 
   it('is complete when the server says so, though this page never saw the phone paired', async () => {
@@ -614,15 +523,17 @@ describe('SetupWizard, following the setup on the server', () => {
     });
   });
 
-  it('goes back to Wi-Fi when the kiosk loses its network before Presence, and on again once it is back', () => {
+  it('goes back to Wi-Fi when the kiosk loses its network before Presence, and on again once it is back', async () => {
     onServer({ step: 'location' });
     const { rerender } = render(<SetupWizard />);
+    // One answer may be a blip.
     onWifi({ state: 'disconnected', address: null });
     rerender(<SetupWizard />);
     expect(current()).toBe('Location');
     onWifi({ state: 'disconnected', address: null });
     rerender(<SetupWizard />);
     expect(current()).toBe('Wi-Fi');
+    expect(await screen.findByText('wifi-settings')).toBeInTheDocument();
     expect(ticked()).toEqual(['Account', 'Spotify', 'Soloist']);
     expect(useSetupStatus).toHaveBeenLastCalledWith(false);
     onWifi({ state: 'connected', ssid: 'Home', address: 'an address' });

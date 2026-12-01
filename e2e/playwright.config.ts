@@ -22,7 +22,7 @@ export default defineConfig({
   // that merges them makes the HTML report and the JSON one the pull request comment (scripts/screenshot-comment.ts) reads.
   reporter: process.env['CI'] ? [['list'], ['blob', { outputDir: 'blob-report' }]] : 'list',
   outputDir: 'test-results',
-  // One baseline per screenshot, not per OS: they are only compared on the CI browser (see visual.spec.ts).
+  // One baseline per screenshot, not per OS: they are only compared on the CI browser.
   snapshotPathTemplate: '{testDir}/screenshots/{testFileName}/{arg}{ext}',
   use: {
     // The runner draws in software, where the tab fade and the Dashboard's motion cost far more CPU than the rest of a

@@ -1,21 +1,21 @@
 // cspell:ignore GZZLUEAC GZZLUBOR GZZLULBN Effra Southwrk Lambeth TIMS Dagsnytt Abels tårn Efmt podkast
-import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import panelsJson from '../vendor/countdown-api/src/countdown_api/fixtures/device_panels.json' with { type: 'json' };
+import podcastsJson from '../vendor/countdown-api/src/countdown_api/fixtures/podcasts.json' with { type: 'json' };
+import searchJson from '../vendor/countdown-api/src/countdown_api/fixtures/search.json' with { type: 'json' };
+import touchscreenJson from '../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json' with { type: 'json' };
 
-const fixture = JSON.parse(
-  readFileSync(new URL('../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json', import.meta.url), 'utf8')
-) as { config: { display: { quiet_hours: object } } };
+const fixture = touchscreenJson as { config: { display: { quiet_hours: object } } };
 
-const search = JSON.parse(
-  readFileSync(new URL('../vendor/countdown-api/src/countdown_api/fixtures/search.json', import.meta.url), 'utf8')
-) as { stops_query: string; stops: object[]; places_query: string; places: object[]; here: object[] };
+const search = searchJson as {
+  stops_query: string;
+  stops: object[];
+  places_query: string;
+  places: object[];
+  here: object[];
+};
 
-const panels = JSON.parse(
-  readFileSync(
-    new URL('../vendor/countdown-api/src/countdown_api/fixtures/device_panels.json', import.meta.url),
-    'utf8'
-  )
-) as { arrivals: object };
+const panels = panelsJson as { arrivals: object };
 
 // countdown-server's screens' API, as the build names it (.env.production).
 const API = 'https://api.countdown.build';
@@ -426,6 +426,9 @@ export async function fakeSetup(page: Page, rest: { server?: Awaited<ReturnType<
   };
 }
 
+/** The time the Dashboard tests fix the clock at: Tuesday 17 November 2026, 09:20 in London. */
+export const DASHBOARD_NOW = new Date('2026-11-17T09:20:00Z');
+
 /**
  * An owned kiosk's config with the stops fakeFeed answers for and the London postcode its notices are for, in the
  * app's default colour.
@@ -794,16 +797,14 @@ interface FeedOptions {
 }
 
 /**
- * Stands in for countdown-server's live feed (GET /api/devices/feed, countdown-api's getFeed) for an owned kiosk: each
- * stream sends the weather, departures and notices as read at `now` (the page's fixed clock) and then ends, as the
- * server's do; its `retry` keeps the next one a minute off unless `retryMs` says otherwise.
+ * What each of the feed's streams sends (see fakeFeed): the weather, departures and notices as read at `now`, as
+ * countdown-api's DeviceWeather, DeviceArrivals and DeviceNotices. The visual tests hand the same to the Dashboard.
  */
-export async function fakeFeed(page: Page, now: Date, options: FeedOptions = {}) {
+export function feedAt(now: Date, options: FeedOptions = {}) {
   const {
     long = false,
     none = false,
     arrivals = () => arrivalsAt(now, long),
-    retryMs = 60_000,
     enturStops,
     metalerts,
     bins,
@@ -813,10 +814,21 @@ export async function fakeFeed(page: Page, now: Date, options: FeedOptions = {})
     if (enturStops) return osloNotices(enturStops(), metalerts, bins);
     return others ? otherNoticesAt(now) : { ...noticesAt(now, none), entur_stops: [] };
   };
+  return { weather: weatherAt(now), arrivals: arrivals(), notices: notices() };
+}
+
+/**
+ * Stands in for countdown-server's live feed (GET /api/devices/feed, countdown-api's getFeed) for an owned kiosk: each
+ * stream sends the weather, departures and notices as read at `now` (the page's fixed clock, see feedAt) and then
+ * ends, as the server's do; its `retry` keeps the next one a minute off unless `retryMs` says otherwise.
+ */
+export async function fakeFeed(page: Page, now: Date, options: FeedOptions = {}) {
+  const { retryMs = 60_000 } = options;
   await page.route(FEED, route => {
     const cors = corsFor(route.request().headers()['origin']);
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    const events = [message('weather', weatherAt(now)), message('arrivals', arrivals()), message('notices', notices())];
+    const { weather, arrivals, notices } = feedAt(now, options);
+    const events = [message('weather', weather), message('arrivals', arrivals), message('notices', notices)];
     return route.fulfill({
       status: 200,
       headers: { ...cors, 'Cache-Control': 'no-store' },
@@ -856,9 +868,7 @@ export function linesAt(now: Date, lines: readonly (readonly string[])[]) {
   };
 }
 
-const podcastsFixture = JSON.parse(
-  readFileSync(new URL('../vendor/countdown-api/src/countdown_api/fixtures/podcasts.json', import.meta.url), 'utf8')
-) as { value: FakePodcasts };
+const podcastsFixture = podcastsJson as { value: FakePodcasts };
 
 interface FakeEpisode {
   id: string;

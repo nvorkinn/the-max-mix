@@ -87,11 +87,11 @@ export function usePhoneSignIn(onSignedIn: () => void, as = ''): PhoneSignInStat
 }
 
 /**
- * The first person's sign-in during setup, on a server that follows the setup: the server made `signIn` itself, from
- * the challenge the kiosk reported when it registered, and sent the owner's phone to Spotify with it. The kiosk asks
- * for its result every couple of seconds, exchanges Spotify's code with the verifier it kept, forgets the verifier and
- * calls `onSignedIn`. A sign-in that failed, lapsed or couldn't be finished is left alone: the phone is offered to try
- * again, and the setup's status then names a new one.
+ * The first person's sign-in during setup: the server made `signIn` itself, from the challenge the kiosk reported when
+ * it registered, and sent the owner's phone to Spotify with it. The kiosk asks for its result every couple of seconds,
+ * exchanges Spotify's code with the verifier it kept, forgets the verifier and calls `onSignedIn`. A sign-in that
+ * failed, lapsed or couldn't be finished is left alone: the phone is offered to try again, and the setup's status then
+ * names a new one.
  */
 export function useSetupSignIn(signIn: SpotifySignIn | undefined, onSignedIn: () => void): void {
   const onSignedInRef = useRef(onSignedIn);
