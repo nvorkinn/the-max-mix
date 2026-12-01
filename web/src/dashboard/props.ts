@@ -122,6 +122,14 @@ export type NoticeKind =
  */
 export type NoticeSeverity = 'severe' | 'disruption' | 'planned' | 'info' | 'everyday';
 
+/** One of the things a notice is about: a parcel's name, with its carrier on a line under it. */
+export interface NoticeEntry {
+  /** Unique within its notice: a parcel's carrier and tracking number. */
+  id: string;
+  title: string;
+  line: string;
+}
+
 /** @public One row of the notice board. */
 export interface NoticeItem {
   /** Stable across updates, so a row isn't redrawn (or faded in again) when nothing about it changed. */
@@ -134,6 +142,8 @@ export interface NoticeItem {
   summary: string;
   /** The full text, opened by tapping the row; null when there is no more to say, and then the row has no chevron. */
   detail: string | null;
+  /** What it's about one by one, listed instead of `detail` when the row is tapped (each parcel of a parcels notice). */
+  items?: readonly NoticeEntry[];
 }
 
 /** @public */

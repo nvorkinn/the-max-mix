@@ -11,6 +11,9 @@ export const NOTICE_ROW_HEIGHT = 68;
 /** How long a notice new to the board takes to fade in. */
 export const ARRIVE_MS = 600;
 
+/** Whether a notice has more to show when tapped. */
+const opens = (notice: NoticeItem) => notice.detail !== null || Boolean(notice.items?.length);
+
 const severityStyle = (notice: NoticeItem) => ({ '--icon': `var(--${notice.severity})` }) as CSSProperties;
 
 /** A notice's title on one line: one too long for the row is cut short, and every so often rolls across to show the rest. */
@@ -59,12 +62,12 @@ export default function NoticeBoard({ notices, count, arriving, onOpen }: Readon
                 <NoticeTitle title={notice.title} />
                 <span className="dashboard-notice-summary">{notice.summary}</span>
               </span>
-              {notice.detail && <ChevronRight className="lucide dashboard-notice-chevron" aria-hidden="true" />}
+              {opens(notice) && <ChevronRight className="lucide dashboard-notice-chevron" aria-hidden="true" />}
             </>
           );
           return (
             <li key={notice.id} data-arriving={arriving.has(notice.id) || undefined}>
-              {notice.detail ? (
+              {opens(notice) ? (
                 <button
                   type="button"
                   className="dashboard-notice"
@@ -110,7 +113,7 @@ export function useArrivals(notices: readonly NoticeItem[]): ReadonlySet<string>
   return arriving;
 }
 
-/** A notice's full text over the whole panel; a tap anywhere closes it. */
+/** A notice's full text (or what it's about, one by one) over the whole panel; a tap anywhere closes it. */
 export function NoticeSheet({ notice, onClose }: Readonly<{ notice: NoticeItem; onClose: () => void }>) {
   const t = useT();
   const Icon = NOTICE_ICONS[notice.kind];
@@ -121,7 +124,19 @@ export function NoticeSheet({ notice, onClose }: Readonly<{ notice: NoticeItem; 
           <Icon className="lucide" aria-hidden="true" />
           <h2 id="dashboard-sheet-title">{notice.title}</h2>
         </div>
-        <p>{notice.detail}</p>
+        {notice.items && notice.items.length > 0 && (
+          <ol className="dashboard-sheet-items">
+            {notice.items.map(item => (
+              <li key={item.id}>
+                <span className="dashboard-sheet-item-title">{item.title}</span>
+                {item.line && <span className="dashboard-sheet-item-line">{item.line}</span>}
+              </li>
+            ))}
+          </ol>
+        )}
+        {[...new Set(notice.detail?.split('\n').filter(Boolean))].map(paragraph => (
+          <p key={paragraph}>{paragraph}</p>
+        ))}
         <button type="button" className="dashboard-icon-button" aria-label={t('dashboard.close')} onClick={onClose}>
           <X className="lucide" />
         </button>

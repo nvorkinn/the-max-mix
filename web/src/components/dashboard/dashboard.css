@@ -947,6 +947,37 @@ button.dashboard-notice {
   line-height: 1.45;
   color: var(--muted);
 }
+.dashboard-sheet-card p + p {
+  margin-top: 10px;
+}
+.dashboard-sheet-items {
+  margin-top: 14px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+.dashboard-sheet-items li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 0;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+}
+.dashboard-sheet-items li:first-child {
+  border-top: 0;
+}
+.dashboard-sheet-item-title {
+  font-size: 22px;
+  font-weight: 600;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.dashboard-sheet-item-line {
+  font-size: 18px;
+  color: var(--muted);
+}
 .dashboard-sheet-card .dashboard-icon-button {
   position: absolute;
   top: 22px;

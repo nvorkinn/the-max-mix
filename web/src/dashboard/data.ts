@@ -6,6 +6,7 @@ import type { TouchscreenConfig } from 'countdown-api';
 import type { ClockFormat } from '../utils/clockFormat';
 import { DEFAULT_CLOCK_FORMAT } from '../utils/clockFormat';
 import { readArrivals } from './arrivals';
+import type { NoticeEntry } from './props';
 import { readNotices } from './notices';
 import { getWeather } from './weather';
 import type { Weather } from './weather';
@@ -54,6 +55,8 @@ export interface Notice {
   summary: string;
   /** The provider's full text. */
   detail: string;
+  /** What the notice is about, one by one (each parcel of a parcels notice), listed when it's tapped instead of `detail`. */
+  items?: readonly NoticeEntry[];
 }
 
 /** Either section is null when the server has none to give. */

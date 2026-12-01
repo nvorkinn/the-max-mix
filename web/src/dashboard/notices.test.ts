@@ -119,7 +119,8 @@ describe('the notice board', () => {
       ['weather', 'minor', 'Weather warning'],
       ['closure', 'planned', 'Northern line: Part closed']
     ]);
-    expect(notices[1]?.detail).toMatch(/^Northern Line: Severe delays .* GOOD SERVICE on the rest of the line\.$/);
+    // TfL's "Northern Line:" left out, as the title says it, and a sentence to a line.
+    expect(notices[1]?.detail).toMatch(/^Severe delays .*\nGood service on the rest of the line\.$/s);
   });
 
   it("walks countdown-api's example: the statuses in force, each said in the short form a model made of it", () => {
@@ -221,7 +222,10 @@ describe('bus notices', () => {
     expect(notices[1]?.summary).toBe(
       'Routes 333 and 415 are diverted away from Kennington Park Road due to emergency gas works.'
     );
-    expect(notices[1]?.detail).toBe(DIVERSION.replaceAll(/\s+/g, ' '));
+    expect(notices[1]?.detail).toBe(
+      'Routes 333 and 415 are diverted away from Kennington Park Road due to emergency gas works.\n' +
+        'Use stops on Kennington Road.'
+    );
   });
 
   it("says a reason in the short form a model made of it, matched with the reason's whitespace squashed", () => {
@@ -442,9 +446,7 @@ describe('the other notices the e-paper screens show', () => {
       ['Kennington station', 'info', 'The southbound Charing Cross branch platform is closed for cleaning.'],
       ['Kennington station', 'info', 'No step-free access to the platforms.']
     ]);
-    expect(notices[0]?.detail).toBe(
-      'KENNINGTON UNDERGROUND STATION: The southbound Charing Cross branch platform is closed for cleaning.'
-    );
+    expect(notices[0]?.detail).toBe('The southbound Charing Cross branch platform is closed for cleaning.');
     const short = {
       text: 'Kennington: No step-free access to the platforms.',
       title: 'No step-free access',

@@ -3,7 +3,7 @@
 // grouped as the e-paper screens group them (countdown's renderer, notices/parcels.py): one notice for the parcels out
 // for delivery, one for those that need the owner, one for the late ones, one for each day parcels are due, one for
 // those with no day yet and one for those just delivered. A notice for one parcel names it; for several, it counts
-// them and names them in its line. The words are the kiosk's own: the e-paper screens word theirs with countdown's
+// them and names them in its line. Tapped, it lists them one by one, each over its carrier. The words are the kiosk's own: the e-paper screens word theirs with countdown's
 // own catalog, not countdown-api's (strings.ts).
 
 import type { Parcel } from 'countdown-api';
@@ -12,6 +12,7 @@ import { DEFAULT_LANGUAGE, localeOf } from '../i18n/language';
 import { translate } from '../i18n/translate';
 import type { StringId } from '../i18n/strings';
 import type { Notice } from './data';
+import type { NoticeEntry } from './props';
 import { say } from './messages';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -31,6 +32,20 @@ function arrivingWhen(day: string, now: Date, language: Language): string {
     .replace(',', '');
 }
 
+/**
+ * A parcel as its notice lists it when tapped: what it is over its carrier. One Parcel knows only by its tracking number
+ * (the provider names it that when it has no description) is "Order 1", "Order 2"…, with the number beside the carrier.
+ */
+function entry(parcel: Parcel, name: string, index: number, language: Language): NoticeEntry {
+  const id = `${parcel.carrier}:${parcel.tracking_number}`;
+  if (name !== parcel.tracking_number) return { id, title: name, line: parcel.carrier };
+  return {
+    id,
+    title: translate('parcel.order', language, { number: index + 1 }),
+    line: `${parcel.carrier} · ${parcel.tracking_number}`
+  };
+}
+
 /** A notice about `group`, titled by `title` with its count, with their names as its line. */
 function groupNotice(
   id: string,
@@ -47,7 +62,8 @@ function groupNotice(
     severity,
     title: translate(title, language, { ...args, count: group.length }),
     summary: names.join(', '),
-    detail: group.map((parcel, index) => `${names[index]} (${parcel.carrier}, ${parcel.tracking_number})`).join('\n')
+    detail: '',
+    items: group.map((parcel, index) => entry(parcel, names[index] ?? parcel.tracking_number, index, language))
   };
 }
 

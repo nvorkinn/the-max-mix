@@ -96,7 +96,10 @@ describe("the National Weather Service's alerts", () => {
     ]);
     expect(notices[0]?.id).toBe(`nws:${NWS_ALERTS[0]?.id ?? ''}`);
     expect(notices[0]?.summary).toMatch(/^Winter Storm Warning \S+ \d\d:00–\d\d:00$/);
-    expect(notices[0]?.detail).toMatch(/^Winter Storm Warning issued .* \* WHAT\.\.\.Heavy snow .* If you must travel/);
+    // The NWS's paragraphs kept, each on its own line, "* WHAT..." said as "What:".
+    expect(notices[0]?.detail).toMatch(
+      /^Winter Storm Warning issued [^\n]*\nWhat: Heavy snow .*\nWhere: New York City\..*\nIf you must travel/s
+    );
     // An alert with no instruction says its headline and description.
     expect(notices[1]?.detail).not.toContain('null');
   });

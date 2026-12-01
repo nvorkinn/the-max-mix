@@ -244,6 +244,7 @@ export const STRINGS = {
     en: '{count, plural, one {Parcel delivered} other {# parcels delivered}}',
     nb: '{count, plural, one {Pakke levert} other {# pakker levert}}'
   },
+  'parcel.order': { en: 'Order {number}', nb: 'Ordre {number}' },
   // Settings › Countdown.
   'countdown.add': { en: 'Add a station or stop', nb: 'Legg til en stasjon eller et stopp' },
   'countdown.saved': { en: 'Saved stops', nb: 'Lagrede stopp' },
