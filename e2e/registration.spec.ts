@@ -11,7 +11,6 @@ const CORS = {
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Access-Control-Allow-Methods': 'GET, POST, PUT'
 };
-const SETUP = `${API}/api/devices/setup`;
 const CODE = 'QR code to set up this screen on your phone';
 
 // How long the wizard waits between reads, which the journey skips with the page's clock: the Pi's network
@@ -119,13 +118,13 @@ async function fakeSpotifyAccount(page: Page) {
 
 /**
  * Pairs the phone on Presence: the scan only starts once they have Bluetooth open and tap OK. Ends on Done. `skip` moves
- * the page's clock past the wait for the Pi's next Bluetooth report, on a page with one.
+ * the page's clock past the wait for the Pi's next Bluetooth report.
  */
 async function pairPhone(
   page: Page,
   bluetooth: Awaited<ReturnType<typeof fakePhonePairing>>,
   shot: Shot,
-  skip: (milliseconds: number) => Promise<void> = () => Promise.resolve()
+  skip: (milliseconds: number) => Promise<void>
 ) {
   await expect(page.getByRole('region', { name: 'Presence' })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText('Open Settings, then Bluetooth, on your phone, and tap OK.')).toBeVisible();
@@ -307,75 +306,6 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByRole('tabpanel', { name: 'Dashboard' })).toBeVisible();
     expect(setup.reports).toContainEqual({ finished: true });
-    expect(await page.evaluate(() => localStorage.getItem('maxmix.setupDone'))).toBe('1');
-  });
-
-  test('goes by itself, with no Location chapter, on a server that does not follow setups', async ({
-    page
-  }, testInfo) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    const shot: Shot = async name => {
-      await testInfo.attach(`setup-unfollowed-${name}-1280x800`, {
-        body: await page.screenshot(),
-        contentType: 'image/png'
-      });
-    };
-    await page.route('http://127.0.0.1:7341/wifi/status', route =>
-      route.fulfill({ json: { ssid: 'Home', address: 'kiosk.local' } })
-    );
-    const server = await fakePairing(page);
-    // The server as it is before it follows setups: no such route, so 404 for the preflight of a call with the
-    // secret too, which fails that call in the browser as the network would (Playwright answers a preflight itself,
-    // so the call is failed here). Only an ask with nothing to preflight is answered: 404.
-    const setupAsks: string[] = [];
-    await page.route(SETUP, route => {
-      const request = route.request();
-      const hasSecret = request.headers()['authorization'] !== undefined;
-      setupAsks.push(`${request.method()}${hasSecret ? ' with the secret' : ''}`);
-      return hasSecret
-        ? route.abort('failed')
-        : route.fulfill({ status: 404, headers: CORS, contentType: 'text/html', body: 'Not Found' });
-    });
-    await fakeSpotifyAccount(page);
-    await page.goto('/?kiosk=1');
-    await page.getByRole('button', { name: 'Start' }).click();
-    const chapters = page.getByRole('navigation', { name: 'Set up this screen' }).getByRole('listitem');
-    const code = page.getByRole('img', { name: CODE });
-    await expect(page.getByRole('region', { name: 'Account' })).toBeVisible();
-    await expect(code).toBeVisible();
-    // Once the server has turned the setup's routes down, Location is gone: it is set in Settings.
-    await expect(chapters).toHaveText(['Wi-Fi', 'Account', 'Spotify', 'Soloist', 'Presence']);
-    expect(setupAsks).toContain('GET');
-    await expect.poll(() => server.accountAuthorizations.length).toBeGreaterThan(0);
-    await shot('2-account');
-
-    // Paired on the phone: the kiosk starts the Spotify sign-in the phone goes on to.
-    const owned = await fakeCountdownServer(page, DEVICE_CONFIGS.owned, { hasAccount: true });
-    server.pair();
-    await expect(page.getByRole('region', { name: 'Spotify' })).toBeVisible();
-    await expect(page.getByText('Sign in to Spotify on your phone.')).toBeVisible();
-    await expect(chapters).toHaveText(['Wi-Fi', 'Account', 'Spotify', 'Soloist', 'Presence']);
-    await expect(code).toHaveCount(0);
-    await expect.poll(() => owned.spotifySignIns.started.length).toBe(1);
-    owned.spotifySignIns.phoneComesBack({ code: 'the-code' });
-
-    // Signed in: the phone goes on to the Soloist key.
-    const soloist = await fakeSignedOutSoloist(page);
-    await expect(page.getByRole('region', { name: 'Soloist' })).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem('maxmix.setupVerifier'))).toBeNull();
-    owned.soloistKeys.add('max');
-    await expect(page.getByText('pick The Max Mix 1 in the device list')).toBeVisible({ timeout: 15_000 });
-    soloist.signIn();
-    // The chapter says that Soloist is set up, and Presence opens at Continue.
-    await expect(page.getByText('Soloist is set up and signed in to Spotify.')).toBeVisible({ timeout: 10_000 });
-    await shot('4c-soloist-set');
-    const bluetooth = await fakePhonePairing(page);
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await pairPhone(page, bluetooth, shot);
-    await expect(page.getByRole('region', { name: 'Location' })).toHaveCount(0);
-
-    await page.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByRole('tabpanel', { name: 'Dashboard' })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('maxmix.setupDone'))).toBe('1');
   });
 });

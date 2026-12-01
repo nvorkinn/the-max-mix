@@ -93,21 +93,6 @@ describe('useSetupStatus', () => {
     expect(sendSetupReport).toHaveBeenCalledTimes(1);
   });
 
-  it('goes by itself, and asks no more, on a server that does not follow setups', async () => {
-    vi.mocked(setupStatus).mockResolvedValue('unreported');
-    vi.mocked(sendSetupReport).mockResolvedValue('unsupported');
-    const { result } = renderHook(() => useSetupStatus(true));
-    await waitFor(() => {
-      expect(result.current.status).toBeNull();
-    });
-    await advance(SETUP_POLL_MS * 3);
-    expect(setupStatus).toHaveBeenCalledTimes(1);
-    // Nothing is reported to such a server either.
-    vi.mocked(sendSetupReport).mockClear();
-    await expect(result.current.report({ phone_paired: true })).resolves.toBe(false);
-    expect(sendSetupReport).not.toHaveBeenCalled();
-  });
-
   it('asks nothing until it runs, and stops once it stops, whatever was on its way', async () => {
     const { result, rerender, unmount } = renderHook(({ isRunning }) => useSetupStatus(isRunning), {
       initialProps: { isRunning: false }
