@@ -46,7 +46,7 @@ export function soloistCommand(text: string): string | null {
 }
 
 /** A WebSocket message's text, whichever form `ws` handed it over in. */
-function textOf(data: RawData): string {
+export function textOf(data: RawData): string {
   if (Array.isArray(data)) return Buffer.concat(data).toString('utf8');
   return (Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data))).toString('utf8');
 }
