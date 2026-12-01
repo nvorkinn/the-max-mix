@@ -13,6 +13,16 @@ const CORS = {
 };
 const CODE = 'QR code to set up this screen on your phone';
 
+// How long the wizard waits between reads, which the journey skips with the page's clock: the Pi's network
+// (SetupWizard's NETWORK_POLL_MS), the server's setup, pairing and sign-in (SETUP_POLL_MS, PAIRING_POLL_MS,
+// PHONE_SIGN_IN_POLL_MS), the Soloist key (SOLOIST_KEY_POLL_MS) and the Pi's Bluetooth (usePhonePairing's POLL_MS).
+const NETWORK_READ_MS = 3000;
+const SERVER_READ_MS = 2000;
+const SOLOIST_KEY_READ_MS = 5000;
+/** How long Soloist has to say it is signed out before the wizard takes it as so (useSoloistSignIn). */
+const SIGNED_OUT_MS = 3000;
+const BLUETOOTH_READ_MS = 1500;
+
 /**
  * Stands in for countdown-server's device registration (POST /api/devices/register) and its account route, which
  * answers 409 until someone has scanned the QR code and owns the kiosk (`pair()`). Returns what the kiosk sent.
@@ -106,24 +116,35 @@ async function fakeSpotifyAccount(page: Page) {
   return exchanges;
 }
 
-/** Pairs the phone on Presence: the scan only starts once they have Bluetooth open and tap OK. Ends on Done. */
-async function pairPhone(page: Page, bluetooth: Awaited<ReturnType<typeof fakePhonePairing>>, shot: Shot) {
+/**
+ * Pairs the phone on Presence: the scan only starts once they have Bluetooth open and tap OK. Ends on Done. `skip` moves
+ * the page's clock past the wait for the Pi's next Bluetooth report.
+ */
+async function pairPhone(
+  page: Page,
+  bluetooth: Awaited<ReturnType<typeof fakePhonePairing>>,
+  shot: Shot,
+  skip: (milliseconds: number) => Promise<void>
+) {
   await expect(page.getByRole('region', { name: 'Presence' })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText('Open Settings, then Bluetooth, on your phone, and tap OK.')).toBeVisible();
   await shot('6-presence');
   expect(bluetooth.asked).toEqual([]);
   bluetooth.report.pairing = { state: 'scanning', secondsLeft: 100, nearby: [PHONE] };
   await page.getByRole('button', { name: 'OK' }).click();
+  await skip(BLUETOOTH_READ_MS);
   await expect(page.getByRole('button', { name: PHONE.name })).toBeVisible();
   expect(bluetooth.asked).toContain('/bluetooth/pair-phone');
   await shot('6b-presence-scanning');
   // The request comes up on the phone they tapped, which the screen points them to.
   bluetooth.report.pairing = { state: 'pairing', name: PHONE.name, code: 287_389, isConfirmed: false };
   await page.getByRole('button', { name: PHONE.name }).click();
+  await skip(BLUETOOTH_READ_MS);
   await expect(page.getByText('Approve pairing request on')).toBeVisible();
   await expect(page.getByText(PHONE.name)).toBeVisible();
   await shot('6c-presence-pairing');
   bluetooth.report.pairing = { state: 'paired', name: PHONE.name, address: PHONE.address };
+  await skip(BLUETOOTH_READ_MS);
   await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
   await expect(page.getByText('Setup complete')).toBeVisible();
   await shot('7-done');
@@ -169,6 +190,9 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     const rest: { server?: Awaited<ReturnType<typeof fakeCountdownServer>> } = {};
     const setup = await fakeSetup(page, rest);
     const exchanges = await fakeSpotifyAccount(page);
+    // The clock runs as usual; each wait for the wizard's next read is skipped.
+    await page.clock.install();
+    const skip = (milliseconds: number) => page.clock.fastForward(milliseconds);
     await page.goto('/?kiosk=1');
     // The welcome says what is coming, and Start opens the chapters.
     await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
@@ -184,6 +208,7 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     expect(server.registrations).toHaveLength(0);
     expect(setup.reports).toHaveLength(0);
     isOnline = true;
+    await skip(NETWORK_READ_MS);
 
     // One QR code from here on. The kiosk registers, tells the server what its first person's Spotify sign-in asks
     // for (the challenge of a verifier it keeps), and waits for its owner.
@@ -207,6 +232,7 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     rest.server = owned;
     server.pair();
     setup.phone.pair();
+    await skip(SERVER_READ_MS);
     await expect(page.getByRole('region', { name: 'Spotify' })).toBeVisible();
     // The phone was sent on, so the code is not shown again, only what happens there.
     await expect(page.getByText('Sign in to Spotify on your phone.')).toBeVisible();
@@ -217,8 +243,11 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     const soloist = await fakeSignedOutSoloist(page);
     setup.phone.goesToSpotify();
     setup.phone.comesBackFromSpotify({ code: 'the-code' });
+    await skip(SERVER_READ_MS);
 
     // Signed in: the kiosk asks for the Soloist key code at once, which moves both on to the key.
+    await expect.poll(() => owned.soloistCodes).toContain('max');
+    await skip(SERVER_READ_MS);
     await expect(page.getByRole('region', { name: 'Soloist' })).toBeVisible();
     await expect(page.getByText('Soloist needs an API key from you.')).toBeVisible();
     expect(owned.spotifySignIns.started).toHaveLength(0);
@@ -228,17 +257,19 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     expect(exchanges[0]?.get('redirect_uri')).toBe(SPOTIFY_REDIRECT);
     expect(setup.reports.every(report => report.spotify?.code_challenge === challenge)).toBe(true);
     expect(await page.evaluate(() => localStorage.getItem('maxmix.setupVerifier'))).toBeNull();
-    expect(owned.soloistCodes).toContain('max');
     await expect(code).toHaveCount(0);
     await shot('4-soloist');
     // Whoever lost the page on their phone can have the code back.
     await page.getByRole('button', { name: 'Lost the page on your phone? Show the code again' }).click();
     await expect(code).toBeVisible();
     setup.phone.savesKey('max');
+    await skip(SOLOIST_KEY_READ_MS);
+    await expect.poll(soloist.saidSignedOut).toBe(true);
+    await skip(SIGNED_OUT_MS);
 
     // The key starts Soloist, which signs in once they pick the kiosk in Spotify on their phone. The server is told
     // what Soloist is called, for the phone to say which device to pick.
-    await expect(page.getByText('pick The Max Mix 1 in the device list')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('pick The Max Mix 1 in the device list')).toBeVisible();
     await expect(code).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Soloist' })).toBeVisible();
     await expect.poll(() => setup.reports.some(report => report.soloist_device === 'The Max Mix 1')).toBe(true);
@@ -246,7 +277,7 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     soloist.signIn();
 
     // Soloist is signed in, which the kiosk tells the server: both go on to Location, with nothing to tap here.
-    await expect(page.getByRole('region', { name: 'Location' })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('region', { name: 'Location' })).toBeVisible();
     expect(setup.reports.some(report => report.soloist_signed_in === true)).toBe(true);
     const lead = page.getByText('Tell us where the tablet is on your phone');
     const lost = page.getByRole('button', { name: 'Lost the page on your phone? Show the code again' });
@@ -262,15 +293,12 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
 
     // Location is saved (or skipped) on the phone, and the kiosk gets its config again.
     const bluetooth = await fakePhonePairing(page);
-    if (size.width === 1280) {
-      setup.phone.savesLocation({ notice_board: { postcode: 'SE17 2PU', country: 'GB', address: null } });
-      await expect.poll(() => page.evaluate(() => localStorage.getItem('maxmix.deviceConfig'))).toContain('SE17 2PU');
-    } else {
-      setup.phone.skipsLocation();
-    }
+    setup.phone.savesLocation({ notice_board: { postcode: 'SE17 2PU', country: 'GB', address: null } });
+    await skip(SERVER_READ_MS);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('maxmix.deviceConfig'))).toContain('SE17 2PU');
 
     // Presence, which the server hears of once the phone is paired.
-    await pairPhone(page, bluetooth, shot);
+    await pairPhone(page, bluetooth, shot, skip);
     await expect.poll(() => setup.step()).toBe('done');
     await expect(chapters).toHaveClass(Array.from({ length: 6 }, () => /is-done/));
 

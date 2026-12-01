@@ -421,10 +421,6 @@ export async function fakeSetup(page: Page, rest: { server?: Awaited<ReturnType<
       savesLocation: (sections: Record<string, unknown>) => {
         server()?.change(sections);
         isLocationDone = true;
-      },
-      /** Taps Skip for now on the Location page. */
-      skipsLocation: () => {
-        isLocationDone = true;
       }
     }
   };
