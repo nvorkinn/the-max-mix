@@ -71,16 +71,15 @@ const spotifyStream = (id: number, clientId: number) => ({
   }
 });
 
-// Linux Voice Assistant's mpv streams, named by its unit's PULSE_PROP_OVERRIDE.
-const voiceAssistantStream = (id: number, mediaClass: string) => ({
+// The voice assistant loopback's output stream (50-kiosk-voice.conf), which is always there.
+const voiceLoopback = (id: number, mediaClass: string) => ({
   id,
   type: 'PipeWire:Interface:Node',
   info: {
     props: {
-      'node.name': 'mpv',
+      'node.name': mediaClass === 'Audio/Sink' ? 'kiosk_voice' : 'kiosk_voice_out',
       'media.class': mediaClass,
-      'application.name': 'Linux Voice Assistant',
-      'application.process.binary': 'python3.13'
+      'application.name': 'Linux Voice Assistant'
     }
   }
 });
@@ -126,10 +125,10 @@ describe('parseDump', () => {
     expect(players.map(node => node.id)).toEqual([70, 110]);
   });
 
-  it("counts Linux Voice Assistant's answers as a player, by the name its unit gives its streams", () => {
-    // mpv's own name is "mpv", which stays someone else's; the microphone's input stream is not a player.
+  it("counts the voice assistant loopback's output as a player, and not its sink", () => {
+    // Linux Voice Assistant's own mpv streams play into kiosk_voice and stay there: they are "mpv", someone else's.
     const graph = parseDump(
-      dump([voiceAssistantStream(130, 'Stream/Output/Audio'), voiceAssistantStream(131, 'Stream/Input/Audio')])
+      dump([voiceLoopback(130, 'Stream/Output/Audio'), voiceLoopback(131, 'Audio/Sink'), otherStream(132, 'mpv')])
     );
     expect(playersOf(graph).map(node => node.id)).toEqual([70, 130]);
   });

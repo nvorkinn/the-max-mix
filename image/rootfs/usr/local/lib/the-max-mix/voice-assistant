@@ -9,7 +9,8 @@
 #   preferences.json  what Home Assistant set: the wake words, volume, sensitivities and microphone settings
 #   downloads/        the wake words Home Assistant had it download
 #
-# Its peripheral WebSocket API stays on its own port, 6055, on 127.0.0.1 only, for the app.
+# It plays into kiosk_voice, the sink PipeWire's 50-kiosk-voice.conf makes, whose loopback kiosk-server keeps linked to
+# the chosen speakers. Its peripheral WebSocket API stays on its own port, 6055, on 127.0.0.1 only, for the app.
 set -euo pipefail
 
 dir=/data/voice-assistant
@@ -62,6 +63,7 @@ export PYTHONPATH=/opt/linux-voice-assistant/site-packages
 exec /usr/bin/python3 -m linux_voice_assistant \
   --name "${name:-$(hostname)}" \
   --audio-input-device "$mic" \
+  --audio-output-device pulse/kiosk_voice \
   --wake-model "${wake_word:-okay_nabu}" \
   --preferences-file "$dir/preferences.json" \
   --download-dir "$dir/downloads" \

@@ -52,7 +52,9 @@ release, change both files.
 
 `linux-voice-assistant.service` is a user unit for the kiosk user, so it records and plays through that user's PipeWire
 session. Its program (`/usr/local/lib/the-max-mix/voice-assistant`) listens on the first USB microphone PipeWire has,
-and waits for one when there is none. Its peripheral WebSocket API is on its own port, 6055, on `127.0.0.1` only, for
+and waits for one when there is none. It plays into `kiosk_voice`, a sink whose loopback (PipeWire's
+`50-kiosk-voice.conf`) kiosk-server keeps linked to the chosen speakers, so an answer reaches them from its first
+sound. Its peripheral WebSocket API is on its own port, 6055, on `127.0.0.1` only, for
 the app. Everything it keeps is in `/data/voice-assistant`, so it outlives every update:
 
 | File               | What it holds                                                                                                                                              |
