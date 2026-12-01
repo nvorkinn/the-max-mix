@@ -12,7 +12,7 @@ offline, a camera or a microphone, focus across dialogs. Run them with `npm run 
 - An e2e test installs a page clock only to skip a wait inside a journey, never to check when something happens.
 - E2E runs at 1280x800 only, with one feature tag per spec file and no tests built in loops.
 
-E2E budget: 146 tests. `scripts/e2e-areas.test.ts` fails when the spec files hold more tests than this.
+E2E budget: 25 tests. `scripts/e2e-areas.test.ts` fails when the spec files hold more tests than this.
 
 ## Test map
 
@@ -80,7 +80,7 @@ When you add a feature:
 
 ## Traces and shards
 
-CI discovers the tests and assigns them to four machines using the median durations in `shard-timings.json`.
+CI discovers the tests and assigns them to two machines using the median durations in `shard-timings.json`.
 New or renamed tests get the suite median. The reports are merged into one. To refresh the timing estimates, download
 the JSON reports from several recent CI runs and run `node scripts/e2e-shard.ts timings <report1.json> <report2.json>`.
 Each test runs once, with no retries, so a flaky test fails the run. CI records no traces, because tracing every test

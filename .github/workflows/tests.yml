@@ -100,7 +100,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Browser tests of the built app, split over four machines and run in parallel with `tests` (see e2e.yml, which can
+  # Browser tests of the built app, split over two machines and run in parallel with `tests` (see e2e.yml, which can
   # also be dispatched on its own for a report with a trace of every test).
   e2e:
     uses: ./.github/workflows/e2e.yml
