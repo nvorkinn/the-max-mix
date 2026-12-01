@@ -31,8 +31,8 @@ THE MAX MIX is a client-only app: static files that run in the browser. The kios
   report-only for now: violations show in the debug console (source "csp") until it is checked on a Pi and enforced.
 - **The kiosk's image.** Each Pi installs, as its whole OS, the RAUC bundle on its channel's GitHub release: the latest
   release, or the rolling `dev` and `branch-<name>` pre-releases. RAUC installs only a bundle signed with the key whose
-  certificate is in the image (`image/rootfs/etc/rauc/keyring.pem`); the private key is in Vaultwarden, and only the
-  bundle build reads it, as the deploy bot. Whoever can merge to `main`, push a `v*` tag or run the Image bundle
+  certificate is in the image (`image/rootfs/etc/rauc/keyring.pem`); the private key is in OpenBao, and only the
+  bundle build reads it, with the workflow's GitHub OIDC token (fork pull requests get none). Whoever can merge to `main`, push a `v*` tag or run the Image bundle
   workflow on a branch can have a signed bundle built and so change what runs on the Pis that follow that channel, so
   protect the repository and its tag rules. The Release workflow refuses a tag that is not on `main`. The `kiosk` user has no password, no
   `sudo` and no SSH; Chromium keeps its sandbox enabled. The `admin` account has no password either: SSH lets it in

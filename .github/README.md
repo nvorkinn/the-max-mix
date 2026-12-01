@@ -39,8 +39,8 @@ checked against a SHA-256 before running. It is listed in `all-checks.yml` too.
 `release.yml` runs on a version tag (`v*`) or by hand with an existing tag: it builds the app on the runner, joins the
 tailnet, copies `web/dist/` to the server with `rsync`, builds the Pis' signed update bundle from the tag (`bundle.yml`)
 and then publishes the GitHub release with the bundle on it. It is the only way production is deployed. The runner joins
-the tailnet with its GitHub identity (`id-token: write`); the bundle's signing key comes from Vaultwarden through the
-`BW_*` secrets. It does not run on pull requests, so it is not in `all-checks.yml`.
+the tailnet with its GitHub identity (`id-token: write`); the bundle's signing key comes from OpenBao, which it logs in
+to with the same identity as the role `the-max-mix` (`image/secrets-map.json` says where the key is). It does not run on pull requests, so it is not in `all-checks.yml`.
 
 `image.yml` builds the Pis' A/B update bundle (`bundle.yml`, on arm64 runners with a cached base layer) and publishes it
 to the rolling `dev` pre-release on every merge to `main`, or to `branch-<name>` when run on a branch or for a pull

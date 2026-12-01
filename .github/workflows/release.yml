@@ -14,7 +14,7 @@ name: Release
 #
 # Run it by hand with an existing tag to redeploy that release and mark it as the latest one again, which also rolls the
 # Pis back (or forward) to its bundle at their next update. The runner joins the tailnet with its GitHub identity (id-token); the
-# bundle's signing key comes from Vaultwarden (bundle.yml).
+# bundle's signing key comes from OpenBao, with the same identity (bundle.yml).
 on:
   push:
     tags: ['v*']
@@ -123,7 +123,11 @@ jobs:
       channel: ${{ github.ref_name }}
       version: ${{ github.ref_name }}
       sign: true
-    secrets: inherit
+    # The bundle job asks for id-token: write, to log in to OpenBao with GitHub's OIDC token for the signing key, so
+    # its caller grants it too.
+    permissions:
+      contents: read
+      id-token: write
 
   # A separate job, so that only this step, which runs no code from the repository, can write to it.
   publish:

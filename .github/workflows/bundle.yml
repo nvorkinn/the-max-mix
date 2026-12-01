@@ -21,16 +21,9 @@ on:
         type: string
         default: ''
       sign:
-        description: Sign with the real key from Vaultwarden and upload the bundle artifact; else a throwaway key
+        description: Sign with the real key from OpenBao and upload the bundle artifact; else a throwaway key
         required: true
         type: boolean
-    secrets:
-      BW_CLIENTID:
-        required: false
-      BW_CLIENTSECRET:
-        required: false
-      BW_PASSWORD:
-        required: false
 
 permissions:
   contents: read
@@ -89,6 +82,10 @@ jobs:
     needs: artefacts
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 40
+    # Its callers grant id-token: write on the job that calls this workflow, too.
+    permissions:
+      contents: read
+      id-token: write # GitHub's OIDC token, to log in to OpenBao
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,20 +125,18 @@ jobs:
         with:
           name: artefacts
           path: ${{ runner.temp }}
-      # Signed with the real key only when the bundle is to be published: Vaultwarden's the-max-mix/ci collection holds it, as
-      # base64 on one line, and the shared action reads it as deploy-bot, as countdown-server's deploys do. A check build
-      # signs with a throwaway one.
-      - name: Fetch the signing key from Vaultwarden
+      # Signed with the real key only when the bundle is to be published: OpenBao holds it at secret/the-max-mix/rauc, as
+      # base64 on one line, and the shared action reads it with the job's OIDC token as the role the-max-mix, which is
+      # bound to this repository (cloud-stack's openbao/roles.json). Fork pull requests get no OIDC token, and so no key.
+      # A check build signs with a throwaway one.
+      - name: Fetch the signing key from OpenBao
         if: inputs.sign
-        uses: nvorkinn/.github/actions/vaultwarden-secrets@706ad073f62d54c4887a6d1317205881c6422cf1 # v1.1.0
+        uses: nvorkinn/.github/actions/openbao-secrets@ecee86dd12d03508f11284fde0ec2f5402551328 # v1.5.0
         with:
           map: image/secrets-map.json
           target: bundle
-          collection: the-max-mix/ci
+          role: the-max-mix
           export-env: 'true'
-          bw-clientid: ${{ secrets.BW_CLIENTID }}
-          bw-clientsecret: ${{ secrets.BW_CLIENTSECRET }}
-          bw-password: ${{ secrets.BW_PASSWORD }}
       - name: Build the bundle
         env:
           CHANNEL: ${{ inputs.channel }}
@@ -153,7 +148,7 @@ jobs:
           key=$RUNNER_TEMP/signing.key.pem
           if [[ $PUBLISH == true ]]; then
             if [[ -z ${RAUC_SIGNING_KEY_B64:-} ]]; then
-              echo "::error::Vaultwarden gave no RAUC_SIGNING_KEY_B64 (collection the-max-mix/ci)"
+              echo "::error::OpenBao gave no RAUC_SIGNING_KEY_B64 (secret/the-max-mix/rauc#signing_key_base64)"
               exit 1
             fi
             if [[ ! -f image/rootfs/etc/rauc/keyring.pem ]]; then

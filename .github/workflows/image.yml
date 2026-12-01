@@ -76,7 +76,11 @@ jobs:
     with:
       channel: ${{ needs.plan.outputs.channel }}
       sign: ${{ needs.plan.outputs.publish == 'true' }}
-    secrets: inherit
+    # The bundle job asks for id-token: write, to log in to OpenBao with GitHub's OIDC token for the signing key, so
+    # its caller grants it too.
+    permissions:
+      contents: read
+      id-token: write
 
   # A separate job, so that only this one, which runs no code from the repository, can write releases.
   publish:
