@@ -1,5 +1,5 @@
-import { AudioLines, Clock3, LayoutGrid, Lightbulb, MessagesSquare, Podcast, Search, Settings } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { AudioLines, LayoutGrid, Lightbulb, MessagesSquare, Podcast, Search, Settings } from 'lucide-react';
+import { useId, type ReactNode } from 'react';
 import { BRAND_NAME } from '../../brand';
 import { formatClockTime } from '../../utils/clockFormat';
 import type { TabBarProps, TabId } from '../../dashboard/props';
@@ -14,16 +14,15 @@ import SpotifyIcon from '../SpotifyIcon';
 import NowPlaying from './NowPlaying';
 
 // Dashboard, the home screen, sits in the middle, with the listening tabs before it (Podcasts, on a kiosk whose owner
-// has NRK linked, after Spotify) and Settings at the end (Messages, on a kiosk countdown-server has clips for, and Lights,
-// on a kiosk that has any, before it).
+// has NRK linked, after Spotify) and Messages, on a kiosk countdown-server has clips for, and Lights, on a kiosk that has
+// any, after it. Settings is a tab too, but drawn as a cog by the person and the clock, so the others have room.
 const TABS: readonly { id: TabId; label: StringId; icon: ReactNode }[] = [
   // Spotify's own logo in one colour, as its brand rules allow: white like the other tabs.
   { id: 'spotify', label: 'tabs.spotify', icon: <SpotifyIcon className="lucide" /> },
   { id: 'podcasts', label: 'tabs.podcasts', icon: <Podcast aria-hidden="true" className="lucide" /> },
   { id: 'dashboard', label: 'tabs.dashboard', icon: <LayoutGrid aria-hidden="true" className="lucide" /> },
   { id: 'messages', label: 'tabs.messages', icon: <MessagesSquare aria-hidden="true" className="lucide" /> },
-  { id: 'lights', label: 'tabs.lights', icon: <Lightbulb aria-hidden="true" className="lucide" /> },
-  { id: 'settings', label: 'tabs.settings', icon: <Settings aria-hidden="true" className="lucide" /> }
+  { id: 'lights', label: 'tabs.lights', icon: <Lightbulb aria-hidden="true" className="lucide" /> }
 ];
 
 // Holding the clock this long opens the debug console; long enough that nobody opens it by accident.
@@ -31,7 +30,7 @@ const CLOCK_HOLD_MS = 2000;
 const noop = () => {};
 
 /**
- * The brand, the tabs, search, a warning while anything is wrong, the signed-in person and the clock, floating on the
+ * The brand, the tabs, search, a warning while anything is wrong, Settings, the signed-in person and the clock, floating on the
  * Dashboard's photo; with `nowPlaying`, the song playing in a card under the clock.
  */
 export default function TabBar({
@@ -52,6 +51,7 @@ export default function TabBar({
   const t = useT();
   const clockHold = useHold(onClockHold ?? noop, CLOCK_HOLD_MS);
   const { fits, barRef, brandRef, endRef, measureRef } = useTabsFit();
+  const cogId = useId();
   const tabs = TABS.filter(
     tab =>
       (hasPodcasts || tab.id !== 'podcasts') &&
@@ -80,6 +80,7 @@ export default function TabBar({
           role="tablist"
           aria-label={t('tabs.screens')}
           data-narrow={fits ? undefined : ''}
+          aria-owns={cogId}
         >
           {tabs.map(tab => (
             <button
@@ -126,6 +127,19 @@ export default function TabBar({
           </button>
         )}
         <ProblemsButton onDetails={onClockHold ?? undefined} />
+        {/* The Settings tab, its name there for a screen reader, which hears it in the tab list (aria-owns). */}
+        <button
+          id={cogId}
+          type="button"
+          role="tab"
+          className="dashboard-icon-button dashboard-cog"
+          aria-selected={active === 'settings'}
+          aria-controls={tabPanelId('settings')}
+          onClick={() => onSelect('settings')}
+        >
+          <Settings aria-hidden="true" className="lucide" style={{ width: 28, height: 28 }} />
+          <span className="dashboard-cog-label">{t('tabs.settings')}</span>
+        </button>
         {person &&
           (onSwitchPerson ? (
             <PersonSwitcher className="dashboard-icon-button" onSwitch={onSwitchPerson}>
@@ -137,7 +151,6 @@ export default function TabBar({
             </span>
           ))}
         <span className="dashboard-clock" {...(onClockHold && clockHold)}>
-          <Clock3 className="lucide" style={{ width: 20, height: 20 }} />
           <time>{formatClockTime(now, clockFormat)}</time>
         </span>
         {nowPlaying && <NowPlaying {...nowPlaying} />}
