@@ -959,6 +959,18 @@ describe('TabletView', () => {
     expect(screen.getByRole('tab', { name: 'Dashboard' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('keeps the Dashboard, The Max Mix on a kiosk without a name of its own, mounted while another tab shows', async () => {
+    renderOnSpotifyTab(<TabletView />);
+    await flush();
+    expect(screen.getByRole('tabpanel', { name: 'Spotify' })).toBeVisible();
+    // A hidden panel has no accessible name, so it is found by the id the Dashboard tab points at.
+    const dashboardId = screen.getByRole('tab', { name: 'Dashboard' }).getAttribute('aria-controls') ?? '';
+    const dashboard = defined(document.querySelector<HTMLElement>(`#${dashboardId}`));
+    expect(dashboard).not.toBeVisible();
+    expect(within(dashboard).getByText('The Max Mix.')).toBeInTheDocument();
+    expect(within(dashboard).getByText('Notice board')).toBeInTheDocument();
+  });
+
   it('re-reads the queue when the player says it changed, without polling while the kiosk player is active', async () => {
     vi.useFakeTimers();
     setPlayer({ isPlayerActive: true, queueVersion: 1, playbackState: playing });
