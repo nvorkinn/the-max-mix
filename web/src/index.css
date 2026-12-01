@@ -5198,9 +5198,11 @@ input:disabled {
   height: 28px;
 }
 
-/* The voice assistant (components/VoiceActivity.tsx): a glow in the accent colour rising from the bottom edge while it
-   listens (breathing) and thinks (a light running along the edge), red when it fails; then the blurred screen with what
-   it heard and its answer while it says it. Neither takes a tap. */
+/*
+  The voice assistant (components/VoiceActivity.tsx): a glow in the accent colour rising from the bottom edge while it
+  listens (breathing) and thinks (a light running along the edge), red when it fails; then the blurred screen with what
+  it heard and its answer while it says it. Neither takes a tap.
+*/
 .voice-glow {
   --voice-colour: var(--accent);
 
