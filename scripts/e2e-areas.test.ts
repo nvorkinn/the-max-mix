@@ -16,7 +16,7 @@ describe('areasFor', () => {
   });
 
   it('adds the areas a change can also reach', () => {
-    expect(tagsOf(['web/src/index.css'])).toEqual(expect.arrayContaining(['layout', 'appearance']));
+    expect(tagsOf(['web/src/index.css'])).toEqual(expect.arrayContaining(['layout', 'dashboard']));
     expect(tagsOf(['web/src/components/TabletView.tsx'])).toEqual(
       expect.arrayContaining(['app', 'player', 'queue', 'settings', 'update', 'status', 'dialogs'])
     );

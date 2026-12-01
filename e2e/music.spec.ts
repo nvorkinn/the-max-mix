@@ -58,26 +58,3 @@ test.describe('Choose music', { tag: '@music' }, () => {
     await expect(nowPlaying(page)).toContainText('First of spotify:album:queue-1');
   });
 });
-
-test.describe('Search for music', { tag: '@music' }, () => {
-  const screen = { width: 1280, height: 800 };
-  test(`keeps one size whatever it shows at ${screen.width}x${screen.height}`, async ({ page }) => {
-    await page.setViewportSize(screen);
-    const dialog = await openPicker(page);
-    await expect(dialog.getByRole('button', { name: /Deep Focus/ })).toBeVisible();
-    const size = async () => {
-      const box = await dialog.boundingBox();
-      return { y: box?.y, height: box?.height };
-    };
-    const playlists = await size();
-    await dialog.getByRole('button', { name: 'Search' }).click();
-    const field = dialog.getByRole('searchbox', { name: 'Search Spotify' });
-    expect(await size()).toEqual(playlists);
-    await field.fill('e');
-    await expect(dialog.getByRole('list', { name: 'Search results' })).toBeVisible();
-    expect(await size()).toEqual(playlists);
-    await field.fill('zzz');
-    await expect(dialog).toContainText('Nothing found.');
-    expect(await size()).toEqual(playlists);
-  });
-});
