@@ -258,7 +258,8 @@ describe('spotify/api', () => {
     it.each([
       ['playback', api.getPlaybackState],
       ['queue', api.getQueue],
-      ['devices', api.getDevices]
+      ['devices', api.getDevices],
+      ['skip', api.next]
     ])('a %s rate limit blocks other reads and commands until exact expiry', async (_name, source) => {
       vi.useFakeTimers();
       fetchMock.mockResolvedValueOnce(json({}, { status: 429, headers: { 'Retry-After': '30' } }));

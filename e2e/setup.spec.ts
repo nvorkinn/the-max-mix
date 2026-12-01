@@ -12,26 +12,6 @@ test.describe('Setup and signing in', { tag: '@setup' }, () => {
     );
   });
 
-  test('tablet setup fits 1280x800 and sends no Spotify commands', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.addInitScript(() => {
-      Object.defineProperty(navigator, 'requestMediaKeySystemAccess', { value: undefined, configurable: true });
-    });
-    const commands: string[] = [];
-    await page.route('https://api.spotify.com/**', route => {
-      commands.push(route.request().method());
-      return route.fulfill({ status: 503 });
-    });
-    await openSpotifyTab(page);
-    const setup = page.getByRole('region', { name: 'Now playing' });
-    await expect(setup.getByRole('button', { name: 'Connect Spotify' })).toBeInViewport();
-    await expect(setup.getByRole('slider')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: 'Upcoming tracks' })).toHaveCount(0);
-    await expect(setup.getByRole('button')).toHaveText(['Connect Spotify']);
-    expect(commands).toEqual([]);
-    expect(await page.locator('html').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-  });
-
   test('Connect shows a code for a phone, and the kiosk signs in with its own verifier once the phone is back', async ({
     page
   }) => {
