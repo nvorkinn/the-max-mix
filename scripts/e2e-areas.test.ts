@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AREAS, areasFor, unmappedSources } from './e2e-areas.ts';
 
@@ -41,11 +41,12 @@ describe('unmappedSources', () => {
   });
 });
 
+const e2e = new URL('../e2e/', import.meta.url);
+const specs = readdirSync(e2e).filter(name => name.endsWith('.spec.ts'));
+const read = (name: string) => readFileSync(new URL(name, e2e), 'utf8');
+const tagsIn = (name: string) => Array.from(read(name).matchAll(/'@([a-z]+)'/g), match => match[1] ?? '');
+
 describe('the areas and the tests', () => {
-  const dir = new URL('../e2e/', import.meta.url);
-  const specs = readdirSync(dir).filter(name => name.endsWith('.spec.ts'));
-  const tagsIn = (name: string) =>
-    Array.from(readFileSync(new URL(name, dir), 'utf8').matchAll(/'@([a-z]+)'/g), match => match[1] ?? '');
   const used = new Set(specs.flatMap(name => tagsIn(name)));
 
   it('has an area for every tag a test uses', () => {
@@ -55,7 +56,39 @@ describe('the areas and the tests', () => {
 
   it('tags every test file', () => {
     for (const name of specs) {
-      expect(readFileSync(new URL(name, dir), 'utf8'), name).toMatch(/tag: (\[?)'@[a-z]+'/);
+      expect(read(name), name).toMatch(/tag: (\[?)'@[a-z]+'/);
     }
+  });
+});
+
+describe('the test map in e2e/README.md', () => {
+  const readme = read('README.md');
+  // The map is the table under "## Test map"; the rest of the README names other files.
+  const map = (/^## Test map$([\s\S]*?)^## /m.exec(readme)?.[1] ?? '')
+    .split('\n')
+    .filter(line => line.startsWith('|'))
+    .join('\n');
+  const named = (pattern: RegExp) => Array.from(map.matchAll(pattern), match => match[1] ?? '');
+
+  it('names every spec file, and only spec files that exist', () => {
+    const mapped = new Set(named(/`([a-z-]+\.spec\.ts)`/g));
+    expect(specs.filter(name => !mapped.has(name))).toEqual([]);
+    expect([...mapped].filter(name => !specs.includes(name))).toEqual([]);
+  });
+
+  it('names only unit tests that exist', () => {
+    const tests = named(/`([\w./-]+\.test\.tsx?)`/g);
+    expect(tests.length).toBeGreaterThan(0);
+    expect(tests.filter(path => !existsSync(new URL(`../web/src/${path}`, import.meta.url)))).toEqual([]);
+  });
+
+  it('keeps the e2e tests within the budget', () => {
+    const budget = Number(/^E2E budget: (\d+) tests\./m.exec(readme)?.[1]);
+    const tests = specs.reduce(
+      (sum, name) => sum + (read(name).match(/(?<![.\w])test(\.(only|skip|fixme))?\(/g)?.length ?? 0),
+      0
+    );
+    expect(budget).toBeGreaterThan(0);
+    expect(tests).toBeLessThanOrEqual(budget);
   });
 });

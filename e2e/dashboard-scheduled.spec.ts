@@ -53,7 +53,7 @@ function firstTrainsAt(now: Date) {
 for (const screen of SCREENS) {
   test(
     `timetabled first trains show their clock time at ${screen.width}x${screen.height}`,
-    { tag: '@layout' },
+    { tag: '@dashboard' },
     async ({ page }) => {
       await showDashboard(page, screen, { arrivals: () => firstTrainsAt(DASHBOARD_NOW) }, 8);
 

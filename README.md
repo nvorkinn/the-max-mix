@@ -219,6 +219,10 @@ scripts with ShellCheck when it is installed. Type checking covers the whole pro
 skipped automatically when there is no `.git` directory or when dev dependencies are absent (CI). Set
 `HUSKY=0` or use `git commit --no-verify` to bypass it.
 
+Claude Code sessions run the same setup at start (`.claude/settings.json`), so a session whose `node_modules` came from
+`npm ci --ignore-scripts` or an earlier session still gets the hook. It never installs anything: without
+`node_modules` it does nothing, and commits are not checked until the dependencies are installed.
+
 ## Spotify configuration
 
 1. Create an app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard).

@@ -178,16 +178,23 @@ export const AREAS: Area[] = [
       /^index\.html$/,
       /^web\/src\/components\/PanelNav/,
       /^web\/src\/components\/AppTabs/,
+      /^web\/src\/assets\/fonts\//,
+      /^web\/src\/hooks\/usePanelView/,
+      /^web\/src\/hooks\/useHold/
+    ],
+    alsoAffects: ['visual', 'appearance', 'dashboard']
+  },
+  {
+    tag: 'dashboard',
+    title: 'Dashboard',
+    sources: [
       /^web\/src\/components\/Dashboard/,
       /^web\/src\/components\/dashboard\//,
       /^web\/src\/dashboard\//,
       /^web\/src\/assets\/dashboard\//,
-      /^web\/src\/assets\/fonts\//,
-      /^web\/src\/hooks\/usePanelView/,
-      /^web\/src\/hooks\/useHold/,
       /^web\/src\/utils\/arrivalsTransition/
     ],
-    alsoAffects: ['visual', 'appearance']
+    alsoAffects: ['visual']
   },
   // The page that holds everything above: a change to it can change any of them.
   {

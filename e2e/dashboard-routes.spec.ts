@@ -92,7 +92,7 @@ const stackOf = (row: Locator) =>
 for (const screen of SCREENS) {
   test(
     `a route shows once, its next time in front and the later ones queued behind it, at ${screen.width}x${screen.height}`,
-    { tag: '@layout' },
+    { tag: '@dashboard' },
     async ({ page }) => {
       await showGrouped(page, screen);
       const london = page.getByRole('region', { name: 'TfL Elephant & Castle' });
@@ -118,7 +118,7 @@ for (const screen of SCREENS) {
 
 test(
   'times that change while another tab shows still queue apart, none over another, when the Dashboard comes back',
-  { tag: '@layout' },
+  { tag: '@dashboard' },
   async ({ page }) => {
     await showGrouped(page, SCREENS[0]);
     // On Settings the Dashboard is hidden but still drawn: the front train goes, and the next one's time is "Due".
