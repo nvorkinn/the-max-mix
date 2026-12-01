@@ -6,7 +6,7 @@
 export const VOICE_PATH = '/voice';
 
 /** Waiting for the wake word; hearing a request; waiting for Home Assistant's answer; saying it; or failing. */
-export type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'error';
+type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'error';
 
 export interface VoiceActivity {
   state: VoiceState;
