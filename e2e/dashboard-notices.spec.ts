@@ -55,7 +55,7 @@ const BINS = {
 const titles = (page: Page) => page.locator('.dashboard-rail-page[data-slot="0"] .dashboard-notice-title');
 const summaries = (page: Page) => page.locator('.dashboard-rail-page[data-slot="0"] .dashboard-notice-summary');
 
-test.describe('The notice board', { tag: '@layout' }, () => {
+test.describe('The notice board', { tag: '@dashboard' }, () => {
   for (const screen of SCREENS) {
     const size = `${String(screen.width)}x${String(screen.height)}`;
 

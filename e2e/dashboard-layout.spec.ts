@@ -23,7 +23,7 @@ for (const screen of SCREENS) {
   test(
     `long names and no notices keep the Dashboard's layout at ${screen.width}x${screen.height}`,
     {
-      tag: '@layout'
+      tag: '@dashboard'
     },
     async ({ page }) => {
       await showDashboard(page, screen);

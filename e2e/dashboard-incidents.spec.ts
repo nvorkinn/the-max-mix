@@ -113,7 +113,7 @@ for (const screen of SCREENS) {
 
   test(
     `only what's wrong at the Norwegian stops is listed, under its lines, at ${size}`,
-    { tag: '@layout' },
+    { tag: '@dashboard' },
     async ({ page }) => {
       await showDashboard(page, screen, { none: true, arrivals: osloStops, enturStops: incidents }, 6);
 
@@ -136,7 +136,7 @@ for (const screen of SCREENS) {
     }
   );
 
-  test(`with nothing wrong there is no panel at ${size}`, { tag: '@layout' }, async ({ page }) => {
+  test(`with nothing wrong there is no panel at ${size}`, { tag: '@dashboard' }, async ({ page }) => {
     await showDashboard(page, screen, { none: true, arrivals: osloStops, enturStops: nothingWrong }, 6);
 
     await expect(page.getByRole('heading', { name: /Notice board/ })).toBeVisible();

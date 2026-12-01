@@ -10,7 +10,7 @@ auto-merged, so each one waits for a manual review and merge. Fork pull requests
 
 `tests.yml` runs the tests, the browser tests and the production build on every pull request and push to `main`. It is
 listed in `all-checks.yml`, so Global PR Status waits for it. The browser tests are in `e2e.yml`, which `tests.yml`
-calls: they run on two machines, and their reports are merged into one. Dispatch `e2e.yml` on its own for a report with
+calls: they run on four machines, and their reports are merged into one. Dispatch `e2e.yml` on its own for a report with
 a trace of every test.
 
 A new commit on a pull request cancels the Tests, Lint and Image bundle runs still going for the commit before it
