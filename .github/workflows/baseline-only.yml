@@ -1,11 +1,12 @@
 name: Baseline only
 
-# Tells Tests and Lint whether a push to a pull request changed nothing but e2e screenshot baselines, so they can skip
-# their other jobs and rerun only the e2e tests. That is the usual fix for a failed e2e run, and a PNG under
-# e2e/screenshots/ cannot change what lint or the unit tests see. The answer is yes only when all of these hold, and
-# no on any doubt (an API error, a run still going), so the worst case is a full run:
+# Tells Tests and Lint whether a push to a pull request changed nothing but screenshot baselines, so they can skip their
+# other jobs and rerun only the e2e and visual tests. That is the usual fix for a failed e2e or visual run, and a PNG
+# under e2e/screenshots/ (the e2e tests') or in a __screenshots__ folder (the visual tests', beside each test) cannot
+# change what lint or the unit tests see. The answer is yes only when all of these hold, and no on any doubt (an API
+# error, a run still going), so the worst case is a full run:
 # - the event is a pull request's `synchronize` whose new commits build on the previous head (not a force-push),
-# - every file those commits add, change, delete or rename is under e2e/screenshots/,
+# - every file those commits add, change, delete or rename is under e2e/screenshots/ or in a __screenshots__ folder,
 # - the calling workflow's latest run for the previous head has finished, with every job outside `ignore` passed or
 #   skipped. A job skipped there was skipped by this same check, so it rests on an earlier pass.
 # The skipped jobs show as skipped, which Global PR Status accepts. A push to main always runs everything, and so does
@@ -19,7 +20,7 @@ on:
         default: '^$'
     outputs:
       skip:
-        description: '"true" when the calling workflow can skip everything but the e2e tests'
+        description: '"true" when the calling workflow can skip everything but the e2e and visual tests'
         value: ${{ jobs.check.outputs.skip }}
 
 jobs:
@@ -66,13 +67,14 @@ jobs:
               return 1
             fi
             outside=$(jq -r '.files[] | .filename, (.previous_filename // empty) |
-              select(startswith("e2e/screenshots/") | not)' <<< "$compare")
+              select(startswith("e2e/screenshots/") or test("^web/src/(.+/)?__screenshots__/[^/]+/[^/]+\\.png$") | not)
+            ' <<< "$compare")
             if [[ -n $outside ]]; then
-              echo "Changes outside e2e/screenshots/, for example:"
+              echo "Changes outside e2e/screenshots/ and the __screenshots__ folders, for example:"
               head -n 5 <<< "$outside"
               return 1
             fi
-            echo "All $count changed files are e2e screenshot baselines."
+            echo "All $count changed files are screenshot baselines."
             # The calling workflow's file, from owner/repo/.github/workflows/<file>@<ref>.
             workflow=${WORKFLOW_REF%@*}
             workflow=${workflow##*/}

@@ -1,9 +1,9 @@
 import { expect, type Page } from '@playwright/test';
-import { dashboardConfig, fakeCountdownServer, fakeFeed } from './fake-countdown.ts';
+import { DASHBOARD_NOW, dashboardConfig, fakeCountdownServer, fakeFeed } from './fake-countdown.ts';
 import { fakeSpotify } from './fake-spotify.ts';
 
-/** The time the Dashboard tests fix the page's clock at: Tuesday 17 November 2026, 09:20 in London. */
-export const DASHBOARD_NOW = new Date('2026-11-17T09:20:00Z');
+// The time the Dashboard tests fix the page's clock at, which lives with the feed's fixtures so the visual tests can use it.
+export { DASHBOARD_NOW } from './fake-countdown.ts';
 
 /**
  * Opens the Dashboard of an owned kiosk on `screen`, its data from the fake live feed (`feed` gives names too long for
