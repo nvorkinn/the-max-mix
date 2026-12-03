@@ -252,6 +252,12 @@ export type Connect = (url: string) => WebSocket;
 export type Follow = (url: string, accessToken: string, entityIds: string[], handlers: FollowHandlers) => () => void;
 
 const SUBSCRIPTION_ID = 1;
+/**
+ * How often the connection is checked: a WebSocket ping, which Home Assistant answers. A connection that gave no sign of
+ * life between two checks is dropped, so a half-open one (the network lost it without a close, as a router's NAT can)
+ * is made again instead of leaving the lights as they were when it went quiet.
+ */
+export const PING_MS = 30_000;
 
 /** Follows the entities' states until stopped or the connection ends. */
 export function followEntities(connect: Connect = url => new WebSocket(url)): Follow {
@@ -261,12 +267,27 @@ export function followEntities(connect: Connect = url => new WebSocket(url)): Fo
     address.protocol = address.protocol === 'http:' ? 'ws:' : 'wss:';
     const socket = connect(address.href);
     let isOver = false;
+    let isAlive = true;
+    const check = setInterval(() => {
+      if (!isAlive) {
+        socket.terminate();
+        end('closed');
+        return;
+      }
+      isAlive = false;
+      socket.ping();
+    }, PING_MS);
     const end = (why: FollowEnd) => {
+      clearInterval(check);
       if (isOver) return;
       isOver = true;
       handlers.onEnd(why);
     };
+    socket.on('pong', () => {
+      isAlive = true;
+    });
     socket.on('message', data => {
+      isAlive = true;
       let message: unknown;
       try {
         message = JSON.parse(textOf(data));
@@ -304,6 +325,7 @@ export function followEntities(connect: Connect = url => new WebSocket(url)): Fo
     });
     return () => {
       isOver = true;
+      clearInterval(check);
       socket.close();
     };
   };
