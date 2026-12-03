@@ -15,6 +15,7 @@ import {
   homeAssistantOrigin,
   httpsOrigin,
   lightState,
+  PING_MS,
   refreshAccess,
   sessionFile
 } from './home-assistant.ts';
@@ -224,6 +225,7 @@ describe('applyEntityEvent', () => {
 class FakeSocket extends EventEmitter {
   readonly sent: unknown[] = [];
   isClosed = false;
+  pings = 0;
   send(text: string): void {
     this.sent.push(JSON.parse(text));
   }
@@ -231,6 +233,12 @@ class FakeSocket extends EventEmitter {
     if (this.isClosed) return;
     this.isClosed = true;
     this.emit('close');
+  }
+  ping(): void {
+    this.pings += 1;
+  }
+  terminate(): void {
+    this.close();
   }
   say(message: unknown): void {
     this.emit('message', Buffer.from(JSON.stringify(message)));
@@ -299,6 +307,25 @@ describe('followEntities', () => {
     dropped.socket.emit('error', new Error('reset'));
     dropped.socket.emit('close');
     expect(dropped.ends).toEqual(['closed']);
+  });
+
+  it('drops a connection that stops answering its pings, so it is made again', () => {
+    vi.useFakeTimers();
+    const { socket, ends } = following();
+    socket.say({ type: 'auth_ok' });
+    vi.advanceTimersByTime(PING_MS);
+    expect(socket.pings).toBe(1);
+    socket.emit('pong');
+    vi.advanceTimersByTime(PING_MS);
+    expect(socket.pings).toBe(2);
+    // An event is as good as a pong.
+    socket.say({ id: 1, type: 'event', event: { c: {} } });
+    vi.advanceTimersByTime(PING_MS);
+    expect(ends).toEqual([]);
+    vi.advanceTimersByTime(PING_MS);
+    expect(socket.isClosed).toBe(true);
+    expect(ends).toEqual(['closed']);
+    vi.useRealTimers();
   });
 
   it('says nothing more once stopped', () => {
