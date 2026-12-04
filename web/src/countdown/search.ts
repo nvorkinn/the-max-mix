@@ -53,20 +53,9 @@ function flagLetter(source: DepartureStop['source'], mode: string, letter: strin
   return source === 'tfl' && mode === 'bus' && letter ? letter : undefined;
 }
 
-/**
- * The line under an LA Metro stop: what it is, a rail station or a bus stop, and where, as its `area` names the city
- * ("Pasadena", else "Los Angeles"), which tells apart the many stops of the same name across the county; then its
- * lines. "Metro station • Pasadena • A", "Bus stop • Los Angeles • 2, 10/48".
- */
-function laMetroDetail(result: StopSearchResult): string {
-  const kind = result.mode === 'bus' ? 'Bus stop' : 'Metro station';
-  return [kind, result.area, result.lines.join(', ')].filter(Boolean).join(' • ');
-}
-
 function detailOf(result: StopSearchResult, letter: string | undefined): string {
   // The letter shows in its disc, so the line under it is just the routes, not the server's "Stop K • 12, 35".
-  if (letter) return result.lines.join(', ');
-  return result.source === 'lametro' ? laMetroDetail(result) : result.subtitle;
+  return letter ? result.lines.join(', ') : result.subtitle;
 }
 
 function fromStop(result: StopSearchResult): StopResult {
