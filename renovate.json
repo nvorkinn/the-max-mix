@@ -1,0 +1,23 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "group:all", ":semanticCommits", ":semanticCommitTypeAll(chore)"],
+  "semanticCommitScope": "deps",
+  "rebaseWhen": "behind-base-branch",
+  "schedule": ["* 0-5 * * *"],
+  "ignorePaths": ["**/node_modules/**", "image/**", "vendor/**"],
+  "nvm": { "enabled": false },
+  "packageRules": [
+    {
+      "description": "typescript-eslint cannot load TypeScript 7 (the native compiler has no JS API) yet; its peer range is <6.1.",
+      "matchPackageNames": ["typescript"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
+      "description": "Node types follow the Node major in .nvmrc (24), so a newer major would allow APIs the Pi and CI lack.",
+      "matchPackageNames": ["@types/node"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}

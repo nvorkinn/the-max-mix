@@ -343,7 +343,7 @@ file too. `shared/` holds what the server and the app both import; it is packed 
 
 It is TypeScript that Node runs directly, so the image build copies the `.ts` files as they are and nothing is built.
 Its npm packages are installed with `npm ci` from `server/package-lock.json` (so only the reviewed versions;
-Dependabot watches that lockfile). That needs Node 22.18 or later, so the image has Node 24 (as in `.nvmrc`) from
+Renovate watches that lockfile). That needs Node 22.18 or later, so the image has Node 24 (as in `.nvmrc`) from
 NodeSource's archive, since Debian trixie has Node 20.
 
 ## The update stream

@@ -54,7 +54,7 @@ THE MAX MIX is a client-only app: static files that run in the browser. The kios
   from NodeSource's apt archive (Debian's is too old to run TypeScript), whose signing key is committed with the image (`image/rootfs/etc/apt/keyrings`);
   that archive is trusted like Debian's and Raspberry Pi's. The service's one npm package, `ws`, is installed with
   `npm ci` from a committed lockfile (`server/package-lock.json`, integrity-checked and
-  watched by Dependabot) with install scripts off.
+  watched by Renovate) with install scripts off.
 - **Wi-Fi.** The app's Settings > Wi-Fi joins networks through the local service above, which runs `nmcli` as the
   non-root `kiosk` user; a polkit rule (`50-kiosk-networkmanager.rules`, in the image) lets only that
   user manage NetworkManager connections. Joining a network (`POST /wifi/connect`), and starting the phone setups,

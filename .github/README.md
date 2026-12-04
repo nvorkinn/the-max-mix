@@ -3,10 +3,11 @@
 `all-checks.yml` and `create-global-pr-status.yml` are thin callers of the reusable workflows in
 [nvorkinn/.github](https://github.com/nvorkinn/.github/tree/main/.github/workflows), pinned to a commit and kept in line
 with the other repositories (for example [countdown](https://github.com/nvorkinn/countdown/tree/main/.github/workflows)).
-`create-global-pr-status.yml` opens a **Global PR Status** check on each PR's head commit, Dependabot's included (its
-`permissions: checks: write` raises Dependabot's read-only token), and `all-checks.yml` completes it, and approves the PR,
-once every other workflow and check on that commit has passed. Dependabot pull requests are not auto-approved or
-auto-merged, so each one waits for a manual review and merge. Fork pull requests get no check.
+`create-global-pr-status.yml` opens a **Global PR Status** check on each PR's head commit, bots' included (its
+`permissions: checks: write` raises the read-only token Dependabot security updates get), and `all-checks.yml` completes
+it, and approves the PR, once every other workflow and check on that commit has passed. Pull requests opened by a bot
+(Renovate, or a Dependabot security update) are not auto-approved or auto-merged, so each one waits for a manual review
+and merge. Fork pull requests get no check.
 
 `tests.yml` runs the tests, the browser tests and the production build on every pull request and push to `main`. It is
 listed in `all-checks.yml`, so Global PR Status waits for it. The browser tests are in `e2e.yml`, which `tests.yml`
@@ -53,8 +54,14 @@ request labelled `pi-bundle`. On other pull requests it builds an unsigned check
 `stale-words.yml` checks weekly that cspell still needs every word in the `words` list of `cspell.json`
 (`npm run lint:stale-words`, which runs `cspell-check-unused-words`). It does not run on pull requests either, so it is not in `all-checks.yml`.
 
-`dependabot.yml` opens one daily update PR for the whole project: its npm, uv and GitHub Actions entries share a
-multi-ecosystem group.
+Dependency updates come from [Renovate](https://docs.renovatebot.com/) (the Mend Renovate GitHub App), configured in
+`renovate.json` at the root: one update PR for the whole project (`group:all`: npm in `/` and `/server`, and the GitHub
+Actions), opened or refreshed between 00:00 and 06:00 UTC and rebased whenever `main` moves past it. The **Dependency
+Dashboard** issue lists every pending update and has checkboxes to force or retry one, and each Renovate PR has a
+checkbox to rebase or recreate it; commits pushed to a Renovate branch by hand stop Renovate updating it, and ticking
+that checkbox discards them. `image/` (the Pi's hash-pinned wheels), `vendor/` (the countdown-api submodule, bumped by
+`bump-countdown-api.yml`) and `.nvmrc` are left alone. Renovate also opens security PRs from the repository's
+Dependabot alerts, which must stay enabled.
 
 - **Required check:** `Global PR Status`.
 - **Repository setting:** Settings > Actions > General > Workflow permissions >
