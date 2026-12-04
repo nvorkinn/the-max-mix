@@ -72,57 +72,50 @@ describe('searchStops', () => {
     ]);
   });
 
-  it('says what an LA Metro stop is, a Metro station or a bus stop, and the city it is in', async () => {
+  it("shows the server's line under an LA Metro stop, which tells same-named bus stops apart by direction", async () => {
     register();
-    const station = { source: 'lametro', id: 'LAMETRO:rail:80122S', indent: false, letter: '', subtitle: 'Metro' };
+    const stop = { source: 'lametro', indent: false, area: 'Los Angeles' };
     answer(200, [
       {
-        ...station,
-        name: '7th Street / Metro Center Station',
+        ...stop,
+        id: 'LAMETRO:rail:80122S',
+        name: '7th Street / Metro Center',
         value: { source: 'lametro', id: 'LAMETRO:rail:80122S' },
-        area: 'Los Angeles',
         mode: 'metro',
+        letter: '',
+        subtitle: 'Metro Rail • A, B, D, E',
         lines: ['A', 'B', 'D', 'E']
       },
       {
-        ...station,
-        id: 'LAMETRO:bus:3',
-        name: 'Broadway / 5th',
-        value: { source: 'lametro', id: 'LAMETRO:bus:3' },
-        area: 'Los Angeles',
+        ...stop,
+        id: 'LAMETRO:bus:5765',
+        name: 'Vermont / Sunset',
+        value: { source: 'lametro', id: 'LAMETRO:bus:5765' },
         mode: 'bus',
-        letter: '3',
-        lines: ['2', '10/48']
+        letter: 'NB',
+        subtitle: 'Northbound • 206, 217, 754',
+        lines: ['206', '217', '754']
       },
       {
-        ...station,
-        id: 'LAMETRO:rail:80409',
-        name: 'Memorial Park Station',
-        value: { source: 'lametro', id: 'LAMETRO:rail:80409' },
-        area: 'Pasadena',
-        mode: 'metro',
-        lines: ['A']
-      },
-      {
-        ...station,
-        id: 'LAMETRO:bus:9',
-        name: 'Somewhere',
-        value: { source: 'lametro', id: 'LAMETRO:bus:9' },
-        area: '',
+        ...stop,
+        id: 'LAMETRO:bus:5766',
+        name: 'Vermont / Sunset',
+        value: { source: 'lametro', id: 'LAMETRO:bus:5766' },
         mode: 'bus',
-        lines: []
+        letter: 'SB',
+        subtitle: 'Southbound • 204, 754',
+        lines: ['204', '754']
       }
     ]);
     const results = await searchStops('metro');
     expect(results.map(({ detail, letter }) => [detail, letter])).toEqual([
-      ['Metro station • Los Angeles • A, B, D, E', undefined],
-      ['Bus stop • Los Angeles • 2, 10/48', undefined],
-      ['Metro station • Pasadena • A', undefined],
-      ['Bus stop', undefined]
+      ['Metro Rail • A, B, D, E', undefined],
+      ['Northbound • 206, 217, 754', undefined],
+      ['Southbound • 204, 754', undefined]
     ]);
     if (results[0]) rememberStop(results[0]);
     expect(describeStop({ source: 'lametro', id: 'LAMETRO:rail:80122S' }).detail).toBe(
-      'Metro station • Los Angeles • A, B, D, E · LA Metro'
+      'Metro Rail • A, B, D, E · LA Metro'
     );
     expect(describeStop({ source: 'lametro', id: 'LAMETRO:bus:3' })).toEqual({
       name: 'LAMETRO:bus:3',
