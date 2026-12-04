@@ -72,6 +72,64 @@ describe('searchStops', () => {
     ]);
   });
 
+  it('says what an LA Metro stop is, a Metro station or a bus stop, and the city it is in', async () => {
+    register();
+    const station = { source: 'lametro', id: 'LAMETRO:rail:80122S', indent: false, letter: '', subtitle: 'Metro' };
+    answer(200, [
+      {
+        ...station,
+        name: '7th Street / Metro Center Station',
+        value: { source: 'lametro', id: 'LAMETRO:rail:80122S' },
+        area: 'Los Angeles',
+        mode: 'metro',
+        lines: ['A', 'B', 'D', 'E']
+      },
+      {
+        ...station,
+        id: 'LAMETRO:bus:3',
+        name: 'Broadway / 5th',
+        value: { source: 'lametro', id: 'LAMETRO:bus:3' },
+        area: 'Los Angeles',
+        mode: 'bus',
+        letter: '3',
+        lines: ['2', '10/48']
+      },
+      {
+        ...station,
+        id: 'LAMETRO:rail:80409',
+        name: 'Memorial Park Station',
+        value: { source: 'lametro', id: 'LAMETRO:rail:80409' },
+        area: 'Pasadena',
+        mode: 'metro',
+        lines: ['A']
+      },
+      {
+        ...station,
+        id: 'LAMETRO:bus:9',
+        name: 'Somewhere',
+        value: { source: 'lametro', id: 'LAMETRO:bus:9' },
+        area: '',
+        mode: 'bus',
+        lines: []
+      }
+    ]);
+    const results = await searchStops('metro');
+    expect(results.map(({ detail, letter }) => [detail, letter])).toEqual([
+      ['Metro station • Los Angeles • A, B, D, E', undefined],
+      ['Bus stop • Los Angeles • 2, 10/48', undefined],
+      ['Metro station • Pasadena • A', undefined],
+      ['Bus stop', undefined]
+    ]);
+    if (results[0]) rememberStop(results[0]);
+    expect(describeStop({ source: 'lametro', id: 'LAMETRO:rail:80122S' }).detail).toBe(
+      'Metro station • Los Angeles • A, B, D, E · LA Metro'
+    );
+    expect(describeStop({ source: 'lametro', id: 'LAMETRO:bus:3' })).toEqual({
+      name: 'LAMETRO:bus:3',
+      detail: 'LA Metro'
+    });
+  });
+
   it("fails when the kiosk isn't registered, or the server refuses or can't be reached", async () => {
     const fetch = answer(200, fixture.stops);
     await expect(searchStops('oslo')).rejects.toBeInstanceOf(SearchFailed);

@@ -24,6 +24,10 @@ export interface Board {
   stopName: string;
   network: Network;
   stopLetter: string | null;
+  /** The stop's own mode ("bus", "metro"). */
+  stopMode: string;
+  /** Who to credit for the departures, where the network's terms ask for it ("Data: LA Metro"). */
+  credit?: string;
   departures: BoardDeparture[];
 }
 
@@ -63,6 +67,26 @@ function vehicleIds(stop: StopDepartures, departures: readonly Departure[]): str
   });
 }
 
+/** Names that end in " Station" because the station is called that, which stay whole. */
+const NAMED_STATIONS = new Set(['Union Station']);
+
+/**
+ * An LA Metro station's name as its board writes it, without the " Station" every one of Metro's rail stops ends in
+ * ("Downtown Long Beach Station" is "Downtown Long Beach"), so a long one fits; Union Station, whose name it is, stays
+ * whole. Only how the board shows it: the departures keep the name as Metro gives it.
+ */
+export function metroStationName(name: string): string {
+  return name.endsWith(' Station') && !NAMED_STATIONS.has(name) ? name.slice(0, -' Station'.length) : name;
+}
+
+/**
+ * The credit a network's terms ask its data to carry, in `language` ("Data: LA Metro"): LA Metro's; none for TfL,
+ * Entur or the MTA, whose terms don't ask for one on the board.
+ */
+export function creditOf(network: Network, language: Language = DEFAULT_LANGUAGE): string | undefined {
+  return network === 'lametro' ? translate('board.credit', language, { source: 'LA Metro' }) : undefined;
+}
+
 const soonestFirst = (a: Departure, b: Departure) => Date.parse(a.expected_at) - Date.parse(b.expected_at);
 
 /** Modes whose stops are lettered stop poles ("Stop C") rather than numbered platforms. */
@@ -97,12 +121,18 @@ function board(
   const network: Network = source;
   const sorted = departures.toSorted(soonestFirst);
   const ids = vehicleIds(stop, sorted);
+  // LA Metro's rail stations and their trains' destinations without the " Station" each ends in; its buses' as they are.
+  const shorten = (name: string, mode: string) =>
+    network === 'lametro' && mode !== 'bus' ? metroStationName(name) : name;
+  const credit = creditOf(network, language);
   return {
     id: stop.stop_id,
     stopId: stop.stop_id,
-    stopName: placeName(stop.name),
+    stopName: shorten(placeName(stop.name), stop.mode),
     network,
     stopLetter: stop.stop_letter,
+    stopMode: stop.mode,
+    ...(credit && { credit }),
     departures: sorted.map((departure, index) => {
       const mode = departure.mode ?? stop.mode;
       return {
@@ -111,7 +141,7 @@ function board(
         mode,
         line: departure.line,
         lineId: lineIdOf(departure.line),
-        destination: departure.destination,
+        destination: shorten(departure.destination, mode),
         expectedAt: departure.expected_at,
         detail: detailOf(stop, mode, network, departure.platform, language),
         ...(departure.scheduled && { scheduledAt: formatClockTime(new Date(departure.expected_at), clockFormat) })
