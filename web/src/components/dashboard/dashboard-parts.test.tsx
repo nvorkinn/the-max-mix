@@ -10,7 +10,7 @@ import Outlook from './Outlook';
 import RailPages, { outlookDays, railPages } from './RailPages';
 import TabBar from './TabBar';
 import DepartureBoard from './DepartureBoard';
-import { lineMark, MTA_LINE_COLOURS, mtaBullet } from './icons';
+import { LAMETRO_LINE_COLOURS, lineMark, MTA_LINE_COLOURS, mtaBullet } from './icons';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -241,6 +241,55 @@ describe('DepartureBoard', () => {
     expect(bullet('SIR')).toHaveAttribute('data-length', '3');
   });
 
+  it("heads an LA Metro station's board with a train and the credit, its lines as letters in their colours", () => {
+    const [first] = SAMPLE.tube.departures;
+    if (!first) throw new Error('no sample departure');
+    const train = (vehicleId: string, line: string) => ({ ...first, vehicleId, mode: 'metro', line, lineId: line });
+    render(
+      <DepartureBoard
+        {...SAMPLE.tube}
+        network="lametro"
+        stopName="7th Street / Metro Center"
+        stopMode="metro"
+        credit="Data: LA Metro"
+        departures={[train('a', 'A'), train('e', 'E'), train('k', 'K'), train('x', 'X')]}
+      />
+    );
+    expect(screen.getByRole('region', { name: 'LA Metro 7th Street / Metro Center' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'LA Metro' })).toHaveClass('lucide-train-front');
+    expect(screen.getByText('Data: LA Metro')).toHaveClass('dashboard-board-credit');
+    const bullet = (text: string) => screen.getByText(text, { exact: true }).parentElement;
+    expect(bullet('A')).toHaveClass('dashboard-line-bullet');
+    expect(bullet('A')).toHaveStyle({ background: '#0072BC', color: '#fff' });
+    expect(bullet('E')).toHaveStyle({ background: '#FDB913', color: '#000' });
+    expect(bullet('K')).toHaveStyle({ background: '#E56DB1', color: '#000' });
+    // A line Metro may add later, in the plain grey.
+    expect(bullet('X')).toHaveStyle({ background: '#3a4252' });
+  });
+
+  it("heads an LA Metro bus stop's board with a bus, its routes as plain chips sized by their length", () => {
+    const [first] = SAMPLE.tube.departures;
+    if (!first) throw new Error('no sample departure');
+    const bus = (vehicleId: string, line: string) => ({ ...first, vehicleId, mode: 'bus', line, lineId: line });
+    render(
+      <DepartureBoard
+        {...SAMPLE.tube}
+        network="lametro"
+        stopName="Broadway / 5th"
+        stopMode="bus"
+        departures={[bus('a', '2'), bus('b', '10/48'), bus('c', 'Dodger Stadium Express')]}
+      />
+    );
+    expect(screen.getByRole('img', { name: 'LA Metro' })).toHaveClass('lucide-bus-front');
+    // No credit given, none shown.
+    expect(document.querySelector('.dashboard-board-credit')).toBeNull();
+    const chip = (text: string) => screen.getByText(text).parentElement;
+    expect(chip('2')).toHaveClass('dashboard-route', 'dashboard-route-plain');
+    expect(chip('2')).toHaveAttribute('data-length', '1');
+    expect(chip('10/48')).toHaveAttribute('data-length', '5');
+    expect(chip('Dodger Stadium Express')).toHaveAttribute('data-length', '6');
+  });
+
   it('draws a Tube line it has no colour for as its letter in a plain square', () => {
     const [first] = SAMPLE.tube.departures;
     if (!first) throw new Error('no sample departure');
@@ -367,6 +416,19 @@ describe('mtaBullet', () => {
     expect(MTA_LINE_COLOURS['S']).toEqual(['#808183', '#fff']);
     expect(MTA_LINE_COLOURS['SIR']).toEqual(['#0039A6', '#fff']);
     for (const bullet of '1234567ABCDEFGJLMNQRSWZ') expect(MTA_LINE_COLOURS[bullet]).toBeDefined();
+  });
+});
+
+describe('LAMETRO_LINE_COLOURS', () => {
+  it("has Metro's colour for each rail line, with black on the E's gold and the K's pink", () => {
+    expect(LAMETRO_LINE_COLOURS).toEqual({
+      A: ['#0072BC', '#fff'],
+      B: ['#EB131B', '#fff'],
+      C: ['#58A738', '#fff'],
+      D: ['#A05DA5', '#fff'],
+      E: ['#FDB913', '#000'],
+      K: ['#E56DB1', '#000']
+    });
   });
 });
 

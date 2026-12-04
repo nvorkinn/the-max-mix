@@ -1,6 +1,6 @@
 // The Dashboard's departures, from countdown-server's screens' API: getArrivals (GET /api/devices/arrivals) with the
-// device secret. countdown-server reads TfL and Entur for the stops in the kiosk's config; the kiosk asks nobody else.
-// A build that sets VITE_COUNTDOWN_CONFIG=mock gets made-up departures instead.
+// device secret. countdown-server reads TfL, Entur, the MTA and LA Metro for the stops in the kiosk's config; the
+// kiosk asks nobody else. A build that sets VITE_COUNTDOWN_CONFIG=mock gets made-up departures instead.
 
 import type { DeviceArrivals, StopDepartures } from 'countdown-api';
 import { getArrivals } from '../../../vendor/countdown-api/src/countdown_api/client';

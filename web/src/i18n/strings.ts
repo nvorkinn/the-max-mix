@@ -202,6 +202,7 @@ export const STRINGS = {
   'board.due': { en: 'Due', nb: 'Nå' },
   'board.platform': { en: 'Platform {platform}', nb: 'Spor {platform}' },
   'board.stop': { en: 'Stop {letter}', nb: 'Plattform {letter}' },
+  'board.credit': { en: 'Data: {source}', nb: 'Data: {source}' },
 
   // The weather.
   'weather.now': { en: 'Now', nb: 'Nå' },

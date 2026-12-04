@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { BusFront, TrainFront } from 'lucide-react';
 import mta from '../../assets/dashboard/mta-logo.svg';
 import roundel from '../../assets/dashboard/tfl-roundel.png';
 import ruter from '../../assets/dashboard/ruter-mark.svg';
@@ -6,17 +7,32 @@ import type { Departure, Network, StopBoardProps } from '../../dashboard/props';
 import AnimatedRows from './AnimatedRows';
 import { byVehicle, Destination, Minutes, routeRows, ScheduledTime, visibleDepartures } from './DepartureRows';
 import EtaStack from './EtaStack';
-import { FALLBACK_LINE_COLOURS, LINE_COLOURS, lineMark, minutesUntil, MTA_LINE_COLOURS, mtaBullet } from './icons';
+import {
+  FALLBACK_LINE_COLOURS,
+  LAMETRO_LINE_COLOURS,
+  LINE_COLOURS,
+  lineMark,
+  minutesUntil,
+  MTA_LINE_COLOURS,
+  mtaBullet
+} from './icons';
 
-/** Each network's mark, which heads its stops' boards. */
-const MARKS: Record<Network, { src: string; name: string; className: string }> = {
+/** Each network's logo, which heads its stops' boards. */
+const MARKS: Record<Exclude<Network, 'lametro'>, { src: string; name: string; className: string }> = {
   tfl: { src: roundel, name: 'TfL', className: 'dashboard-roundel' },
   entur: { src: ruter, name: 'Ruter', className: 'dashboard-ruter' },
   mta: { src: mta, name: 'MTA', className: 'dashboard-mta' }
 };
 
-/** The network's mark, named for screen readers and by `id` for the board's label. */
-function Mark({ id, network }: Readonly<{ id: string; network: Network }>) {
+/**
+ * The network's mark, named for screen readers and by `id` for the board's label: its logo, or for LA Metro, whose logo
+ * is its trademark, a plain bus for a bus stop and a train for a rail station.
+ */
+function Mark({ id, network, stopMode }: Readonly<{ id: string; network: Network; stopMode: string | undefined }>) {
+  if (network === 'lametro') {
+    const Icon = stopMode === 'bus' ? BusFront : TrainFront;
+    return <Icon id={id} className="dashboard-transit-mark" role="img" aria-label="LA Metro" />;
+  }
   const { src, name, className } = MARKS[network];
   return <img id={id} className={className} src={src} alt={name} />;
 }
@@ -26,9 +42,29 @@ function Mark({ id, network }: Readonly<{ id: string; network: Network }>) {
  * the line's colour holding its first letter, or a short form where a letter wouldn't name it ("H&C"); Norway's lines as a route number in
  * its mode's colour (Ruter's red bus, orange T-bane, blue tram and dark blue train), squeezed rather than widened when
  * the number is long ("VY190"); New York's subway lines as a round bullet in their trunk line's colour ("A" in blue), an
- * express's as a diamond.
+ * express's as a diamond; LA Metro's rail lines as their letter in a circle of the line's colour and its buses as a plain
+ * route number, set smaller as it grows and over two lines for a named one ("Dodger Stadium Express").
  */
 function Line({ departure, network }: Readonly<{ departure: Departure; network: Network }>) {
+  if (network === 'lametro') {
+    if (departure.mode === 'bus') {
+      return (
+        <span className="dashboard-route dashboard-route-plain" data-length={Math.min(departure.line.length, 6)}>
+          <span>{departure.line}</span>
+        </span>
+      );
+    }
+    const [background, text] = LAMETRO_LINE_COLOURS[departure.line] ?? FALLBACK_LINE_COLOURS;
+    return (
+      <span
+        className="dashboard-line-mark dashboard-line-bullet"
+        data-length={Math.min(departure.line.length, 3)}
+        style={{ background, color: text }}
+      >
+        <span>{departure.line}</span>
+      </span>
+    );
+  }
   if (network === 'mta') {
     const bullet = mtaBullet(departure.line);
     const [background, text] = MTA_LINE_COLOURS[bullet.text] ?? FALLBACK_LINE_COLOURS;
@@ -71,7 +107,8 @@ function Time({ departure, now }: Readonly<{ departure: Departure; now: Date }>)
 }
 
 /**
- * A stop's departures, whatever their modes, headed with its network's mark, its name and (a bus stop's) letter: four
+ * A stop's departures, whatever their modes, headed with its network's mark, its name, (a bus stop's) letter and (where
+ * the network asks for one) a credit to the data's source: four
  * rows, soonest first, keyed by the vehicle so a row follows its bus or train. Grouped by route, a row is a route
  * instead, keyed by it, with its next time and the later ones queued behind it (EtaStack).
  */
@@ -79,6 +116,8 @@ export default function DepartureBoard({
   network,
   stopName,
   stopLetter,
+  stopMode,
+  credit,
   departures,
   now,
   stale,
@@ -89,13 +128,14 @@ export default function DepartureBoard({
   return (
     <section className="dashboard-board" aria-labelledby={labelledBy}>
       <div className="dashboard-board-head">
-        <Mark id={`${id}-mark`} network={network} />
+        <Mark id={`${id}-mark`} network={network} stopMode={stopMode} />
         <h2 id={`${id}-stop`}>{stopName}</h2>
         {stopLetter && (
           <span id={`${id}-letter`} className="dashboard-stop-letter">
             {stopLetter}
           </span>
         )}
+        {credit && <span className="dashboard-board-credit">{credit}</span>}
       </div>
       <ol className="dashboard-rows" data-stale={stale}>
         {/* Keyed apart, so turning grouping on or off starts the rows afresh rather than reading one kind as the other. */}

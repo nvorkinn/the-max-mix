@@ -1104,6 +1104,22 @@ button.dashboard-notice {
   height: 34px;
   flex-shrink: 0;
 }
+/* A plain train or bus, in white like the words, heading LA Metro's boards (its logo is its trademark). */
+.dashboard-transit-mark {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+/* Who the departures are from, where the network's terms ask for a credit ("Data: LA Metro"): small and quiet, at the end of the heading. */
+.dashboard-board-credit {
+  margin-left: auto;
+  align-self: flex-end;
+  padding-bottom: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 
 .dashboard-rows {
   position: relative;
@@ -1196,6 +1212,39 @@ button.dashboard-notice {
   font-weight: 700;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
+}
+/* A bus route as a plain chip (LA Metro's): set smaller as it grows ("10/48"), and a named one ("Dodger Stadium Express") over two lines, cut short with an ellipsis past those. */
+.dashboard-route-plain {
+  max-width: 124px;
+  background: #3a4252;
+  white-space: nowrap;
+}
+.dashboard-route-plain > span {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dashboard-route-plain[data-length='4'] {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.dashboard-route-plain[data-length='5'] {
+  font-size: 17px;
+  letter-spacing: -0.03em;
+}
+.dashboard-route-plain[data-length='6'] {
+  font-size: 13px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  white-space: normal;
+  text-align: center;
+}
+.dashboard-route-plain[data-length='6'] > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 /* Norway's lines, coloured by mode as Ruter signs them, one width whatever the number: a long one is squeezed instead. */
 .dashboard-route-ruter {

@@ -116,6 +116,19 @@ export function mtaBullet(route: string): { text: string; express: boolean } {
 }
 
 /**
+ * LA Metro's rail lines' colours and the text that reads on each, by the line's letter, as Metro's routes.txt has them:
+ * black on the E's gold and the K's pink, white on the rest.
+ */
+export const LAMETRO_LINE_COLOURS: Readonly<Record<string, readonly [background: string, text: string]>> = {
+  A: ['#0072BC', '#fff'],
+  B: ['#EB131B', '#fff'],
+  C: ['#58A738', '#fff'],
+  D: ['#A05DA5', '#fff'],
+  E: ['#FDB913', '#000'],
+  K: ['#E56DB1', '#000']
+};
+
+/**
  * The lines whose first letter wouldn't name them, by TfL's line id: the DLR by its own name, the two "& City" lines by
  * TfL's short forms, and the Overground lines that share a letter (and its orange) by their first few.
  */

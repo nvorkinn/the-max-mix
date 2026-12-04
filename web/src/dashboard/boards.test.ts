@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { DeviceArrivals, StopDepartures } from 'countdown-api';
 import panels from '../../../vendor/countdown-api/src/countdown_api/fixtures/device_panels.json';
 import mta from '../../../vendor/countdown-api/src/countdown_api/fixtures/departures_mta.json';
+import laRail from '../../../vendor/countdown-api/src/countdown_api/fixtures/departures_lametro_rail.json';
+import laBus from '../../../vendor/countdown-api/src/countdown_api/fixtures/departures_lametro_bus.json';
 import { translate } from '../i18n/translate';
-import { lineIdOf, platformOf, toBoards } from './boards';
+import { creditOf, lineIdOf, metroStationName, platformOf, toBoards } from './boards';
 import type { Board } from './boards';
 
 // cspell:ignore GZZLUKNG GZZLUEAC Ljabru Vestli Snarøya
@@ -55,6 +57,7 @@ describe('toBoards', () => {
       stopName: 'Elephant & Castle',
       network: 'tfl',
       stopLetter: 'W',
+      stopMode: 'bus',
       departures: [
         {
           vehicleId: 'LTZ1234',
@@ -214,6 +217,7 @@ describe('toBoards', () => {
         stopName: 'Elephant & Castle',
         network: 'tfl',
         stopLetter: 'E',
+        stopMode: 'bus',
         departures: []
       }
     ]);
@@ -260,6 +264,75 @@ describe('a New York subway station', () => {
       }),
       expect.objectContaining({ line: '2', detail: 'Downtown & Brooklyn' })
     ]);
+  });
+});
+
+describe('LA Metro', () => {
+  // countdown-api's examples: 7th Street / Metro Center on the A and E lines, and a bus stop on Broadway on the 2 and
+  // 10/48 (and one with nothing due), at 17:00 UTC on 1 December 2026.
+  const AT = new Date('2026-12-01T17:00:00Z');
+  const answer = (stops: readonly { key: string; value: unknown }[]) =>
+    ({
+      stops: stops.map(({ key, value }) => ({
+        source: 'lametro' as const,
+        id: key.replace('v1:departures:', ''),
+        departures: value
+      }))
+    }) as DeviceArrivals;
+
+  it('is a rail station\'s board, credited, its trains\' destinations without the "Station" they end in', () => {
+    const [board] = toBoards(answer(laRail.stops), AT);
+    expect(board).toMatchObject({
+      id: 'LAMETRO:rail:80122S',
+      network: 'lametro',
+      stopName: '7th Street / Metro Center',
+      stopLetter: null,
+      stopMode: 'metro',
+      credit: 'Data: LA Metro'
+    });
+    expect(board?.departures.map(d => [d.mode, d.line, d.destination, d.detail])).toEqual([
+      ['metro', 'A', 'Downtown Long Beach', null],
+      ['metro', 'E', 'Downtown Santa Monica', null],
+      ['metro', 'A', 'APU / Citrus College', null],
+      ['metro', 'E', 'Atlantic', null]
+    ]);
+    expect(board?.departures.every(d => d.tracked)).toBe(true);
+  });
+
+  it("is a bus stop's board, credited, its routes and destinations as Metro gives them", () => {
+    const boards = toBoards(answer(laBus.stops), AT);
+    expect(boards.map(board => [board.stopName, board.stopMode, board.credit, board.departures.length])).toEqual([
+      ['Broadway / 5th', 'bus', 'Data: LA Metro', 3],
+      ['Broadway / 4th', 'bus', 'Data: LA Metro', 0]
+    ]);
+    expect(boards[0]?.departures.map(d => [d.mode, d.line, d.destination, d.detail])).toEqual([
+      ['bus', '2', 'Westwood / Le Conte', null],
+      ['bus', '10/48', 'Washington / Fairfax', null],
+      ['bus', '2', 'Westwood / Le Conte', null]
+    ]);
+  });
+
+  it("keeps Union Station whole, and a bus's destination as Metro gives it", () => {
+    expect(metroStationName('Union Station')).toBe('Union Station');
+    expect(metroStationName('North Hollywood Station')).toBe('North Hollywood');
+    expect(metroStationName('Wilshire / Western')).toBe('Wilshire / Western');
+    const [busStop] = laBus.stops;
+    if (!busStop) throw new Error('no bus stop');
+    const [first] = busStop.value.departures;
+    const toPlaza = {
+      ...busStop.value,
+      departures: [{ ...first, destination: 'Harbor Gateway Transit Center Station' }]
+    };
+    const [board] = toBoards(answer([{ key: busStop.key, value: toPlaza }]), AT);
+    expect(board?.departures[0]?.destination).toBe('Harbor Gateway Transit Center Station');
+  });
+
+  it("credits only LA Metro, in the kiosk's language", () => {
+    expect(creditOf('lametro')).toBe('Data: LA Metro');
+    expect(creditOf('lametro', 'nb')).toBe('Data: LA Metro');
+    expect([creditOf('tfl'), creditOf('entur'), creditOf('mta')]).toEqual([undefined, undefined, undefined]);
+    const [board] = toBoards(ANSWER, NOW);
+    expect(board).not.toHaveProperty('credit');
   });
 });
 

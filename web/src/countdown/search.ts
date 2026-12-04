@@ -1,7 +1,7 @@
-// Stop and place search for the Dashboard settings: countdown-server's GET /api/stops/search (TfL, Entur and the MTA) and
-// GET /api/places/search (Open-Meteo), with the device secret. A build that sets VITE_COUNTDOWN_CONFIG=mock searches
-// countdown-api's example answers instead. The config keeps only a stop's source and id, so the kiosk keeps the name
-// and line under it of each stop it adds, to show in the list, and learns the names of stops added elsewhere (the
+// Stop and place search for the Dashboard settings: countdown-server's GET /api/stops/search (TfL, Entur, the MTA and LA
+// Metro) and GET /api/places/search (Open-Meteo), with the device secret. A build that sets VITE_COUNTDOWN_CONFIG=mock
+// searches countdown-api's example answers instead. The config keeps only a stop's source and id, so the kiosk keeps the
+// name and line under it of each stop it adds, to show in the list, and learns the names of stops added elsewhere (the
 // settings site) from the stops' departures.
 
 import type { DepartureStop, PlaceSearchResult, StopSearchResult, Weather } from 'countdown-api';
@@ -53,13 +53,28 @@ function flagLetter(source: DepartureStop['source'], mode: string, letter: strin
   return source === 'tfl' && mode === 'bus' && letter ? letter : undefined;
 }
 
+/**
+ * The line under an LA Metro stop: what it is, a rail station or a bus stop, and where, as its `area` names the city
+ * ("Pasadena", else "Los Angeles"), which tells apart the many stops of the same name across the county; then its
+ * lines. "Metro station • Pasadena • A", "Bus stop • Los Angeles • 2, 10/48".
+ */
+function laMetroDetail(result: StopSearchResult): string {
+  const kind = result.mode === 'bus' ? 'Bus stop' : 'Metro station';
+  return [kind, result.area, result.lines.join(', ')].filter(Boolean).join(' • ');
+}
+
+function detailOf(result: StopSearchResult, letter: string | undefined): string {
+  // The letter shows in its disc, so the line under it is just the routes, not the server's "Stop K • 12, 35".
+  if (letter) return result.lines.join(', ');
+  return result.source === 'lametro' ? laMetroDetail(result) : result.subtitle;
+}
+
 function fromStop(result: StopSearchResult): StopResult {
   const letter = flagLetter(result.source, result.mode, result.letter);
   return {
     key: stopKey(result.value),
     name: result.name,
-    // The letter shows in its disc, so the line under it is just the routes, not the server's "Stop K • 12, 35".
-    detail: letter ? result.lines.join(', ') : result.subtitle,
+    detail: detailOf(result, letter),
     ...(letter && { letter }),
     indent: result.indent,
     value: result.value
@@ -164,7 +179,12 @@ export function rememberStop(result: StopResult): void {
 }
 
 /** Each source as the departures list names it. */
-const SOURCE_NAMES: Record<DepartureStop['source'], string> = { tfl: 'TfL', entur: 'Entur', mta: 'MTA' };
+const SOURCE_NAMES: Record<DepartureStop['source'], string> = {
+  tfl: 'TfL',
+  entur: 'Entur',
+  mta: 'MTA',
+  lametro: 'LA Metro'
+};
 
 /**
  * A saved stop's name, the line under it and (a London bus stop's) letter, when this kiosk added it or learnt its name;

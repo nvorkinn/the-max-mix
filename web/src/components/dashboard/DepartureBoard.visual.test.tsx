@@ -1,6 +1,8 @@
 // cspell:ignore Kjelsås Vestli
 import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-react';
+import laBus from '../../../../vendor/countdown-api/src/countdown_api/fixtures/departures_lametro_bus.json';
+import laRail from '../../../../vendor/countdown-api/src/countdown_api/fixtures/departures_lametro_rail.json';
 import { DASHBOARD_NOW, linesAt, stationsAt } from '../../../../e2e/fake-countdown';
 import { departuresIn, OwnedDashboard } from '../../test/visualDashboard';
 
@@ -30,6 +32,35 @@ function londonAndOslo() {
       }
     ]
   };
+}
+
+/**
+ * countdown-api's LA Metro examples, moved to DASHBOARD_NOW: 7th Street / Metro Center on the A and E lines, and a bus
+ * stop on Broadway on the 2 and 10/48, with the Dodger Stadium Express after them, the longest route name Metro has.
+ */
+function losAngeles() {
+  type LaDeparture = (typeof laBus.stops)[number]['value']['departures'][number];
+  const [rail] = laRail.stops;
+  const [bus] = laBus.stops;
+  if (!rail || !bus) throw new Error('no LA Metro example');
+  const by = DASHBOARD_NOW.getTime() - Date.parse(rail.value.fetched_at);
+  const moved = (time: string) => new Date(Date.parse(time) + by).toISOString();
+  const stop = ({ key, value }: typeof rail | typeof bus, more: LaDeparture[] = []) => ({
+    source: 'lametro',
+    id: key.replace('v1:departures:', ''),
+    departures: {
+      ...value,
+      fetched_at: DASHBOARD_NOW.toISOString(),
+      departures: [...value.departures, ...more].map(departure => ({
+        ...departure,
+        expected_at: moved(departure.expected_at)
+      }))
+    }
+  });
+  const [first] = bus.value.departures;
+  if (!first) throw new Error('no bus departure');
+  const express = { ...first, line: 'Dodger Stadium Express', destination: 'Dodger Stadium', vehicle_id: 'dse-1' };
+  return { stops: [stop(rail), stop(bus, [{ ...express, expected_at: '2026-12-01T17:09:00Z' }])] };
 }
 
 /**
@@ -65,6 +96,48 @@ describe('DepartureBoard', () => {
       expect(Math.min(width, height)).toBeGreaterThan(10);
     }
     await expect.element(departuresIn(screen.container)).toMatchScreenshot('boards-tfl-ruter');
+  });
+
+  it("heads LA Metro's boards with a train or a bus and Metro's credit, and fits its lines and long names", async () => {
+    const screen = await render(<OwnedDashboard feed={{ arrivals: losAngeles }} />);
+    const rail = screen.getByRole('region', { name: 'LA Metro 7th Street / Metro Center' });
+    const bus = screen.getByRole('region', { name: 'LA Metro Broadway / 5th' });
+    await expect.element(rail).toBeVisible();
+    await expect.element(bus).toBeVisible();
+    // A plain train and a plain bus, not Metro's logo.
+    await expect.element(rail.getByRole('img', { name: 'LA Metro' })).toHaveClass('lucide-train-front');
+    await expect.element(bus.getByRole('img', { name: 'LA Metro' })).toHaveClass('lucide-bus-front');
+    // The rail lines as letters in Metro's colours, the trains' destinations without " Station".
+    await expect.element(rail.getByText('A', { exact: true }).first()).toHaveStyle({ color: 'rgb(255, 255, 255)' });
+    await expect.element(rail.getByText('E', { exact: true }).first()).toHaveStyle({ color: 'rgb(0, 0, 0)' });
+    await expect.element(rail.getByText('Downtown Long Beach', { exact: true })).toBeVisible();
+    await expect.element(rail.getByText('APU / Citrus College', { exact: true })).toBeVisible();
+
+    for (const board of [rail, bus]) {
+      // The credit, small, at the end of the heading, clear of the stop's name.
+      const credit = board.getByText('Data: LA Metro');
+      // eslint-disable-next-line no-await-in-loop -- one board at a time
+      await expect.element(credit).toBeVisible();
+      const name = board.getByRole('heading').element().getBoundingClientRect();
+      const box = credit.element().getBoundingClientRect();
+      expect(name.right).toBeLessThanOrEqual(box.left);
+      expect(box.height).toBeLessThan(20);
+    }
+
+    // Each line's mark holds its text: the letters in their circles, and the bus routes in their chips, the named
+    // one over two lines.
+    const marks = [...screen.container.querySelectorAll<HTMLElement>('.dashboard-line-mark, .dashboard-route-plain')];
+    expect(marks.map(mark => mark.textContent)).toEqual(
+      expect.arrayContaining(['A', 'E', '2', '10/48', 'Dodger Stadium Express'])
+    );
+    const overflowing = marks.filter(mark => {
+      const text = mark.firstElementChild as HTMLElement;
+      return mark.scrollWidth > mark.clientWidth || text.scrollHeight > mark.clientHeight;
+    });
+    expect(overflowing.map(mark => mark.textContent)).toEqual([]);
+    const named = marks.find(mark => mark.textContent === 'Dodger Stadium Express');
+    expect(named?.getBoundingClientRect().width).toBeLessThanOrEqual(124);
+    await expect.element(departuresIn(screen.container)).toMatchScreenshot('boards-lametro');
   });
 
   it("fits every line's mark in its square", async () => {
