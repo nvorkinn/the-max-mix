@@ -3,11 +3,10 @@
 `all-checks.yml` and `create-global-pr-status.yml` are thin callers of the reusable workflows in
 [nvorkinn/.github](https://github.com/nvorkinn/.github/tree/main/.github/workflows), pinned to a commit and kept in line
 with the other repositories (for example [countdown](https://github.com/nvorkinn/countdown/tree/main/.github/workflows)).
-`create-global-pr-status.yml` opens a **Global PR Status** check on each PR's head commit, bots' included (its
-`permissions: checks: write` raises the read-only token Dependabot security updates get), and `all-checks.yml` completes
-it, and approves the PR, once every other workflow and check on that commit has passed. Pull requests opened by a bot
-(Renovate, or a Dependabot security update) are not auto-approved or auto-merged, so each one waits for a manual review
-and merge. Fork pull requests get no check.
+`create-global-pr-status.yml` opens a **Global PR Status** check on each PR's head commit, Renovate's included, and
+`all-checks.yml` completes it, and approves the PR, once every other workflow and check on that commit has passed. Pull
+requests opened by a bot (Renovate) are not auto-approved or auto-merged, so each one waits for a manual review and
+merge. Fork pull requests get no check.
 
 `tests.yml` runs the tests, the browser tests and the production build on every pull request and push to `main`. It is
 listed in `all-checks.yml`, so Global PR Status waits for it. The browser tests are in `e2e.yml`, which `tests.yml`
@@ -23,8 +22,8 @@ On a pull request, its `screenshots` job copies the Playwright report (without t
 screenshots that differ from their baselines to the `gh-pages` branch, under `pr-<number>/`, and keeps one comment on
 the PR up to date: baseline, new and difference images for each screen that changed, before and after images for each
 baseline the PR updates, and a link to the report on GitHub Pages. `pr-screenshots-cleanup.yml` removes the folders of all closed PRs
-whenever a PR closes. Both rebuild `gh-pages` as a single commit, so old reports do not pile up. Fork and Dependabot PRs are
-skipped, because their token cannot write.
+whenever a PR closes. Both rebuild `gh-pages` as a single commit, so old reports do not pile up. Fork PRs are skipped,
+because their token cannot write.
 
 - **Repository setting:** Settings > Pages > Build and deployment > Deploy from a branch, `gh-pages`, `/ (root)`, so
   the report links work. The screenshots in the comment come from the branch directly and work without it.
@@ -60,8 +59,9 @@ Actions), opened or refreshed between 00:00 and 06:00 UTC and rebased whenever `
 Dashboard** issue lists every pending update and has checkboxes to force or retry one, and each Renovate PR has a
 checkbox to rebase or recreate it; commits pushed to a Renovate branch by hand stop Renovate updating it, and ticking
 that checkbox discards them. `image/` (the Pi's hash-pinned wheels), `vendor/` (the countdown-api submodule, bumped by
-`bump-countdown-api.yml`) and `.nvmrc` are left alone. Renovate also opens security PRs from the repository's
-Dependabot alerts, which must stay enabled.
+`bump-countdown-api.yml`) and `.nvmrc` are left alone. Renovate also opens security PRs, at any time, from the
+repository's Dependabot alerts, which must stay enabled; Dependabot's own security updates are off, so they don't
+duplicate them.
 
 - **Required check:** `Global PR Status`.
 - **Repository setting:** Settings > Actions > General > Workflow permissions >
