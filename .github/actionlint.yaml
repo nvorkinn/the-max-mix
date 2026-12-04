@@ -1,0 +1,5 @@
+# actionlint's built-in list of GitHub-hosted runner labels doesn't include ubuntu-26.04-arm yet (v1.7.12), although
+# GitHub already offers it. Remove this file once actionlint knows the label.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04-arm
