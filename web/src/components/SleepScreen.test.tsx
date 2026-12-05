@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import SleepScreen from './SleepScreen';
+import SleepScreen, { DimLayer } from './SleepScreen';
 
 describe('SleepScreen', () => {
   it('wakes on a tap and keeps the tap from the page behind it', () => {
@@ -24,5 +24,12 @@ describe('SleepScreen', () => {
     // Asleep is black on any panel.
     rerender(<SleepScreen backlit onWake={vi.fn()} />);
     expect(dialog).toHaveClass('sleep-screen', { exact: true });
+  });
+
+  it('dims with a half-black layer that takes no taps, hidden from assistive tech', () => {
+    render(<DimLayer />);
+    const layer = screen.getByTestId('dim-layer');
+    expect(layer).toHaveClass('dim-layer');
+    expect(layer).toHaveAttribute('aria-hidden', 'true');
   });
 });

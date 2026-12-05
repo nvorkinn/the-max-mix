@@ -1320,10 +1320,32 @@ describe('TabletView', () => {
           await minutes(1);
           expect(backlights(fetch)).toEqual([80]);
           await minutes(5);
-          expect(screen.getByRole('dialog', { name: 'Dimmed screen' })).toHaveClass('sleep-screen-clear');
+          // Dimmed to 24%, bright enough to see: no overlay, so the tap that brightens it presses the tab too.
+          expect(screen.queryByRole('dialog', { name: 'Dimmed screen' })).not.toBeInTheDocument();
+          expect(screen.queryByTestId('dim-layer')).not.toBeInTheDocument();
           expect(backlights(fetch)).toEqual([80, 24]);
-          fireEvent.click(screen.getByRole('button', { name: 'Wake the screen' }));
+          fireEvent.pointerDown(tab('Settings'));
+          fireEvent.click(tab('Settings'));
           expect(backlights(fetch)).toEqual([80, 24, 80]);
+          expect(tab('Settings')).toHaveAttribute('aria-selected', 'true');
+        });
+
+        it('dimmed too dark to see, catches the tap that brightens it with a clear overlay', async () => {
+          vi.useFakeTimers({ now: new Date('2026-01-01T12:00:00') });
+          vi.spyOn(deviceConfig, 'loadDeviceConfig').mockResolvedValue({
+            ...BACKLIT,
+            display: { ...BACKLIT.display, brightness: 50 }
+          });
+          const fetch = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+          vi.stubGlobal('fetch', fetch);
+          renderOnSpotifyTab(<TabletView />);
+          await minutes(1);
+          await minutes(5);
+          expect(backlights(fetch)).toEqual([50, 15]);
+          expect(screen.getByRole('dialog', { name: 'Dimmed screen' })).toHaveClass('sleep-screen-clear');
+          fireEvent.click(screen.getByRole('button', { name: 'Wake the screen' }));
+          expect(backlights(fetch)).toEqual([50, 15, 50]);
+          expect(tab('Dashboard')).toHaveAttribute('aria-selected', 'true');
         });
 
         it('in quiet hours dims further five seconds after the last touch', async () => {
@@ -1368,16 +1390,21 @@ describe('TabletView', () => {
         renderOnSpotifyTab(<TabletView />);
         await minutes(1);
         expect(tab('Dashboard')).toHaveAttribute('aria-selected', 'true');
-        expect(screen.queryByRole('dialog', { name: 'Dimmed screen' })).not.toBeInTheDocument();
+        expect(screen.queryByTestId('dim-layer')).not.toBeInTheDocument();
         await minutes(5);
-        expect(screen.getByRole('dialog', { name: 'Dimmed screen' })).toBeInTheDocument();
-        // The tap that brightens the screen lands on the overlay, not on the page behind it.
-        fireEvent.pointerDown(screen.getByRole('button', { name: 'Wake the screen' }));
-        fireEvent.click(screen.getByRole('button', { name: 'Wake the screen' }));
+        // No backlight: a half-black layer, light enough to see through, so the tap that brightens the screen presses
+        // what it lands on too.
+        expect(screen.getByTestId('dim-layer')).toBeInTheDocument();
         expect(screen.queryByRole('dialog', { name: 'Dimmed screen' })).not.toBeInTheDocument();
+        fireEvent.pointerDown(tab('Settings'));
+        fireEvent.click(tab('Settings'));
+        expect(screen.queryByTestId('dim-layer')).not.toBeInTheDocument();
+        expect(tab('Settings')).toHaveAttribute('aria-selected', 'true');
+        // Left alone again: the Dashboard after a minute, dimmed five later, asleep the chosen delay after that.
+        await minutes(2);
         expect(tab('Dashboard')).toHaveAttribute('aria-selected', 'true');
         await minutes(5);
-        expect(screen.getByRole('dialog', { name: 'Dimmed screen' })).toBeInTheDocument();
+        expect(screen.getByTestId('dim-layer')).toBeInTheDocument();
         await minutes(14);
         expect(screen.queryByRole('dialog', { name: 'Sleep screen' })).not.toBeInTheDocument();
         await minutes(1);

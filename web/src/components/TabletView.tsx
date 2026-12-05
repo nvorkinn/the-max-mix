@@ -35,7 +35,8 @@ import {
   brightnessOf,
   dimmedBrightness,
   quietDimmedBrightness,
-  setBacklight
+  setBacklight,
+  tapPassesDim
 } from '../utils/backlight';
 import { loadQuietHours, isQuietTime, saveQuietHours } from '../utils/quietHours';
 import type { QuietHours } from '../utils/quietHours';
@@ -84,7 +85,7 @@ import RestartCountdown from './RestartCountdown';
 import SpeakersView from './SpeakersView';
 import MusicPicker from './MusicPicker';
 import DebugConsole from './DebugConsole';
-import SleepScreen from './SleepScreen';
+import SleepScreen, { DimLayer } from './SleepScreen';
 import PodcastSpeakersSheet from './PodcastSpeakersSheet';
 import PairPhoneSheet from './PairPhoneSheet';
 import { tabPanelId } from './AppTabs';
@@ -409,13 +410,17 @@ export default function TabletView() {
   };
   const kioskUpdate = useKioskUpdate(onKiosk);
   const quiet = isQuietTime(quietHours, new Date(minute * 60_000));
+  // The backlight of the dimmed screen (further in quiet hours). Bright enough to see, a tap on it presses what it lands on.
+  const dimmedBacklight = quiet ? quietDimmedBrightness(brightness) : dimmedBrightness(brightness);
+  const dimTapThrough = tapPassesDim(hasBacklight, dimmedBacklight);
   const sleep = useScreenSleep({
     enabled: onKiosk,
     keepAwake: listening || isPhoneSetup,
     onDashboard: screen === 'dashboard',
     sleepMs: screenSleepMinutes === 0 ? null : screenSleepMinutes * 60_000,
     quiet,
-    backlit: hasBacklight
+    backlit: hasBacklight,
+    dimTapThrough
   });
   // A sleeping screen has no one watching it, so Spotify is asked about it less often (see ASLEEP_POLL_MS).
   // While a Sonos plays, Spotify is only watched in case it starts playing somewhere else, so it is asked less often too.
@@ -427,7 +432,7 @@ export default function TabletView() {
   // The backlight follows the setting, faded down while the screen is dimmed (further in quiet hours). Asleep,
   // the Pi turns the output off, and waking sets the backlight again, at once.
   let backlight = brightness;
-  if (sleep.dimmed) backlight = quiet ? quietDimmedBrightness(brightness) : dimmedBrightness(brightness);
+  if (sleep.dimmed) backlight = dimmedBacklight;
   useEffect(() => {
     if (hasBacklight && !sleep.asleep) setBacklight(backlight, sleep.dimmed);
   }, [hasBacklight, backlight, sleep.asleep, sleep.dimmed]);
@@ -1040,7 +1045,10 @@ export default function TabletView() {
 
         <VoiceActivity activity={voice} />
 
-        {(sleep.asleep || sleep.dimmed) && (
+        {/* Dimmed but bright enough to see, a tap goes through to the page: only a panel without a backlight shows a
+          layer, half black, and it takes no taps. Darker, or asleep, the sleep screen catches the tap that wakes it. */}
+        {sleep.dimmed && dimTapThrough && !hasBacklight && <DimLayer />}
+        {(sleep.asleep || (sleep.dimmed && !dimTapThrough)) && (
           <SleepScreen dimmed={sleep.dimmed} backlit={hasBacklight} onWake={sleep.wake} />
         )}
       </div>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { brightnessOf, dimmedBrightness, quietDimmedBrightness, setBacklight } from './backlight';
+import { brightnessOf, dimmedBrightness, quietDimmedBrightness, setBacklight, tapPassesDim } from './backlight';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -22,6 +22,19 @@ describe('dimmedBrightness', () => {
     expect(dimmedBrightness(100)).toBe(30);
     expect(dimmedBrightness(50)).toBe(15);
     expect(dimmedBrightness(1)).toBe(1);
+  });
+});
+
+describe('tapPassesDim', () => {
+  it('lets the tap through a backlight dimmed to a fifth or more of full, and not a darker one', () => {
+    expect(tapPassesDim(true, dimmedBrightness(100))).toBe(true);
+    expect(tapPassesDim(true, 20)).toBe(true);
+    expect(tapPassesDim(true, 19)).toBe(false);
+    expect(tapPassesDim(true, quietDimmedBrightness(100))).toBe(false);
+  });
+
+  it("lets the tap through the page's half-black layer on a panel without a backlight", () => {
+    expect(tapPassesDim(false, 1)).toBe(true);
   });
 });
 

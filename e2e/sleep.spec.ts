@@ -18,7 +18,7 @@ test.describe('Screen sleep', { tag: '@sleep' }, () => {
     await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
   });
 
-  test('Settings left alone give way to the Dashboard, which dims, and a tap brightens it without pressing what is behind', async ({
+  test('Settings left alone give way to the Dashboard, which dims, and a tap brightens it and presses what it lands on', async ({
     page
   }) => {
     await openSpotifyTab(page);
@@ -32,18 +32,19 @@ test.describe('Screen sleep', { tag: '@sleep' }, () => {
     await expect(page.getByRole('tabpanel', { name: 'Dashboard' })).toBeVisible();
     await expect(page.getByRole('tabpanel', { name: 'Settings' })).toBeHidden();
     await page.clock.fastForward(5 * 60_000);
-    const dimmed = page.getByRole('dialog', { name: 'Dimmed screen' });
+    // This panel has no backlight, so it dims under a half-black layer, light enough to see through: the tap that
+    // brightens the screen goes through it too, here to the Settings tab.
+    const dimmed = page.getByTestId('dim-layer');
     await expect(dimmed).toBeVisible();
-    // The overlay covers everything, so the tap that brightens the screen reaches nothing behind it: here the Settings tab.
-    const settingsTab = page.getByRole('tab', { name: 'Settings' });
-    const box = await settingsTab.boundingBox();
-    if (!box) throw new Error('No Settings tab');
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.getByRole('tab', { name: 'Settings' }).click();
     await expect(dimmed).toHaveCount(0);
-    await expect(page.getByRole('tabpanel', { name: 'Dashboard' })).toBeVisible();
+    await expect(page.getByRole('tabpanel', { name: 'Settings' })).toBeVisible();
 
-    // Left alone again it dims, then sleeps after the default five minutes, and a tap wakes it to the Dashboard.
-    await page.clock.fastForward(5 * 60_000 + 5000);
+    // Left alone again it goes back to the Dashboard and dims, then sleeps after the default five minutes. Asleep, the
+    // tap only wakes it, to the Dashboard.
+    await page.clock.fastForward(60_000 + 5000);
+    await expect(page.getByRole('tabpanel', { name: 'Dashboard' })).toBeVisible();
+    await page.clock.fastForward(5 * 60_000);
     await expect(dimmed).toBeVisible();
     await page.clock.fastForward(5 * 60_000);
     const asleep = page.getByRole('dialog', { name: 'Sleep screen' });

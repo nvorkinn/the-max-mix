@@ -334,8 +334,9 @@ setting, and on any other (an HDMI screen has no brightness control) it puts a h
 the **Screen sleep** time on top of that it goes to sleep (**Never** leaves it dimmed). Once someone owns the kiosk,
 the brightness, the screen sleep time and the quiet hours are kept on countdown-server with the rest of its settings. During **Quiet hours** (a start and end time, which may run past
 midnight) the screen sleeps a minute after the last touch, on any tab. Music playing keeps the screen on and bright, in
-quiet hours too, and music starting brings it back. The tap that brightens or wakes the screen presses nothing
-behind it.
+quiet hours too, and music starting brings it back. The tap that wakes a sleeping screen presses nothing behind it, nor
+does the tap that brightens a screen dimmed too dark to see (below a fifth of full brightness: quiet hours, or a low
+**Brightness** setting). Dimmed any less, the tap brightens the screen and presses what it lands on.
 
 Updates install in the background: at 04:30 on every Pi, and when someone taps
 Check for updates in Settings > About. The app reads what waits from the kiosk service

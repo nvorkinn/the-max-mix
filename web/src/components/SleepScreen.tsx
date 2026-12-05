@@ -5,7 +5,8 @@ import { useT } from '../i18n/translate';
  * The kiosk's black sleep screen (hooks/useScreenSleep), or while `dimmed` a half-black layer over the page, for a panel
  * with no brightness control. On a `backlit` panel the backlight is turned down instead (utils/backlight), so the layer
  * is clear. It covers everything, so the tap that wakes the screen lands here and never presses a button
- * behind it. Black also keeps the panel dark if the Pi could not turn its output off.
+ * behind it: asleep, or dimmed too dark to see what the tap would press (utils/backlight's tapPassesDim). Dimmed but
+ * bright enough, the page shows instead, under a DimLayer on a panel without a backlight. Black also keeps the panel dark if the Pi could not turn its output off.
  * It is a modal dialog of its own: an open dialog (Settings, say) sits in the browser's top layer, above any z-index, and
  * would otherwise hide the sleep screen until it closed. Opened last, this one goes on top of it.
  */
@@ -49,4 +50,12 @@ export default function SleepScreen({
       />
     </dialog>
   );
+}
+
+/**
+ * The half-black layer over the page of a dimmed screen with no backlight, while it is bright enough to see what a tap
+ * presses: it takes no taps, so the tap that brightens the screen (hooks/useScreenSleep) presses what it lands on too.
+ */
+export function DimLayer() {
+  return <div className="dim-layer" aria-hidden="true" data-testid="dim-layer" />;
 }
