@@ -25,7 +25,7 @@ export const UNIT = 'kiosk-server.service';
 const SYSTEMCTL = '/usr/bin/systemctl';
 const JOURNALCTL = '/usr/bin/journalctl';
 /** The root services whose warnings and errors the report carries too, read from the system journal. */
-export const SYSTEM_UNITS = ['kiosk-update.service', 'kiosk-update-nightly.service', 'kiosk-health.service'];
+const SYSTEM_UNITS = ['kiosk-update.service', 'kiosk-update-nightly.service', 'kiosk-health.service'];
 /** How far back the first read looks, before any journal cursor is kept. */
 const FIRST_LOOK_BACK = '-2d';
 const MEMINFO = '/proc/meminfo';
