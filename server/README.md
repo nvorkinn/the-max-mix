@@ -351,12 +351,11 @@ NodeSource's archive, since Debian trixie has Node 20.
 `WS /power/update` is a WebSocket on the same port. Connecting to it starts an update, and the service sends JSON text
 frames: `{"type":"log","line":"…"}` for each line of the journal (`journalctl --output short-iso`, so each carries its
 timestamp), `{"type":"error","line":"…"}` for journalctl's own complaints, and `{"type":"status","state":…}` with state
-`installing`, `installed` (with the version), `restarting`, `done` or `failed` (and a `message`). It then closes
-the connection.
+`installing`, `installed` (with the version), `done` or `failed` (and a `message`). It then closes the connection.
 
 It starts `journalctl --unit kiosk-update.service --follow` (from the second before, so nothing is missed), then
-`systemctl start kiosk-update.service`, which returns when the check and any install are done. On a dev or branch Pi the
-unit reboots into the update straight away, which ends the connection; that is expected. The journalctl is stopped when
+`systemctl start kiosk-update.service`, which returns when the check and any install are done. Nothing reboots during
+the stream: an installed update is offered afterwards with the restart countdown (see [Updates](#updates)). The journalctl is stopped when
 the unit ends, when the app goes away, after 35 minutes, and when the service stops. If the app goes away, the update
 goes on by itself. Only one update runs at a time.
 

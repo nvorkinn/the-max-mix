@@ -194,9 +194,11 @@ a release is also how a change reaches the kiosk.
 
 ## Local development
 
-Use Node.js 24 LTS (the minimum).
+Use Node.js 24 LTS (the minimum). `vendor/countdown-api` is a Git submodule the build and tests need, so clone with
+`--recurse-submodules` or initialise it first.
 
 ```bash
+git submodule update --init
 npm ci
 npm run dev
 ```
