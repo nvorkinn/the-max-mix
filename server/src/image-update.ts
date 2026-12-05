@@ -133,9 +133,36 @@ export interface UpdateState {
   seen: { url: string; version: string | null } | null;
   /** When the restart into `pending` was last offered (ms since the epoch); the app counts down from then. */
   offeredAt: number | null;
+  /** The last nightly run and what came of it, for the kiosk's health report (health-report.ts). */
+  nightly: NightlyRun | null;
 }
 
-const EMPTY: UpdateState = { pending: null, failed: [], seen: null, offeredAt: null };
+/**
+ * What came of a nightly run: nothing newer (or nothing published), a new version installed, one installed earlier
+ * offered again, a check or install that failed, or a version it installed that was not healthy and was taken back.
+ */
+type NightlyResult = 'up_to_date' | 'installed' | 'offered' | 'failed' | 'rolled_back';
+
+interface NightlyRun {
+  /** When it finished (ms since the epoch); a rollback of what it installed dates it again. */
+  at: number;
+  result: NightlyResult;
+  /** The version it installed or offered, so a rollback of that version is the nightly run's. */
+  version?: string;
+}
+
+const EMPTY: UpdateState = { pending: null, failed: [], seen: null, offeredAt: null, nightly: null };
+const NIGHTLY_RESULTS = new Set<string>(['up_to_date', 'installed', 'offered', 'failed', 'rolled_back']);
+
+/** The state's nightly run, or null for anything that is not one. */
+function parseNightly(value: unknown): NightlyRun | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { at, result, version } = value as Record<string, unknown>;
+  const isValid = typeof result === 'string' && NIGHTLY_RESULTS.has(result) && Number.isFinite(at);
+  return isValid
+    ? { at: at as number, result: result as NightlyResult, ...(typeof version === 'string' && { version }) }
+    : null;
+}
 
 /** What the updater needs from the Pi; tests pass fakes. */
 export interface UpdateIO {
@@ -170,15 +197,24 @@ export async function readState(io: Pick<UpdateIO, 'readText'>): Promise<UpdateS
       pending: parsed.pending ?? null,
       failed: Array.isArray(parsed.failed) ? parsed.failed : [],
       seen: parsed.seen ?? null,
-      offeredAt: parsed.offeredAt ?? null
+      offeredAt: parsed.offeredAt ?? null,
+      nightly: parseNightly(parsed.nightly)
     };
   } catch {
     return { ...EMPTY };
   }
 }
 
-function withFailed(state: UpdateState, version: string): UpdateState {
-  return { ...state, failed: [...state.failed.filter(failed => failed !== version), version].slice(-MAX_FAILED) };
+/**
+ * `version` as failed, never installed again. When it is the version the last nightly run installed or offered, that
+ * run's result becomes rolled_back, dated `now`.
+ */
+function withFailed(state: UpdateState, version: string, now: number): UpdateState {
+  const failed = [...state.failed.filter(known => known !== version), version].slice(-MAX_FAILED);
+  const nightly = state.nightly;
+  const isTheNightRuns =
+    nightly?.version === version && (nightly.result === 'installed' || nightly.result === 'offered');
+  return { ...state, failed, nightly: isTheNightRuns ? { at: now, result: 'rolled_back', version } : nightly };
 }
 
 async function readChannel(io: Pick<UpdateIO, 'readText'>): Promise<Channel> {
@@ -242,6 +278,17 @@ export async function status(io: Pick<UpdateIO, 'readText' | 'rauc'>): Promise<U
     busy: (await io.rauc.operation()) !== 'idle',
     offeredAt: state.pending && !state.pending.tried ? state.offeredAt : null
   };
+}
+
+/** The running version and the last nightly run, for the kiosk's health report (health-report.ts); no RAUC needed. */
+export interface UpdateHistory {
+  /** The running version, or null when the Pi does not say. */
+  running: string | null;
+  nightly: NightlyRun | null;
+}
+
+export async function history(io: Pick<UpdateIO, 'readText'>): Promise<UpdateHistory> {
+  return { running: await bootedVersion(io), nightly: (await readState(io)).nightly };
 }
 
 /**
@@ -384,7 +431,7 @@ async function applyApp(
   io.warn(`Going back to the previous version; ${pending.version} is not installed again.`);
   await changeOver(io, before, older);
   await io.apps.setTrial(false);
-  await io.writeState({ ...withFailed(await readState(io), pending.version), pending: null });
+  await io.writeState({ ...withFailed(await readState(io), pending.version, io.now()), pending: null });
   return 'restarting';
 }
 
@@ -461,6 +508,7 @@ export async function run(io: UpdateIO, mode: RunMode): Promise<Checked | null> 
     io.log('An update is already being installed.');
     return null;
   }
+  const waiting = (await readState(io)).pending;
   let done: Checked | null = null;
   try {
     done = await install(io);
@@ -478,9 +526,27 @@ export async function run(io: UpdateIO, mode: RunMode): Promise<Checked | null> 
     io.log(`${done.latest ?? ''} failed on this Pi before, so it is not installed again.`);
   }
   // An update installed earlier is offered again, to a person who checks and every night.
-  if ((await status(io)).installed !== null) await offer(io);
-  else if (mode === 'nightly') await io.run([SYSTEMCTL, 'restart', 'kiosk.service']);
+  const installed = (await status(io)).installed;
+  if (installed !== null) await offer(io);
+  if (mode !== 'nightly') return done;
+  const isNew = installed !== null && done?.result === 'installed' && waiting?.version !== installed;
+  const nightly: NightlyRun = { at: io.now(), result: nightlyResult(done, installed, isNew) };
+  if (installed !== null) nightly.version = installed;
+  // Before the restart below, which may end this run's unit with the kiosk.
+  await io.writeState({ ...(await readState(io)), nightly });
+  if (installed === null) await io.run([SYSTEMCTL, 'restart', 'kiosk.service']);
   return done;
+}
+
+/**
+ * What came of a nightly run that ended with `done` (null: it failed) and `installed` waiting for a restart: a new
+ * install, one offered again, or else the check's own result. A channel out of reach, or a latest version that failed
+ * here before, is a failed run: the Pi did not get to the version on its channel.
+ */
+function nightlyResult(done: Checked | null, installed: string | null, isNew: boolean): NightlyResult {
+  if (isNew) return 'installed';
+  if (installed !== null) return 'offered';
+  return done?.result === 'up-to-date' || done?.result === 'none' ? 'up_to_date' : 'failed';
 }
 
 /**
@@ -496,13 +562,13 @@ async function settleApp(io: UpdateIO): Promise<void> {
     await io.apps.setTrial(false);
     if (pending === null) return;
     io.warn(`${pending.version} was still being tried when the Pi went down. It is not installed again.`);
-    await io.writeState({ ...withFailed(state, pending.version), pending: null });
+    await io.writeState({ ...withFailed(state, pending.version, io.now()), pending: null });
     return;
   }
   if (!pending?.tried) return;
   // The change-over ended, and only the note was left behind.
   const isKept = (await bootedVersion(io)) === pending.version;
-  await io.writeState({ ...(isKept ? state : withFailed(state, pending.version)), pending: null });
+  await io.writeState({ ...(isKept ? state : withFailed(state, pending.version, io.now())), pending: null });
 }
 
 /**
@@ -526,7 +592,7 @@ export async function afterBoot(io: UpdateIO): Promise<'trial' | 'normal'> {
   }
   io.warn(`${pending.version} did not start properly, so the Pi went back to ${booted}. It is not installed again.`);
   await io.rauc.mark('bad', 'other');
-  await io.writeState({ ...withFailed(state, pending.version), pending: null });
+  await io.writeState({ ...withFailed(state, pending.version, io.now()), pending: null });
   return 'normal';
 }
 
@@ -547,7 +613,7 @@ export async function giveUp(io: UpdateIO, boot: 'trial' | 'normal', reason: str
   const version = state.pending?.version ?? (await bootedVersion(io)) ?? 'unknown';
   io.warn(`Going back to the previous version; ${version} is not installed again.`);
   await io.rauc.mark('bad', 'booted');
-  await io.writeState({ ...withFailed(state, version), pending: null });
+  await io.writeState({ ...withFailed(state, version, io.now()), pending: null });
   await io.run([SYSTEMCTL, 'reboot']);
 }
 
@@ -563,7 +629,7 @@ export async function rollback(io: UpdateIO): Promise<void> {
     const slot = (await release(io, RELEASE_ENV)).version;
     const previous = await io.apps.previous();
     const back = previous !== null && previous !== inUse && (await io.apps.over(previous)) === slot ? previous : null;
-    await io.writeState({ ...withFailed(await readState(io), inUse), pending: null });
+    await io.writeState({ ...withFailed(await readState(io), inUse, io.now()), pending: null });
     io.log(`Going back from ${inUse} to ${back ?? slot ?? 'the previous version'}.`);
     await changeOver(io, back, null);
     return;
@@ -573,7 +639,7 @@ export async function rollback(io: UpdateIO): Promise<void> {
   if (!other?.bootname) throw new Error('There is no other slot to go back to.');
   const current = (await bootedVersion(io)) ?? 'unknown';
   await io.rauc.mark('active', 'other');
-  const state = withFailed(await readState(io), current);
+  const state = withFailed(await readState(io), current, io.now());
   await io.writeState({
     ...state,
     pending: { version: other.bundleVersion ?? 'the previous version', slot: other.bootname, tried: true }

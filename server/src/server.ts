@@ -78,6 +78,10 @@
 //   GET  /update/status     what the Pi runs and has installed, with no look at the channel (image-update.ts status):
 //                           {"channel", "current", "installed", "failed", "busy", "offeredAt"}
 //   GET  /health            {"heartbeatAgeMs"}: how long ago the app last sent a heartbeat, or null; for kiosk-health
+//   GET  /health/report     the kiosk's health report (health-report.ts; countdown-api's KioskHealthReport):
+//                           {"version", "update_failure"}, with a failure until a taken report carried it
+//                           (the app's origin only)
+//   POST /health/report/ack {"at"}   countdown-server took the report carrying the failure of that time (204)
 //   WS   /soloist           Spotify Soloist's events, and the app's commands to it (soloist-socket.ts)
 //   WS   /voice             what the voice assistant is doing: {"type": "voice", "state", "heard", "reply"}, on
 //                           connecting and after every change (voice-socket.ts, shared/src/voice.ts)
@@ -116,12 +120,14 @@ import { Camera } from './camera.ts';
 import type { CameraMode, Viewer } from './camera.ts';
 import { handoverFile, MAX_HANDOVER, parseHandover } from './handover.ts';
 import type { HandoverStore } from './handover.ts';
+import { readHealthReport, reportedFile, updateJournal } from './health-report.ts';
+import type { HealthReport } from './health-report.ts';
 import { callService, followEntities, sessionFile } from './home-assistant.ts';
 import { isLoopback, listenForHotspot } from './hotspot-portal.ts';
 import { Hotspot, HotspotError } from './hotspot.ts';
 import type { HotspotInfo, HotspotStatus } from './hotspot.ts';
 import { readText, updateIO } from './image-update-io.ts';
-import { readState, status as updateStatus } from './image-update.ts';
+import { history as updateHistory, readState, status as updateStatus } from './image-update.ts';
 import type { UpdateStatus } from './image-update.ts';
 import { KIOSK_LABEL } from './kiosk-name.ts';
 import { Lights, SIGN_IN_MS, validConfigRequest, validSetRequest } from './lights.ts';
@@ -209,6 +215,11 @@ export interface Deps {
   heartbeatAge: () => number | null;
   /** The updater (image-update.ts). */
   updates: { status: () => Promise<UpdateStatus> };
+  /** The health report, and keeping the time of the failure a taken report carried (health-report.ts). */
+  healthReport: {
+    read: () => Promise<HealthReport>;
+    ack: (at: string) => Promise<void>;
+  };
   log: (entry: AppLog) => void;
   wifi: Wifi;
   /** The app's saved data on its way from the hosted app to the local copy (handover.ts). */
@@ -377,6 +388,14 @@ async function wasAccepted(url: string, request: IncomingMessage, deps: Deps): P
   const choices = validChoices(body);
   if (choices) await deps.route(choices);
   return choices !== null;
+}
+
+/** POST /health/report/ack: keeps the time of the failure countdown-server took; the status to answer with. */
+async function ackStatus(request: IncomingMessage, deps: Deps): Promise<number> {
+  const at = (JSON.parse(await readBody(request)) as { at?: unknown } | null)?.at;
+  if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) return 400;
+  await deps.healthReport.ack(at);
+  return 204;
 }
 
 /** Sets one output's volume from the body of POST /audio/volume; the status to answer with. */
@@ -671,6 +690,10 @@ async function post(request: IncomingMessage, response: ServerResponse, deps: De
   switch (url) {
     case '/heartbeat': {
       deps.heartbeat();
+      break;
+    }
+    case '/health/report/ack': {
+      status = await ackStatus(request, deps);
       break;
     }
     case '/log':
@@ -1035,6 +1058,12 @@ function appOnlyGet(
 ): (() => Promise<void>) | null {
   if (url === '/bluetooth/devices') return () => sendDevices(response, () => deps.bluetooth.list());
   if (url === '/bluetooth/monitor') return () => sendMonitor(response, deps);
+  // The Pi's version and its update's journal lines are for the app to report, not for any page that asks.
+  if (url === '/health/report') {
+    return async () => {
+      sendJson(response, 200, await deps.healthReport.read());
+    };
+  }
   // Following the speakers opens a listening port on the home network, so only the app may ask.
   if (url === '/sonos/events') {
     return () => {
@@ -1141,6 +1170,8 @@ export function serveSpeakers(
     kioskName?: string | undefined;
     /** Where the sign-in to Home Assistant is kept (home-assistant.ts). */
     lightsSessionFile: string;
+    /** Where the time of the last failure reported is kept (health-report.ts). */
+    healthReportedFile: string;
   },
   update?: Update
 ): Server {
@@ -1155,6 +1186,7 @@ export function serveSpeakers(
     }
   };
   const runAnUpdate: Update = update ?? ((send, signal) => runUpdate(send, signal, installedUpdate));
+  const reported = reportedFile(deps.healthReportedFile);
   let lastBeat: number | null = null;
   const watchdog = new Watchdog({
     now: monotonicNow,
@@ -1224,6 +1256,15 @@ export function serveSpeakers(
     heartbeatAge: () => (lastBeat === null ? null : monotonicNow() - lastBeat),
     updates,
     log: journalLog(),
+    healthReport: {
+      read: () =>
+        readHealthReport({
+          history: () => updateHistory({ readText }),
+          journal: updateJournal,
+          reported: reported.read
+        }),
+      ack: reported.write
+    },
     app: appFiles(deps.appFolder, deps.kioskName),
     handover: handoverFile(deps.handoverFile),
     lyrics: lyricsLookup(),

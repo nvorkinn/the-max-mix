@@ -63,6 +63,7 @@ if (process.argv[2] === 'watch') {
     handoverFile: path.join(stateHome, 'the-max-mix', 'handover.json'),
     soloistStateDir: path.join(stateHome, 'soloist'),
     lightsSessionFile: path.join(stateHome, 'the-max-mix', 'home-assistant.json'),
+    healthReportedFile: path.join(stateHome, 'the-max-mix', 'health-reported'),
     // The name set in kiosk.env (KIOSK_NAME), else a friend's kiosk's own name, else one from its host name, so two
     // kiosks on one account differ in Spotify.
     soloistDeviceName: soloistDeviceName(process.env['KIOSK_NAME'] || OWN_NAME, hostname()),

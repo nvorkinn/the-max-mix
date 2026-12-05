@@ -7,6 +7,7 @@ import {
   apply,
   check,
   giveUp,
+  history,
   cmdlineWithRoot,
   configWithOwn,
   installedBootDevice,
@@ -35,7 +36,14 @@ const DEV = `${RELEASES}/download/dev/the-max-mix-bbb.raucb`;
 function pi(options: { channel?: string; state?: Partial<UpdateState>; trial?: boolean; booted?: string } = {}) {
   const booted = options.booted ?? 'a';
   const other = booted === 'a' ? 'b' : 'a';
-  const state: UpdateState = { pending: null, failed: [], seen: null, offeredAt: null, ...options.state };
+  const state: UpdateState = {
+    pending: null,
+    failed: [],
+    seen: null,
+    offeredAt: null,
+    nightly: null,
+    ...options.state
+  };
   const world = {
     files: {
       [KIOSK_ENV]: `# This Pi\nKIOSK_NAME=Kitchen\nKIOSK_UPDATE_CHANNEL="${options.channel ?? 'dev'}"\n`,
@@ -324,6 +332,63 @@ describe('run', () => {
     expect(world.log).toEqual(['dev+bbb failed on this Pi before, so it is not installed again.']);
     world.operation = 'installing';
     await expect(run(io, 'manual')).resolves.toBeNull();
+  });
+});
+
+const at = (world: { now: number }) => world.now;
+
+describe('the nightly run, for the health report', () => {
+  it('notes what came of each night: up to date, installed, offered again, failed', async () => {
+    const { io, world } = pi();
+    world.remote.pointer = `${RELEASES}/download/dev/the-max-mix-aaa.raucb`;
+    world.remote.version = 'dev+aaa';
+    await run(io, 'nightly');
+    expect(world.state.nightly).toEqual({ at: at(world), result: 'up_to_date' });
+
+    world.remote.pointer = DEV;
+    world.remote.version = 'dev+bbb';
+    world.now += 1000;
+    await run(io, 'nightly');
+    expect(world.state.nightly).toEqual({ at: at(world), result: 'installed', version: 'dev+bbb' });
+
+    world.now += 1000;
+    await run(io, 'nightly');
+    expect(world.state.nightly).toEqual({ at: at(world), result: 'offered', version: 'dev+bbb' });
+    // A check from the screen is not the nightly run.
+    world.now += 1000;
+    await run(io, 'manual');
+    expect(world.state.nightly?.at).toBe(world.now - 1000);
+  });
+
+  it('notes a night that could not reach the channel or install as failed', async () => {
+    const { io, world } = pi();
+    world.remote.isOffline = true;
+    await run(io, 'nightly');
+    expect(world.state.nightly).toEqual({ at: at(world), result: 'failed' });
+    world.remote.isOffline = false;
+    io.rauc.install = () => Promise.reject(new Error('The download broke off.'));
+    await run(io, 'nightly');
+    expect(world.state.nightly).toEqual({ at: at(world), result: 'failed' });
+  });
+
+  it('marks the night rolled back when the version it installed was not healthy', async () => {
+    const { io, world } = pi();
+    await run(io, 'nightly');
+    await apply(io);
+    world.now += 5 * 60_000;
+    await giveUp(io, 'trial', 'no heartbeat');
+    expect(world.state.nightly).toEqual({ at: at(world), result: 'rolled_back', version: 'dev+bbb' });
+    await expect(history(io)).resolves.toEqual({
+      running: 'dev+aaa',
+      nightly: { at: at(world), result: 'rolled_back', version: 'dev+bbb' }
+    });
+  });
+
+  it('leaves the night alone when another version is rolled back', async () => {
+    const nightly = { at: 1, result: 'up_to_date' } as const;
+    const { io, world } = pi({ trial: true, state: { nightly } });
+    await giveUp(io, 'trial', 'no heartbeat');
+    expect(world.state.nightly).toEqual(nightly);
   });
 });
 

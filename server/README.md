@@ -233,6 +233,23 @@ at warning and err priority in the journal (`journal.ts` puts journald's `<4>` a
 and `console.error`), so `journalctl -p warning` and `sudo kiosk-status` find them. Run by hand outside systemd, they
 print plain lines.
 
+## The health report
+
+The kiosk pings countdown-server (`POST /api/devices/health`, countdown-api's `KioskHealthReport`) so it shows when
+the kiosk was last seen, and sends a failed nightly update's logs, which the server forwards to VictoriaLogs. The app
+sends the report, with the device secret, a minute after it starts (so after each nightly run, which restarts the
+kiosk) and every 15 minutes (`web/src/countdown/health.ts`). This service makes it (`health-report.ts`, `GET
+/health/report`, the app's origin only):
+
+- **`version`**: the version running.
+- **`update_failure`**: set when the last nightly run, which `kiosk-update run --nightly` notes in `state.json`,
+  `failed` or was `rolled_back` and no report has carried it yet: when, the version that failed, and the journal
+  lines of `kiosk-update.service`, `kiosk-update-nightly.service` and `kiosk-health.service` from half an hour before
+  it to two minutes after, at every priority, the newest 500 (`journalctl --output=json`; the kiosk user is in
+  `systemd-journal`). Once countdown-server has taken it, the app says so (`POST /health/report/ack` with its `at`),
+  and that time is kept in `~/.local/state/the-max-mix/health-reported`, so it goes once, across restarts too.
+  Otherwise `null`, and the report is just a ping.
+
 ## The requests
 
 | Request                                | What it does                                                                                                 |
@@ -246,6 +263,8 @@ print plain lines.
 | `POST /display/brightness`             | Sets the backlight to `{"percent": 1-100, "fade"?: true}` (404: the screen has none)                         |
 | `POST /heartbeat`                      | The app is alive (the watchdog, below)                                                                       |
 | `POST /log`                            | An app error, written to the journal                                                                         |
+| `GET /health/report`                   | The health report: `{"version", "update_failure"}` (the app's origin only)                                   |
+| `POST /health/report/ack`              | `{"at"}`: the report carrying the failure of that time was taken, so it is not sent again                    |
 | `GET /lyrics?title=&artist=&duration=` | Lyrics: `{"source"}` with `"lrc"`, `"plain"` or `"instrumental"` (404, 502)                                  |
 | `GET /bluetooth/devices`               | `{"devices": [{"address", "name", "paired", "connected"}]}`                                                  |
 | `POST /bluetooth/scan`                 | Looks for speakers for 8 seconds; the same answer                                                            |
@@ -344,6 +363,7 @@ file too. `shared/` holds what the server and the app both import; it is packed 
 | `nmcli.ts`         | Wi-Fi through nmcli: scanning, joining, locating, the error messages.   |
 | `watchdog.ts`      | Restarts Chromium when the app's heartbeats stop.                       |
 | `journal.ts`       | Warnings and errors at their own priority in the journal.               |
+| `health-report.ts` | The health report: the version, and a failed update's journal lines.    |
 | `speakers.ts`      | Checking speaker lists, the saved choice, and routing to it.            |
 | `pipewire.ts`      | `pw-dump` parsing, the link plan, `pw-link` and `wpctl set-volume`.     |
 
