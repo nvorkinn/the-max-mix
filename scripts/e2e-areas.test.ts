@@ -7,7 +7,7 @@ const tagsOf = (files: string[]) => areasFor(files).map(area => area.tag);
 
 describe('areasFor', () => {
   it('maps a source file to the area it belongs to', () => {
-    expect(tagsOf(['web/src/components/UpdatePrompt.tsx'])).toEqual(['update']);
+    expect(tagsOf(['web/src/components/RestartCountdown.tsx'])).toEqual(['update']);
     expect(tagsOf(['web/src/hooks/useScreenSleep.ts'])).toEqual(['sleep']);
     expect(tagsOf(['web/src/hooks/useSpotifyPlayer.ts', 'web/src/components/LyricsPanel.tsx'])).toEqual([
       'player',

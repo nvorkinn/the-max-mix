@@ -157,13 +157,8 @@ export default function SettingsPanel({
   // Appearance, Spotify and About always show, so there is always a first page.
   const current = sections.find(choice => choice.id === section) ?? sections[0] ?? SETTINGS_SECTIONS[0];
 
-  // Showing the settings (they mount each time the tab comes up) checks the update channel again for a newer version, so
-  // the answer is never the one from hours ago.
-  const checkForUpdate = kioskUpdate?.checkNow;
-  useEffect(() => {
-    checkForUpdate?.();
-  }, [checkForUpdate]);
-  // The same for countdown-server's config, which the website may have changed meanwhile.
+  // Showing the settings (they mount each time the tab comes up) reads countdown-server's config again, which the website
+  // may have changed meanwhile.
   useEffect(() => {
     onShow?.();
   }, [onShow]);

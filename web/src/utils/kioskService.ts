@@ -19,16 +19,17 @@ export function kioskPost(path: string, body?: unknown): void {
     .catch((error: unknown) => console.warn(`The kiosk did not answer ${path}`, error));
 }
 
-type UpdateState = 'installing' | 'installed' | 'restarting' | 'done' | 'failed';
+type UpdateState = 'installing' | 'installed' | 'done' | 'failed';
 
 /**
  * What the kiosk sends while it updates (server/src/update.ts): the journal's lines, and the steps it is at:
- * installing, then installed (its message is the version waiting for a restart) or done.
+ * installing, then installed (its message is the version waiting for a restart) or done. It does not restart the Pi: it
+ * offers the restart (GET /update/status's offeredAt) instead.
  */
 export type UpdateEvent =
   { type: 'log' | 'error'; line: string } | { type: 'status'; state: UpdateState; message?: string };
 
-const STATES = new Set<string>(['installing', 'installed', 'restarting', 'done', 'failed']);
+const STATES = new Set<string>(['installing', 'installed', 'done', 'failed']);
 
 /** A frame from the kiosk as an event, or null for anything that is not one. */
 export function parseUpdateEvent(data: unknown): UpdateEvent | null {
@@ -57,7 +58,8 @@ export function parseUpdateEvent(data: unknown): UpdateEvent | null {
 }
 
 /**
- * Starts the update (a WebSocket to /power/update: connecting is what starts it) and reports what the kiosk sends.
+ * Starts the update (a WebSocket to /power/update: connecting checks the channel and installs anything newer in the
+ * background) and reports what the kiosk sends.
  * `onClose` follows every end of the connection, including the one a restart of the kiosk causes. Returns the function
  * that stops listening and closes the connection.
  */
@@ -84,41 +86,48 @@ export function openUpdateStream(handlers: {
   };
 }
 
-/** What an image Pi's update channel has (server/src/image-update.ts check). Versions are `<ref>+<commit>`. */
-export interface ImageUpdateCheck {
+/**
+ * Where the Pi's software stands (GET /update/status, server/src/image-update.ts), read from what it has on disk, so it
+ * is cheap to ask often. Versions are `<ref>+<commit>`.
+ */
+export interface UpdateStatus {
+  /** The update channel the Pi follows, or null when it does not say. */
+  channel: string | null;
+  /** The version it runs, or null when it does not know. */
   current: string | null;
   /** Installed in the other slot, waiting for a restart. */
   installed: string | null;
-  /**
-   * up-to-date, available (`latest` can be installed), installed, failed (`latest` failed its first boot here, so it is
-   * not installed again), none (nothing published on the channel yet) or unreachable (offline).
-   */
-  result: 'up-to-date' | 'available' | 'installed' | 'failed' | 'none' | 'unreachable';
-  latest: string | null;
+  /** The newest version on the channel, when it failed its first boot here and so is not installed again. */
+  failed: string | null;
+  /** True while the Pi installs an update in the background (the nightly one, or one someone started). */
+  busy: boolean;
+  /** When the Pi last offered to restart into `installed` (ms since the epoch), or null. */
+  offeredAt: number | null;
 }
 
-const RESULTS = new Set<string>(['up-to-date', 'available', 'installed', 'failed', 'none', 'unreachable']);
 const versionOrNull = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
 
-/** The kiosk's answer to POST /update/check, or null for anything else. */
-export function parseImageCheck(body: unknown): ImageUpdateCheck | null {
+/** The kiosk's answer to GET /update/status, or null for anything else. */
+export function parseUpdateStatus(body: unknown): UpdateStatus | null {
   if (typeof body !== 'object' || body === null) return null;
   const record = body as Record<string, unknown>;
-  const result = record['result'];
-  if (typeof result !== 'string' || !RESULTS.has(result)) return null;
+  if (typeof record['busy'] !== 'boolean') return null;
+  const offeredAt = record['offeredAt'];
   return {
+    channel: versionOrNull(record['channel']),
     current: versionOrNull(record['current']),
     installed: versionOrNull(record['installed']),
-    result: result as ImageUpdateCheck['result'],
-    latest: versionOrNull(record['latest'])
+    failed: versionOrNull(record['failed']),
+    busy: record['busy'],
+    offeredAt: typeof offeredAt === 'number' && Number.isFinite(offeredAt) ? offeredAt : null
   };
 }
 
-/** Asks the Pi what its update channel has; null when the service does not answer. */
-export async function checkImageUpdate(signal: AbortSignal | null = null): Promise<ImageUpdateCheck | null> {
+/** Asks the Pi where its software stands; null when the service does not answer. */
+export async function fetchUpdateStatus(signal: AbortSignal | null = null): Promise<UpdateStatus | null> {
   try {
-    const response = await fetch(`${KIOSK_SERVICE}/update/check`, { method: 'POST', signal });
-    return response.ok ? parseImageCheck(await response.json()) : null;
+    const response = await fetch(`${KIOSK_SERVICE}/update/status`, { signal });
+    return response.ok ? parseUpdateStatus(await response.json()) : null;
   } catch {
     return null;
   }

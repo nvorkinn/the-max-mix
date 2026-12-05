@@ -54,16 +54,12 @@ describe('SettingsPanel', () => {
     auth.checkPerson.mockReturnValue(new Promise<never>(() => {}));
   });
 
-  it('asks for a fresh update check each time it comes up', () => {
-    const checkNow = vi.fn();
-    const update = { checkNow } as unknown as KioskUpdate;
-    const { rerender, unmount } = render(<SettingsPanel {...base} kioskUpdate={update} />);
-    expect(checkNow).toHaveBeenCalledOnce();
+  it('starts no update check when it comes up: the Pi checks by itself at night', () => {
+    const start = vi.fn();
+    const update = { start } as unknown as KioskUpdate;
+    const { rerender } = render(<SettingsPanel {...base} kioskUpdate={update} />);
     rerender(<SettingsPanel {...base} kioskUpdate={update} />);
-    expect(checkNow).toHaveBeenCalledOnce();
-    unmount();
-    render(<SettingsPanel {...base} kioskUpdate={update} />);
-    expect(checkNow).toHaveBeenCalledTimes(2);
+    expect(start).not.toHaveBeenCalled();
   });
 
   it('opens on the first page, and the navigation opens each page', async () => {
@@ -96,7 +92,7 @@ describe('SettingsPanel', () => {
   it("offers none of the kiosk's own controls off the kiosk, and opens the debug console from About", async () => {
     history.replaceState(null, '', '/?kiosk=0');
     const onOpenDebug = vi.fn();
-    const update = { checkNow: vi.fn() } as unknown as KioskUpdate;
+    const update = { start: vi.fn() } as unknown as KioskUpdate;
     render(<SettingsPanel {...base} initialSection="about" kioskUpdate={update} onOpenDebug={onOpenDebug} />);
     for (const name of ['Restart kiosk', 'Reboot Pi', 'Check for updates']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();

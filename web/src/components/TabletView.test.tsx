@@ -1413,144 +1413,94 @@ describe('TabletView', () => {
       });
     });
 
-    describe('when a newer version is out', () => {
+    describe('the restart into an installed update', () => {
       const fetchMock = vi.fn();
-      /** The kiosk service's answer to POST /update/check when `tag` is the newest release on the Pi's channel. */
-      const release = (tag: string) => {
-        const current = 'v1.12.0+5a39e9a0';
-        const latest = tag === 'v1.12.0' ? current : `${tag}+bbbbbbb0`;
-        const result = latest === current ? 'up-to-date' : 'available';
-        return Response.json({
+      const OFFERED_AT = new Date('2026-01-01T04:31:00').getTime();
+      /** The kiosk service's answer to GET /update/status, with v1.13.0 installed and its restart offered when `offered`. */
+      const waiting = (offered: boolean) =>
+        Response.json({
           channel: 'stable',
-          current,
-          installed: null,
+          current: 'v1.12.0+5a39e9a0',
+          installed: offered ? 'v1.13.0+bbbbbbb0' : null,
           failed: null,
           busy: false,
-          result,
-          latest
+          offeredAt: offered ? OFFERED_AT : null
         });
+      const asked = (path: string) => fetchMock.mock.calls.filter(([url]) => String(url).endsWith(path));
+      const countdown = () => screen.queryByRole('dialog', { name: 'Restarting to update' });
+      /** Quiet hours with nothing playing: the screen sleeps a minute after the last touch. */
+      const sleepInAMinute = (now: string) => {
+        vi.useFakeTimers({ now: new Date(now) });
+        localStorage.setItem('maxmix.quietHours', JSON.stringify({ on: true, start: 22 * 60, end: 7 * 60 }));
+        setPlayer({ playbackMode: 'browser', browserDeviceId: 'web-1', playbackState: null });
       };
       beforeEach(() => {
         localStorage.setItem('maxmix.piVersion', 'v1.12.0 5a39e9a');
         fetchMock.mockReset();
-        fetchMock.mockImplementation(() => Promise.resolve(release('v1.13.0')));
+        fetchMock.mockImplementation(() => Promise.resolve(waiting(true)));
         vi.stubGlobal('fetch', fetchMock);
         resetFakeSockets();
         vi.stubGlobal('WebSocket', FakeWebSocket);
       });
       afterEach(() => vi.unstubAllGlobals());
-      /** Quiet hours with nothing playing: the screen sleeps a minute after the last touch. */
-      const sleepInAMinute = () => {
-        vi.useFakeTimers({ now: new Date('2026-01-01T23:00:00') });
-        localStorage.setItem('maxmix.quietHours', JSON.stringify({ on: true, start: 22 * 60, end: 7 * 60 }));
-        setPlayer({ playbackMode: 'browser', browserDeviceId: 'web-1', playbackState: null });
-      };
 
-      it('asks once, and Not now keeps it quiet', async () => {
+      it('counts down over the sleep screen, so the night’s update starts with no one there', async () => {
+        sleepInAMinute('2026-01-01T04:29:00');
+        fetchMock.mockImplementation(() => Promise.resolve(waiting(false)));
+        renderOnSpotifyTab(<TabletView />);
+        await act(() => vi.advanceTimersByTimeAsync(60_000));
+        expect(screen.getByRole('dialog', { name: 'Sleep screen' })).toBeInTheDocument();
+        expect(countdown()).not.toBeInTheDocument();
+
+        // The Pi installs the night's update and offers the restart; the next status read brings it.
+        fetchMock.mockImplementation(() => Promise.resolve(waiting(true)));
+        await act(() => vi.advanceTimersByTimeAsync(30_000));
+        expect(countdown()).toBeInTheDocument();
+        expect(asked('/power/restart')).toHaveLength(0);
+        await act(() => vi.advanceTimersByTimeAsync(20_000));
+        expect(asked('/power/restart')).toHaveLength(1);
+      });
+
+      it('Not now keeps it away, after a reload too, and the update waits for tonight', async () => {
+        vi.spyOn(Date, 'now').mockReturnValue(OFFERED_AT + 1000);
         const { unmount } = renderOnSpotifyTab(<TabletView />);
-        expect(await screen.findByRole('dialog', { name: 'Update available' })).toBeInTheDocument();
+        await flush();
+        expect(countdown()).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-        expect(screen.queryByRole('dialog', { name: 'Update available' })).not.toBeInTheDocument();
+        expect(countdown()).not.toBeInTheDocument();
         unmount();
         renderOnSpotifyTab(<TabletView />);
         await flush();
-        expect(screen.queryByRole('dialog', { name: 'Update available' })).not.toBeInTheDocument();
+        expect(countdown()).not.toBeInTheDocument();
+        showSettingsTab();
+        openAbout();
+        expect(screen.getByText('v1.13.0 is installed. It starts tonight.')).toBeInTheDocument();
+        expect(asked('/power/restart')).toHaveLength(0);
       });
 
-      it('Update now opens the update stream and the console in place of the tablet', async () => {
+      it('checks the channel only when asked to: not on start, when Settings opens or when the screen wakes', async () => {
+        sleepInAMinute('2026-01-01T23:00:00');
+        fetchMock.mockImplementation(() => Promise.resolve(waiting(false)));
         renderOnSpotifyTab(<TabletView />);
-        await screen.findByRole('dialog', { name: 'Update available' });
-        fireEvent.click(screen.getByRole('button', { name: 'Update now' }));
-        expect(await screen.findByRole('dialog', { name: 'Updating the Pi' })).toBeInTheDocument();
-        expect(screen.queryByRole('dialog', { name: 'Update available' })).not.toBeInTheDocument();
-        expect(latestFakeSocket().url).toBe('ws://127.0.0.1:7341/power/update');
-        act(() => latestFakeSocket().receive({ type: 'log', line: '2026-11-04T20:00:00+0000 kiosk-update[1]: hello' }));
-        expect(screen.getByLabelText('Update output')).toHaveTextContent('kiosk-update[1]: hello');
-      });
-
-      it('does not ask while the screen sleeps, but does once it wakes', async () => {
-        sleepInAMinute();
-        renderOnSpotifyTab(<TabletView />);
-        await flush();
-        expect(screen.getByRole('dialog', { name: 'Update available' })).toBeInTheDocument();
-        // A dialog would show over the black sleep screen, so the question waits for the screen to wake.
         await act(() => vi.advanceTimersByTimeAsync(60_000));
-        expect(screen.getByRole('dialog', { name: 'Sleep screen' })).toBeInTheDocument();
-        expect(screen.queryByRole('dialog', { name: 'Update available' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Wake the screen' }));
-        await flush();
-        expect(screen.getByRole('dialog', { name: 'Update available' })).toBeInTheDocument();
-      });
-
-      it('checks again each time Settings opens, and shows what it finds', async () => {
-        renderOnSpotifyTab(<TabletView />);
-        await screen.findByRole('dialog', { name: 'Update available' });
-        fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-        const asked = fetchMock.mock.calls.length;
-        fetchMock.mockImplementation(() => Promise.resolve(release('v1.14.0')));
-        fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
+        showSettingsTab();
         openAbout();
-        expect(
-          await within(screen.getByRole('tabpanel', { name: 'Settings' })).findByText('v1.14.0 is out.')
-        ).toBeInTheDocument();
-        expect(fetchMock.mock.calls.length).toBeGreaterThan(asked);
-        // The newer version is asked about at once, over the open Settings.
-        expect(screen.getByRole('dialog', { name: 'Update available' })).toBeInTheDocument();
-        expect(screen.getByRole('tabpanel', { name: 'Settings' })).toBeInTheDocument();
-      });
-
-      it('Update now in the popup over Settings opens the console; Not now leaves Settings showing', async () => {
-        renderOnSpotifyTab(<TabletView />);
-        await screen.findByRole('dialog', { name: 'Update available' });
-        fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-        fetchMock.mockImplementation(() => Promise.resolve(release('v1.14.0')));
-        fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-        await screen.findByRole('dialog', { name: 'Update available' });
-        fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-        expect(screen.queryByRole('dialog', { name: 'Update available' })).not.toBeInTheDocument();
-        expect(screen.getByRole('tabpanel', { name: 'Settings' })).toBeInTheDocument();
-
-        // The next one (v1.15.0) is accepted: the console opens over Settings.
-        fetchMock.mockImplementation(() => Promise.resolve(release('v1.15.0')));
-        fireEvent.click(screen.getByRole('tab', { name: 'Spotify' }));
-        fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-        const popup = await screen.findByRole('dialog', { name: 'Update available' });
-        fireEvent.click(within(popup).getByRole('button', { name: 'Update now' }));
-        expect(await screen.findByRole('dialog', { name: 'Updating the Pi' })).toBeInTheDocument();
-      });
-
-      it('Check for updates in Settings asks again after Not now, and the update starts from the popup', async () => {
-        renderOnSpotifyTab(<TabletView />);
-        await screen.findByRole('dialog', { name: 'Update available' });
-        fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
-        fireEvent.click(screen.getByRole('tab', { name: 'Settings' }));
-        openAbout();
-        // The same version was declined, so opening Settings only says it is out.
-        expect(await screen.findByText('v1.13.0 is out.')).toBeInTheDocument();
         await flush();
-        expect(screen.queryByRole('dialog', { name: 'Update available' })).not.toBeInTheDocument();
+        expect(asked('/update/check')).toHaveLength(0);
+        expect(latestFakeSocket().url).not.toBe('ws://127.0.0.1:7341/power/update');
 
+        // Check for updates installs in the background, with the tablet usable, and the countdown follows.
         fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
-        const popup = await screen.findByRole('dialog', { name: 'Update available' });
-        fireEvent.click(within(popup).getByRole('button', { name: 'Update now' }));
-        expect(await screen.findByRole('dialog', { name: 'Updating the Pi' })).toBeInTheDocument();
-      });
-
-      it('checks again when the screen wakes', async () => {
-        sleepInAMinute();
-        fetchMock.mockImplementation(() => Promise.resolve(release('v1.12.0')));
-        renderOnSpotifyTab(<TabletView />);
-        await flush();
-        expect(screen.queryByRole('dialog', { name: 'Update available' })).not.toBeInTheDocument();
-        await act(() => vi.advanceTimersByTimeAsync(60_000));
-        expect(screen.getByRole('dialog', { name: 'Sleep screen' })).toBeInTheDocument();
-        // A newer release comes out while the screen is off.
-        fetchMock.mockImplementation(() => Promise.resolve(release('v1.13.0')));
-        const asked = fetchMock.mock.calls.length;
-        fireEvent.click(screen.getByRole('button', { name: 'Wake the screen' }));
-        await flush();
-        expect(screen.getByRole('dialog', { name: 'Update available' })).toBeInTheDocument();
-        expect(fetchMock.mock.calls.length).toBeGreaterThan(asked);
+        expect(latestFakeSocket().url).toBe('ws://127.0.0.1:7341/power/update');
+        act(() => latestFakeSocket().open());
+        act(() => latestFakeSocket().receive({ type: 'status', state: 'installing' }));
+        expect(screen.getByText('Installing an update…')).toBeInTheDocument();
+        expect(screen.getByRole('tabpanel', { name: 'Settings' })).toBeInTheDocument();
+        expect(countdown()).not.toBeInTheDocument();
+        fetchMock.mockImplementation(() => Promise.resolve(waiting(true)));
+        act(() => latestFakeSocket().receive({ type: 'status', state: 'installed', message: 'v1.13.0+bbbbbbb0' }));
+        expect(countdown()).toBeInTheDocument();
       });
     });
 
