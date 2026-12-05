@@ -1,0 +1,10 @@
+# 04:30: check, install anything newer and offer the restart into it; with nothing to offer, restart the kiosk.
+[Unit]
+Description=Update THE MAX MIX at a quiet time
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

@@ -1,4 +1,5 @@
-# The timer's check: every 2 minutes on the dev and branch channels, every 6 hours on stable (kiosk-update.ts decides).
+# The timer's check every 2 minutes: dev and branch Pis install anything newer and offer the restart; stable Pis
+# skip it and update at night (kiosk-update-nightly.service).
 [Unit]
 Description=Check for THE MAX MIX updates on schedule
 Wants=network-online.target

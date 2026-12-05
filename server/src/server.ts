@@ -73,10 +73,10 @@
 //   POST /soloist/stop      stop it, when nobody is signed in on the kiosk: 204
 //   POST /power/restart, /power/reboot   restart the kiosk, reboot the Pi; /power/reset   an image-based Pi's factory
 //                           reset (kiosk-reset): wipe /data and reboot; /display/wake   turn the screen on: 204
-//   WS   /power/update      run kiosk-update.service and stream its journal, RAUC's progress among it (update-socket.ts,
-//                           update.ts)
-//   POST /update/check      what the update channel has (image-update.ts check):
-//                           {"channel", "current", "installed", "failed", "busy", "result", "latest"}
+//   WS   /power/update      run kiosk-update.service (check, install anything newer in the background, offer the
+//                           restart) and stream its journal, RAUC's progress among it (update-socket.ts, update.ts)
+//   GET  /update/status     what the Pi runs and has installed, with no look at the channel (image-update.ts status):
+//                           {"channel", "current", "installed", "failed", "busy", "offeredAt"}
 //   GET  /health            {"heartbeatAgeMs"}: how long ago the app last sent a heartbeat, or null; for kiosk-health
 //   WS   /soloist           Spotify Soloist's events, and the app's commands to it (soloist-socket.ts)
 //   WS   /voice             what the voice assistant is doing: {"type": "voice", "state", "heard", "reply"}, on
@@ -121,8 +121,8 @@ import { isLoopback, listenForHotspot } from './hotspot-portal.ts';
 import { Hotspot, HotspotError } from './hotspot.ts';
 import type { HotspotInfo, HotspotStatus } from './hotspot.ts';
 import { readText, updateIO } from './image-update-io.ts';
-import { check as checkForUpdate, readState } from './image-update.ts';
-import type { Checked } from './image-update.ts';
+import { readState, status as updateStatus } from './image-update.ts';
+import type { UpdateStatus } from './image-update.ts';
 import { KIOSK_LABEL } from './kiosk-name.ts';
 import { Lights, SIGN_IN_MS, validConfigRequest, validSetRequest } from './lights.ts';
 import type { ConfigRequest, LightsStatus, SetRequest, SetResult } from './lights.ts';
@@ -208,7 +208,7 @@ export interface Deps {
   /** How long ago the app's last heartbeat came, in ms; null before the first. */
   heartbeatAge: () => number | null;
   /** The updater (image-update.ts). */
-  updates: { check: () => Promise<Checked> };
+  updates: { status: () => Promise<UpdateStatus> };
   log: (entry: AppLog) => void;
   wifi: Wifi;
   /** The app's saved data on its way from the hosted app to the local copy (handover.ts). */
@@ -734,10 +734,6 @@ async function post(request: IncomingMessage, response: ServerResponse, deps: De
       await postPick(request, response, deps.phonePairing);
       return;
     }
-    case '/update/check': {
-      await postUpdateCheck(response, deps);
-      return;
-    }
     case '/bluetooth/pair-phone/stop': {
       await deps.phonePairing.stop();
       break;
@@ -760,13 +756,6 @@ const sendJson = (response: ServerResponse, status: number, body: unknown): void
   response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
 };
 
-/** POST /update/check: what the Pi's update channel has. */
-async function postUpdateCheck(response: ServerResponse, deps: Deps): Promise<void> {
-  sendJson(response, 200, await deps.updates.check());
-}
-
-/** Nothing of the check is logged when the screen asks: the app shows it. */
-const quiet = (): void => undefined;
 
 /** The version an image Pi installed and has not tried yet, which waits for a restart. */
 async function installedUpdate(): Promise<string | null> {
@@ -899,6 +888,11 @@ async function get(url: string, response: ServerResponse, deps: Deps, isApp: boo
     }
     case '/wifi/hotspot': {
       sendJson(response, 200, deps.hotspot.status());
+
+      break;
+    }
+    case '/update/status': {
+      sendJson(response, 200, await deps.updates.status());
 
       break;
     }
@@ -1148,10 +1142,10 @@ export function serveSpeakers(
   update?: Update
 ): Server {
   const updates = {
-    check: async () => {
+    status: async () => {
       const rauc = await raucOverDbus();
       try {
-        return await checkForUpdate(updateIO(rauc, quiet));
+        return await updateStatus(updateIO(rauc));
       } finally {
         await rauc.close();
       }

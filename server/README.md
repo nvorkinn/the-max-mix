@@ -369,9 +369,9 @@ Every Pi updates as a whole: the OS, this service and the web app
 are one signed RAUC bundle on GitHub, installed into the slot the Pi does not run from. `image-update.ts` holds the one
 code path the timer, the screen and `kiosk-rollback` share:
 
-- **Channels.** `KIOSK_UPDATE_CHANNEL` in `/data/the-max-mix/kiosk.env`: `stable` (the default; the latest release,
-  checked every 6 hours), `dev` (the rolling `dev` pre-release, checked every 2 minutes) or `branch-<name>` (that
-  pre-release, also every 2 minutes). Each release has `bundle.txt`, which names its bundle: each build's has a name of
+- **Channels.** `KIOSK_UPDATE_CHANNEL` in `/data/the-max-mix/kiosk.env`: `stable` (the default; the latest release),
+  `dev` (the rolling `dev` pre-release) or `branch-<name>` (that pre-release). Every Pi checks at 04:30
+  (`kiosk-update-nightly.timer`, `run --nightly`); dev and branch Pis also every 2 minutes (`kiosk-update.timer`). Each release has `bundle.txt`, which names its bundle: each build's has a name of
   its own (`the-max-mix-<tag or commit>.raucb`) and is never replaced, so a Pi in the middle of an install keeps
   streaming the file it started on.
 - **Check.** It reads `bundle.txt` (not the rate-limited API); only when that names another bundle is its manifest read
@@ -379,9 +379,13 @@ code path the timer, the screen and `kiosk-rollback` share:
   (`/usr/lib/the-max-mix/release.env`), the one waiting for a restart and the ones that failed here.
 - **Install.** `kiosk-update.service` (root) runs `rauc install` over D-Bus, streaming from the URL, and logs
   `Update progress: N% …` lines. `WS /power/update` starts that unit and streams its journal (above), and ends with
-  `installed` (with the version) or `done`. `POST /update/check` answers what the channel has.
-- **Apply.** At 04:30 and on Restart (`kiosk-restart.service`) the Pi reboots with `tryboot` into the new slot, once.
-  Dev and branch Pis do that straight after the install.
+  `installed` (with the version) or `done`. The tablet stays usable meanwhile.
+- **Offer.** After an install, and for one waiting from before when someone checks or at 04:30, the updater sets
+  `offeredAt` in its state. `GET /update/status` (no network) says what waits and when it was offered; the app shows
+  "Restarting to update" and counts down from 20 seconds. "Not now" leaves it installed until the next night's offer.
+  At 04:30 with nothing to offer, the kiosk restarts instead.
+- **Apply.** At the countdown's end and on Restart (`kiosk-restart.service`) the Pi reboots with `tryboot` into the new
+  slot, once.
 - **Health.** `kiosk-health.service` gives each boot 5 minutes: this service answers, Cage and Chromium run and the app
   sends heartbeats (`GET /health`). Then `rauc status mark-good`, which makes a new slot the one every boot starts
   (`boot-slots.ts` rewrites `autoboot.txt`). A new slot that fails, hangs (hardware watchdog) or panics ends up back on

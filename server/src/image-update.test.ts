@@ -22,7 +22,7 @@ import {
   restart,
   rollback,
   run,
-  STABLE_EVERY_MS,
+  status,
   STATE_FILE
 } from './image-update.ts';
 import type { UpdateIO, UpdateState } from './image-update.ts';
@@ -35,7 +35,7 @@ const DEV = `${RELEASES}/download/dev/the-max-mix-bbb.raucb`;
 function pi(options: { channel?: string; state?: Partial<UpdateState>; trial?: boolean; booted?: string } = {}) {
   const booted = options.booted ?? 'a';
   const other = booted === 'a' ? 'b' : 'a';
-  const state: UpdateState = { pending: null, failed: [], seen: null, checkedAt: null, ...options.state };
+  const state: UpdateState = { pending: null, failed: [], seen: null, offeredAt: null, ...options.state };
   const world = {
     files: {
       [KIOSK_ENV]: `# This Pi\nKIOSK_NAME=Kitchen\nKIOSK_UPDATE_CHANNEL="${options.channel ?? 'dev'}"\n`,
@@ -204,6 +204,13 @@ describe('settings', () => {
   });
 });
 
+/** Check for updates, then the countdown's end. */
+async function update(io: UpdateIO) {
+  const done = await run(io, 'manual');
+  await apply(io);
+  return done;
+}
+
 describe('check', () => {
   it('offers a newer version, and reads an unchanged bundle only once', async () => {
     const { io, world } = pi();
@@ -213,6 +220,7 @@ describe('check', () => {
       installed: null,
       failed: null,
       busy: false,
+      offeredAt: null,
       result: 'available',
       latest: 'dev+bbb'
     });
@@ -247,9 +255,9 @@ describe('check', () => {
 });
 
 describe('run', () => {
-  it('installs a newer version with its progress, and on dev restarts into it at once', async () => {
+  it('installs a newer version in the background with its progress, and offers the restart into it', async () => {
     const { io, world } = pi();
-    const done = await run(io, true);
+    const done = await run(io, 'manual');
     expect(done).toMatchObject({ result: 'installed', installed: 'dev+bbb' });
     expect(world.installed).toEqual([DEV]);
     expect(world.log).toEqual([
@@ -257,52 +265,66 @@ describe('run', () => {
       'Update progress: 0% Installing',
       'Update progress: 100%',
       'Installed dev+bbb. It starts with the next restart.',
-      'Restarting into the update.'
+      'Offered the restart into dev+bbb.'
     ]);
-    expect(world.state.pending).toEqual({ version: 'dev+bbb', slot: 'b', tried: true });
-    expect(world.ran).toEqual([['tryboot']]);
+    expect(world.state).toMatchObject({ pending: { version: 'dev+bbb', slot: 'b', tried: false }, offeredAt: world.now });
+    expect(world.ran).toEqual([]);
+    await expect(status(io)).resolves.toMatchObject({ installed: 'dev+bbb', offeredAt: world.now });
   });
 
-  it('keeps an install waiting when the reboot into it fails, and does not install it again', async () => {
+  it('offers a waiting update again when someone checks, and the timer only a new one', async () => {
     const { io, world } = pi();
-    world.isTrybootBroken = true;
-    await expect(run(io, true)).rejects.toThrow('reboot failed');
-    expect(world.state.pending).toEqual({ version: 'dev+bbb', slot: 'b', tried: false });
-    world.isTrybootBroken = false;
+    await run(io, 'scheduled');
+    const first = world.now;
+    expect(world.state.offeredAt).toBe(first);
     world.now += 2 * 60 * 1000;
-    await run(io, true);
+    await run(io, 'scheduled');
+    expect(world.state.offeredAt).toBe(first);
     expect(world.installed).toEqual([DEV]);
-    expect(world.ran).toEqual([['tryboot']]);
+    await run(io, 'manual');
+    expect(world.state.offeredAt).toBe(world.now);
   });
 
-  it('restarts a stable Pi into its install at once, and checks it every 6 hours only', async () => {
+  it('leaves stable Pis to the nightly run, which offers a waiting update or else restarts the kiosk', async () => {
     const { io, world } = pi({ channel: 'stable' });
     world.files[RELEASE_ENV] = 'KIOSK_RELEASE_REF=v1.0.0\nKIOSK_RELEASE_COMMIT=aaa\n';
-    world.remote.version = 'v1.1.0+bbb';
-    await run(io, true);
-    expect(world.state.pending).toEqual({ version: 'v1.1.0+bbb', slot: 'b', tried: true });
-    expect(world.ran).toEqual([['tryboot']]);
+    world.remote.pointer = `${RELEASES}/download/v1.0.0/the-max-mix-v1.0.0.raucb`;
+    world.remote.version = 'v1.0.0+aaa';
+    await expect(run(io, 'scheduled')).resolves.toBeNull();
+    expect(world.fetched).toEqual([]);
+    await run(io, 'nightly');
+    expect(world.ran).toEqual([['/usr/bin/systemctl', 'restart', 'kiosk.service']]);
 
     world.remote.pointer = `${RELEASES}/download/v1.1.0/the-max-mix-v1.1.0.raucb`;
-    world.now += STABLE_EVERY_MS - 1;
-    await expect(run(io, true)).resolves.toBeNull();
-    expect(world.inspected).toHaveLength(1);
-    // The screen's Install is not held back.
-    await run(io, false);
-    expect(world.inspected).toHaveLength(2);
+    world.remote.version = 'v1.1.0+bbb';
+    await run(io, 'nightly');
+    expect(world.state).toMatchObject({ pending: { version: 'v1.1.0+bbb', tried: false }, offeredAt: world.now });
+    // After "Not now", the next night offers it again, offline too.
+    world.now += 24 * 60 * 60 * 1000;
+    world.remote.isOffline = true;
+    await run(io, 'nightly');
+    expect(world.state.offeredAt).toBe(world.now);
+    expect(world.ran).toHaveLength(1);
   });
 
   it('does not install a version that failed here, or while RAUC is busy', async () => {
     const { io, world } = pi({ state: { failed: ['dev+bbb'] } });
-    await run(io, false);
+    await run(io, 'manual');
     expect(world.installed).toEqual([]);
     expect(world.log).toEqual(['dev+bbb failed on this Pi before, so it is not installed again.']);
     world.operation = 'installing';
-    await expect(run(io, false)).resolves.toBeNull();
+    await expect(run(io, 'manual')).resolves.toBeNull();
   });
 });
 
 describe('restart', () => {
+  it('keeps an update waiting when the reboot into it fails', async () => {
+    const { io, world } = pi({ state: { pending: { version: 'dev+bbb', slot: 'b', tried: false } } });
+    world.isTrybootBroken = true;
+    await expect(restart(io)).rejects.toThrow('reboot failed');
+    expect(world.state.pending).toEqual({ version: 'dev+bbb', slot: 'b', tried: false });
+  });
+
   it('reboots into a waiting update once, otherwise restarts the kiosk', async () => {
     const { io, world } = pi({ state: { pending: { version: 'v2+bbb', slot: 'b', tried: false } } });
     await restart(io);
@@ -481,7 +503,7 @@ describe('a release that changed only the app', () => {
 
   it('takes the app alone, changes over with no reboot, and keeps it when healthy', async () => {
     const { io, world } = appPi();
-    const done = await run(io, false);
+    const done = await update(io);
     expect(done?.result).toBe('installed');
     expect(world.fetched).toContain(`${APP}.json`);
     expect(world.fetched).toContain(`${APP}.json.sig`);
@@ -512,7 +534,7 @@ describe('a release that changed only the app', () => {
       change(world);
       // One Pi at a time.
       // eslint-disable-next-line no-await-in-loop
-      await run(io, false);
+      await update(io);
       expect(world.installed).toEqual([DEV]);
       expect(world.apps.fetched).toEqual([]);
       expect(world.ran).toEqual([['tryboot']]);
@@ -522,7 +544,7 @@ describe('a release that changed only the app', () => {
   it('goes back to the app before it when the new one is not healthy, and never retries it', async () => {
     const { io, world } = appPi();
     world.wrong = 'The app has sent no heartbeat.';
-    await run(io, false);
+    await update(io);
     expect(world.apps).toMatchObject({ inUse: null, previous: null, isTrial: false });
     expect(world.ran.slice(1)).toEqual([...RESTARTS, ...RESTARTS]);
     expect(world.state).toMatchObject({ pending: null, failed: ['dev+bbb'] });
@@ -540,7 +562,7 @@ describe('a release that changed only the app', () => {
         ? Promise.reject(new Error('kiosk.service failed to start.'))
         : realRun(argv);
     };
-    await run(io, false);
+    await update(io);
     expect(world.apps).toMatchObject({ inUse: null, isTrial: false });
     expect(world.state).toMatchObject({ pending: null, failed: ['dev+bbb'] });
     expect(world.log).toContain('Not healthy: kiosk.service failed to start.');
@@ -551,7 +573,7 @@ describe('a release that changed only the app', () => {
     world.remote.pointer = `${RELEASES}/download/v2/the-max-mix-v2.raucb`;
     world.remote.version = 'v2+bbb';
     world.remote.manifest = manifest({ version: 'v2+bbb' });
-    await expect(run(io, false)).resolves.toMatchObject({ result: 'installed', installed: 'v2+bbb' });
+    await expect(update(io)).resolves.toMatchObject({ result: 'installed', installed: 'v2+bbb' });
     expect(world.apps.inUse).toBe('v2+bbb');
     expect(world.ran.slice(1)).toEqual(RESTARTS);
     expect(world.state.pending).toBeNull();
@@ -559,11 +581,11 @@ describe('a release that changed only the app', () => {
 
   it('keeps the app before the one in use, for a rollback, and drops the older ones', async () => {
     const { io, world } = appPi();
-    await run(io, false);
+    await update(io);
     world.remote.pointer = `${RELEASES}/download/dev/the-max-mix-ccc.raucb`;
     world.remote.version = 'dev+ccc';
     world.remote.manifest = manifest({ version: 'dev+ccc' });
-    await run(io, false);
+    await update(io);
     expect(world.apps).toMatchObject({ inUse: 'dev+ccc', previous: 'dev+bbb' });
     expect(world.apps.pruned.at(-1)).toEqual(['dev+ccc', 'dev+bbb']);
     world.ran.length = 0;
@@ -579,12 +601,12 @@ describe('a release that changed only the app', () => {
 
   it('goes back to the image’s own app with no download when the channel names the slot’s release', async () => {
     const { io, world } = appPi();
-    await run(io, false);
+    await update(io);
     world.remote.pointer = `${RELEASES}/download/dev/the-max-mix-aaa.raucb`;
     world.remote.version = 'dev+aaa';
     world.remote.manifest = null;
     world.ran.length = 0;
-    await run(io, false);
+    await update(io);
     expect(world.apps.inUse).toBeNull();
     expect(world.apps.fetched).toHaveLength(1);
     expect(world.installed).toEqual([]);
@@ -616,7 +638,7 @@ describe('a release that changed only the app', () => {
   it('does nothing while another updater runs', async () => {
     const { io, world } = appPi();
     world.apps.isLocked = true;
-    await expect(run(io, false)).resolves.toBeNull();
+    await expect(run(io, 'manual')).resolves.toBeNull();
     expect(world.apps.fetched).toEqual([]);
     expect(world.log).toEqual(['An update is already being installed.']);
   });

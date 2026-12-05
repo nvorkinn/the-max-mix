@@ -15,7 +15,7 @@ enable kiosk-first-boot.service
 # Updates: the A/B update check and install, the health check that keeps a new slot or falls back, and the partition
 # that says which slot boots
 enable kiosk-update.timer
-enable kiosk-restart.timer
+enable kiosk-update-nightly.timer
 enable kiosk-health.service
 # Which app this boot uses: the image's own, or a newer one on /data from a release that changed only the app
 enable kiosk-app.service

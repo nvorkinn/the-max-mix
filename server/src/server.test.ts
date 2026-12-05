@@ -8,7 +8,7 @@ import { BluetoothError } from './bluetooth.ts';
 import type { Viewer } from './camera.ts';
 import { dump, exchange } from './fixtures.ts';
 import { HotspotError } from './hotspot.ts';
-import type { Checked } from './image-update.ts';
+import type { UpdateStatus } from './image-update.ts';
 import type { LightsStatus, SetRequest } from './lights.ts';
 import { ERRORS, ScanError } from './nmcli.ts';
 import type { ConnectRequest } from './nmcli.ts';
@@ -150,7 +150,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
       beats += 1;
     },
     heartbeatAge: () => (beats === 0 ? null : 12_000),
-    updates: { check: () => Promise.reject(new Error('no check expected')) },
+    updates: { status: () => Promise.reject(new Error('no status expected')) },
     log: entry => {
       logged.push(entry);
     },
@@ -896,23 +896,21 @@ describe('GET /health', () => {
   });
 });
 
-describe('POST /update/check', () => {
-  const checked: Checked = {
+describe('GET /update/status', () => {
+  const status: UpdateStatus = {
     channel: 'dev',
     current: 'dev+aaa',
-    installed: null,
+    installed: 'dev+bbb',
     failed: null,
     busy: false,
-    result: 'available',
-    latest: 'dev+bbb'
+    offeredAt: 1000
   };
 
-  it('answers what the channel has, to the app only', async () => {
-    const base = await start(fakes({ updates: { check: () => Promise.resolve(checked) } }).deps);
-    const response = await post(base, '/update/check');
+  it('answers what the Pi runs and has installed', async () => {
+    const base = await start(fakes({ updates: { status: () => Promise.resolve(status) } }).deps);
+    const response = await fetch(`${base}/update/status`, { headers: { Origin: ORIGIN } });
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual(checked);
-    expect((await post(base, '/update/check', { origin: 'https://evil.example' })).status).toBe(403);
+    await expect(response.json()).resolves.toEqual(status);
   });
 });
 

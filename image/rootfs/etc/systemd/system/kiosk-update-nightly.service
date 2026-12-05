@@ -1,0 +1,11 @@
+# The nightly run (kiosk-update-nightly.timer), on every channel: check, install anything newer in the background and
+# offer the restart into what waits (the app counts down from 20 seconds). With nothing to offer, it restarts the kiosk.
+# Offline it still offers an update installed earlier, so it has no network condition.
+[Unit]
+Description=Update THE MAX MIX at a quiet time
+Wants=network-online.target
+After=network-online.target rauc.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kiosk-update run --nightly

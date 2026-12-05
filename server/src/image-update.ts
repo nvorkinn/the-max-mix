@@ -1,12 +1,14 @@
 // Updates on image Pis: the whole OS is one RAUC bundle on GitHub, installed into the slot the Pi does not run from and
-// tried once on the next boot (boot-slots.ts). One code path does it for the timer, for Check for updates and Install
-// on the screen (kiosk-server), and for kiosk-rollback (kiosk-update.ts):
+// tried once on the next boot (boot-slots.ts). One code path does it for the nightly run, the dev and branch Pis' timer,
+// Check for updates on the screen (kiosk-server), and kiosk-rollback (kiosk-update.ts):
 //
 //   check    read the channel's bundle.txt (cheap, not the rate-limited API), which names its bundle, read the bundle's
 //            version from its manifest only when that changed, and compare it with the booted version, the installed one
 //            and the failed ones.
-//   install  rauc install, streaming from the URL, with its progress as journal lines the app turns into its bar.
-//   apply    reboot with tryboot into the installed slot, at once (or at 04:30 or on Restart if that failed).
+//   install  rauc install, streaming from the URL, in the background, with its progress as journal lines.
+//   offer    note when the restart into it was offered (offeredAt): the app counts down from 20 seconds and restarts
+//            unless someone taps "Not now", and then it is offered again by the next nightly run.
+//   apply    reboot with tryboot into the installed slot (kiosk-restart.service: the countdown's end, or Restart).
 //   health   kiosk-health.ts decides after each boot; a tried slot that is not kept is a failed version, never retried.
 //
 // A release that changed only the app (the web app and kiosk-server) skips all that. Each bundle has the app on its own
@@ -39,14 +41,12 @@ export const RELEASE_ENV = '/usr/lib/the-max-mix/release.env';
 export const APP_RELEASE_ENV = '/run/the-max-mix/app/release.env';
 /** The updater's own state, on /data so both slots share it. Root writes it; kiosk-server only reads it. */
 export const STATE_FILE = '/data/the-max-mix/update/state.json';
-/** The timer runs every 2 minutes; a Pi on the stable channel checks only this often. */
-export const STABLE_EVERY_MS = 6 * 60 * 60 * 1000;
 /** How many failed versions are remembered. */
 const MAX_FAILED = 10;
 const SYSTEMCTL = '/usr/bin/systemctl';
 const NODE = '/usr/bin/node';
 /** Logged just before the reboot into a newly installed slot. */
-export const RESTART_LINE = 'Restarting into the update.';
+const RESTART_LINE = 'Restarting into the update.';
 
 type Channel = 'stable' | 'dev' | `branch-${string}`;
 
@@ -131,11 +131,11 @@ export interface UpdateState {
   failed: string[];
   /** The bundle last inspected, so it is not read again. */
   seen: { url: string; version: string | null } | null;
-  /** When the timer last checked (ms since the epoch). */
-  checkedAt: number | null;
+  /** When the restart into `pending` was last offered (ms since the epoch); the app counts down from then. */
+  offeredAt: number | null;
 }
 
-const EMPTY: UpdateState = { pending: null, failed: [], seen: null, checkedAt: null };
+const EMPTY: UpdateState = { pending: null, failed: [], seen: null, offeredAt: null };
 
 /** What the updater needs from the Pi; tests pass fakes. */
 export interface UpdateIO {
@@ -168,7 +168,7 @@ export async function readState(io: Pick<UpdateIO, 'readText'>): Promise<UpdateS
       pending: parsed.pending ?? null,
       failed: Array.isArray(parsed.failed) ? parsed.failed : [],
       seen: parsed.seen ?? null,
-      checkedAt: parsed.checkedAt ?? null
+      offeredAt: parsed.offeredAt ?? null
     };
   } catch {
     return { ...EMPTY };
@@ -215,7 +215,7 @@ export function parseManifest(text: string): AppManifest | null {
   }
 }
 
-interface UpdateStatus {
+export interface UpdateStatus {
   channel: Channel;
   /** The running version. */
   current: string | null;
@@ -225,16 +225,20 @@ interface UpdateStatus {
   failed: string | null;
   /** RAUC is installing something now. */
   busy: boolean;
+  /** When the restart into `installed` was last offered, or null. */
+  offeredAt: number | null;
 }
 
-async function status(io: Pick<UpdateIO, 'readText' | 'rauc'>): Promise<UpdateStatus> {
+/** What the Pi runs and has installed, with no look at the channel: cheap enough for the app to ask often. */
+export async function status(io: Pick<UpdateIO, 'readText' | 'rauc'>): Promise<UpdateStatus> {
   const state = await readState(io);
   return {
     channel: await readChannel(io),
     current: await bootedVersion(io),
     installed: state.pending && !state.pending.tried ? state.pending.version : null,
     failed: state.failed.at(-1) ?? null,
-    busy: (await io.rauc.operation()) !== 'idle'
+    busy: (await io.rauc.operation()) !== 'idle',
+    offeredAt: state.pending && !state.pending.tried ? state.offeredAt : null
   };
 }
 
@@ -430,41 +434,57 @@ export async function apply(io: UpdateIO): Promise<'restarting' | 'none'> {
   return 'restarting';
 }
 
-/** 04:30 and the Restart button: into the installed update when one waits, otherwise a restart of the kiosk. */
+/** Restart (the countdown's end, or the button): into the installed update when one waits, otherwise restart the kiosk. */
 export async function restart(io: UpdateIO): Promise<void> {
   if ((await apply(io)) === 'none') await io.run([SYSTEMCTL, 'restart', 'kiosk.service']);
 }
 
+/** Offers the restart into the update that waits: the app sees offeredAt change and counts down. */
+async function offer(io: UpdateIO): Promise<void> {
+  const state = await readState(io);
+  if (!state.pending || state.pending.tried) return;
+  await io.writeState({ ...state, offeredAt: io.now() });
+  io.log(`Offered the restart into ${state.pending.version}.`);
+}
+
 /**
- * The timer (`isScheduled`) and the screen's Install: check, install anything newer, and restart into it at once. A
- * stable Pi's timer checks every 6 hours only.
+ * How run was started: `manual` is Check for updates on the screen, `scheduled` the 2-minute timer (dev and branch Pis
+ * only), `nightly` the run at 04:30.
  */
-export async function run(io: UpdateIO, isScheduled: boolean): Promise<Checked | null> {
-  const channel = await readChannel(io);
-  if (isScheduled) {
-    const state = await readState(io);
-    if (channel === 'stable' && state.checkedAt !== null && io.now() - state.checkedAt < STABLE_EVERY_MS) return null;
-    await io.writeState({ ...state, checkedAt: io.now() });
-  }
+export type RunMode = 'manual' | 'scheduled' | 'nightly';
+
+/**
+ * Checks, installs anything newer in the background, and offers the restart into whatever waits. Nothing restarts
+ * here: the app's countdown does that. At night, with nothing to offer, the kiosk restarts as it always has.
+ */
+export async function run(io: UpdateIO, mode: RunMode): Promise<Checked | null> {
+  if (mode === 'scheduled' && (await readChannel(io)) === 'stable') return null;
   if ((await io.rauc.operation()) !== 'idle' || !(await io.apps.lock())) {
     io.log('An update is already being installed.');
     return null;
   }
+  const before = (await status(io)).installed;
+  let done: Checked | null = null;
   try {
-    const done = await install(io);
-    if (done.result === 'installed') {
-      await apply(io);
-      return done;
-    }
-    if (done.result === 'up-to-date') {
-      io.log(`Up to date (${done.current ?? 'unknown version'}).`);
-    } else if (done.result === 'failed') {
-      io.log(`${done.latest ?? ''} failed on this Pi before, so it is not installed again.`);
-    }
-    return done;
+    done = await install(io);
+  } catch (error) {
+    // At night an update installed earlier is still offered, and the kiosk still restarts, when the channel is out of
+    // reach.
+    if (mode !== 'nightly') throw error;
+    io.log(`Could not update: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     await io.apps.unlock();
   }
+  if (done?.result === 'up-to-date') {
+    io.log(`Up to date (${done.current ?? 'unknown version'}).`);
+  } else if (done?.result === 'failed') {
+    io.log(`${done.latest ?? ''} failed on this Pi before, so it is not installed again.`);
+  }
+  // An update installed earlier is offered again to a person who checks and every night; the timer offers only a new one.
+  const installed = (await status(io)).installed;
+  if (installed !== null && (mode !== 'scheduled' || installed !== before)) await offer(io);
+  else if (mode === 'nightly') await io.run([SYSTEMCTL, 'restart', 'kiosk.service']);
+  return done;
 }
 
 /**
