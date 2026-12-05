@@ -1,8 +1,10 @@
+// cspell:ignore Innstilt
 import { describe, expect, it } from 'vitest';
 import type { DeviceNotices } from 'countdown-api';
 import network from '../../../vendor/countdown-api/src/countdown_api/fixtures/tfl_network.json';
 import panels from '../../../vendor/countdown-api/src/countdown_api/fixtures/device_panels.json';
-import { groupLines, toLineStatus } from './lineStatus';
+import newYork from '../../../vendor/countdown-api/src/countdown_api/fixtures/device_notices_new_york.json';
+import { groupLines, statusRowCount, toLineStatus } from './lineStatus';
 
 const NOTICES = panels.notices as unknown as DeviceNotices;
 // Within the example's statuses' periods.
@@ -78,5 +80,97 @@ describe('groupLines', () => {
     ]);
     const closed = lines.map(item => ({ ...item, status: 'Service closed', health: 'closed' as const }));
     expect(rows(closed)).toEqual([['Service closed', lines.map(item => item.id).join(',')]]);
+  });
+});
+
+describe('toLineStatus on the subway', () => {
+  const NEW_YORK = newYork.notices as unknown as DeviceNotices;
+  const FETCHED = new Date(newYork.notices.mta_alerts.fetched_at);
+  const withAlerts = (alerts: object[]): DeviceNotices => ({
+    ...NEW_YORK,
+    mta_network: { fetched_at: FETCHED.toISOString(), alerts: alerts as never[] }
+  });
+  const alert = (alertType: string, routeIds: string[], start: string | null = null) => ({
+    id: `lmm:alert:${alertType}`,
+    alert_type: alertType,
+    route_ids: routeIds,
+    stop_ids: [],
+    header_text: alertType,
+    description_text: null,
+    active_periods: [{ start, end: null }]
+  });
+
+  it("gives every subway line in the MTA's order, each with the worst alert naming it in force", () => {
+    const status = toLineStatus(NEW_YORK, FETCHED);
+
+    expect(status?.network).toBe('subway');
+    expect(status?.lines.map(item => item.id).join(' ')).toBe('1 2 3 4 5 6 7 A C E B D F M G J Z L N Q R W S SIR');
+    const byId = new Map(status?.lines.map(item => [item.id, item]));
+    expect(byId.get('1')).toEqual({ id: '1', name: '1', status: 'Delays', health: 'disruption' });
+    expect(byId.get('N')).toMatchObject({ status: 'Part closed', health: 'severe' });
+    expect(byId.get('A')).toMatchObject({ status: 'Good service', health: 'good' });
+  });
+
+  it('signs the express and the shuttles as their bullets, leaves out alerts not yet in force or not worth one, and keeps the worst', () => {
+    const later = new Date(FETCHED.getTime() + 3_600_000).toISOString();
+    const status = toLineStatus(
+      withAlerts([
+        alert('Delays', ['6X', 'GS']),
+        alert('Part Suspended', ['6']),
+        alert('Delays', ['6']),
+        alert('Planned - Suspended', ['L'], later),
+        alert('Station Notice', ['G']),
+        alert('Extra Service', ['7'])
+      ]),
+      FETCHED
+    );
+    const byId = new Map(status?.lines.map(item => [item.id, item]));
+
+    expect(byId.get('6')).toMatchObject({ status: 'Part suspended', health: 'severe' });
+    expect(byId.get('S')).toMatchObject({ status: 'Delays', health: 'disruption' });
+    for (const quiet of ['L', 'G', '7']) expect(byId.get(quiet)).toMatchObject({ health: 'good' });
+  });
+
+  it('says the status in Norwegian on a Norwegian kiosk', () => {
+    const status = toLineStatus(withAlerts([alert('Suspended', ['A'])]), FETCHED, 'nb');
+    expect(status?.lines.find(item => item.id === 'A')).toMatchObject({ status: 'Innstilt', health: 'severe' });
+  });
+
+  it("is every line in good service with no alerts, and null without the subway's alerts", () => {
+    expect(toLineStatus(withAlerts([]), FETCHED)?.lines.every(item => item.health === 'good')).toBe(true);
+    expect(toLineStatus({ ...NEW_YORK, mta_network: null }, FETCHED)).toBeNull();
+  });
+
+  it('prefers the Tube when the server sends both', () => {
+    expect(toLineStatus({ ...NOTICES, mta_network: NEW_YORK.mta_network }, NOW)?.network).toBe('tube');
+  });
+});
+
+describe('groupLines and statusRowCount on the subway', () => {
+  const item = (id: string, status = 'Good service', health: 'good' | 'disruption' | 'severe' = 'good') => ({
+    id,
+    name: id,
+    status,
+    health
+  });
+
+  it('shares a row between the lines with the same status, worst first, and gives the quiet ones a row per eight', () => {
+    const quiet = ['1', '2', '3', '4', '5', '6', '7', 'B', 'D', 'M'].map(id => item(id));
+    const lines = [
+      item('A', 'Delays', 'disruption'),
+      item('C', 'Delays', 'disruption'),
+      item('F', 'Part suspended', 'severe'),
+      ...quiet
+    ];
+
+    const groups = groupLines(lines, 'subway');
+
+    expect(groups.map(group => [group.status, group.lines.map(each => each.id).join(',')])).toEqual([
+      ['Part suspended', 'F'],
+      ['Delays', 'A,C'],
+      ['Good service', '1,2,3,4,5,6,7,B,D,M']
+    ]);
+    expect(statusRowCount({ network: 'subway', lines })).toBe(4);
+    expect(statusRowCount({ network: 'tube', lines })).toBe(groupLines(lines).length);
   });
 });

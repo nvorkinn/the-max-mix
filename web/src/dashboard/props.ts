@@ -223,18 +223,20 @@ export type LineHealth = 'good' | 'closed' | 'disruption' | 'severe';
 
 /** @public One line of the Tube status panel. */
 export interface LineStatusItem {
-  /** TfL's line id ("northern"), which picks the line's colour. */
+  /** TfL's line id ("northern"), or the subway line as its bullet writes it ("A", "SIR"), which picks its colour. */
   id: string;
-  /** "Northern", "Elizabeth line". */
+  /** "Northern", "Elizabeth line"; the bullet's text for the subway. */
   name: string;
   /** "Good service", "Minor delays": the worst of the line's statuses in force now. */
   status: string;
   health: LineHealth;
 }
 
-/** @public The Tube status panel, shown in the notice board's place when it has nothing to say. */
+/** @public The Tube status panel (or New York's subway status panel), under the notices. */
 export interface TubeStatusProps {
-  /** Every Tube line and the Elizabeth line, in TfL's order. */
+  /** The Tube's (TfL's colours and Johnston) or New York's subway (the MTA's bullets and Helvetica). */
+  network: 'tube' | 'subway';
+  /** Every Tube line and the Elizabeth line, in TfL's order; or every subway line, in the MTA's. */
   lines: LineStatusItem[];
 }
 

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { groupLines } from '../../dashboard/lineStatus';
+import { statusRowCount } from '../../dashboard/lineStatus';
 import type { DayForecast, LineIncidentsProps, NoticeItem, TubeStatusProps } from '../../dashboard/props';
 import { carouselSlot } from './carousel';
 import LineIncidents, { INCIDENT_ROWS } from './LineIncidents';
@@ -111,7 +111,7 @@ export default function RailPages({
   }, []);
 
   const incidentRows = incidents ? incidents.incidents.length * INCIDENT_ROWS : null;
-  const statusRows = lineStatus ? groupLines(lineStatus.lines).length : incidentRows;
+  const statusRows = lineStatus ? statusRowCount(lineStatus) : incidentRows;
   const shownDays = height > 0 ? outlookDays(days.length, notices.length, statusRows, height) : 0;
   const pagesHeight = shownDays ? height - OUTLOOK_GAP - shownDays * OUTLOOK_ROW_HEIGHT : height;
   const pages = railPages(notices.length, statusRows, pagesHeight);

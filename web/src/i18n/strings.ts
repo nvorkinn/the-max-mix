@@ -196,6 +196,7 @@ export const STRINGS = {
   'dashboard.close': { en: 'Close', nb: 'Lukk' },
   'dashboard.notice_board': { en: 'Notice board', nb: 'Oppslagstavle' },
   'dashboard.tube_status': { en: 'Tube status', nb: 'Status for Tube' },
+  'dashboard.subway_status': { en: 'Subway status', nb: 'Status for T-banen' },
   'dashboard.disruptions': { en: 'Disruptions', nb: 'Avvik' },
   'dashboard.hourly_forecast': { en: 'Hourly forecast', nb: 'Time for time' },
   'dashboard.next_days': { en: 'Next days', nb: 'De neste dagene' },

@@ -108,6 +108,7 @@ describe('Dashboard', () => {
 
   it("shows the Tube's status under the notices, and on its own while there are none", () => {
     const lineStatus = {
+      network: 'tube' as const,
       lines: [
         { id: 'central', name: 'Central', status: 'Minor delays', health: 'disruption' as const },
         { id: 'victoria', name: 'Victoria', status: 'Good service', health: 'good' as const }
