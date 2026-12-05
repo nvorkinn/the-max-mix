@@ -107,7 +107,7 @@ jobs:
       - name: Publish to the channel
         run: |
           # Only a channel with no tag yet (a new branch's) gets one created. Every error shows in the log, and a
-          # failed move gets one more try, since the 403s seen so far were one-offs.
+          # failed move gets one more try, since the 403s seen so far did not repeat.
           move_tag() {
             gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$CHANNEL" -f sha="$SHA" -F force=true > /dev/null
           }
