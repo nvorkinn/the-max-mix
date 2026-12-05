@@ -22,7 +22,7 @@ const PAGE_DIMMED_LIGHT = 50;
  * The least light, in percent of the panel's full brightness, a dimmed screen keeps for a tap on it to press what it
  * lands on as well as brighten it: below this the screen is too dark to see what the tap would press, so it only wakes.
  */
-export const TAP_THROUGH_MIN_LIGHT = 20;
+const TAP_THROUGH_MIN_LIGHT = 20;
 
 /** The brightness setting of a config's display, in percent; full for one from a server that predates the setting. */
 export function brightnessOf(display: TouchscreenConfig['display']): number {
