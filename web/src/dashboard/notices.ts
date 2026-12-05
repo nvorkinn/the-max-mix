@@ -1207,6 +1207,7 @@ export function mockDeviceNotices(now: Date): DeviceNotices {
     bins: null,
     nws: null,
     mta_alerts: null,
+    mta_network: null,
     // The notice board has notices, so the Tube status panel doesn't show.
     tfl_network: null,
     entur_stops: [],
