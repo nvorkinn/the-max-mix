@@ -11,6 +11,3 @@ test-results
 blob-report
 # The visual tests' failed and new screenshots (vitest.config.ts).
 .vitest
-__pycache__/
-
-.venv/
