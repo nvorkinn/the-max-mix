@@ -1,7 +1,8 @@
 // The Tube status panel's lines, from countdown-server's tfl_network (getNotices and the feed's notices event): TfL's
 // /Line/Mode/tube,elizabeth-line/Status as countdown's TfL notices provider stored it. Each line shows the worst of its
 // statuses in force now, in TfL's words in sentence case ("Minor delays"). New York's subway status panel is the same,
-// from mta_network: the MTA's alerts naming a line, each line showing the worst in force now.
+// from mta_network: the MTA's alerts naming a line, each line showing the worst in force now. A kiosk with stops in
+// both cities shows both.
 
 import type { DeviceNotices } from 'countdown-api';
 import { mtaBullet } from '../components/dashboard/icons';
@@ -57,18 +58,20 @@ function toItem(line: TflLine, now: Date): LineStatusItem {
   return { id: line.id, name: line.name, ...(worst ?? GOOD_SERVICE) };
 }
 
-/**
- * The panel's lines at `now`: the Tube's, else New York's subway's; null when the server has neither (outside London
- * and without a subway stop, or its provider is down).
- */
-export function toLineStatus(
+/** The Tube status panel's lines at `now`, or null when the server has none (outside London, or its provider is down). */
+export function toLineStatus(notices: DeviceNotices | null, now: Date): TubeStatusProps | null {
+  // An older countdown-server leaves tfl_network out.
+  const lines = (notices?.tfl_network?.lines ?? []) as unknown as TflLine[];
+  return lines.length > 0 ? { network: 'tube', lines: lines.map(line => toItem(line, now)) } : null;
+}
+
+/** New York's subway status panel's lines at `now`, or null when the server sends none (no subway stop). */
+export function toSubwayStatus(
   notices: DeviceNotices | null,
   now: Date,
   language: Language = DEFAULT_LANGUAGE
 ): TubeStatusProps | null {
-  // An older countdown-server leaves tfl_network and mta_network out.
-  const lines = (notices?.tfl_network?.lines ?? []) as unknown as TflLine[];
-  if (lines.length > 0) return { network: 'tube', lines: lines.map(line => toItem(line, now)) };
+  // An older countdown-server leaves mta_network out.
   const alerts = notices?.mta_network?.alerts;
   return alerts ? { network: 'subway', lines: subwayLines(alerts, now, language) } : null;
 }

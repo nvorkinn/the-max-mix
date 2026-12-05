@@ -106,6 +106,23 @@ describe('TubeStatus on the subway', () => {
     await expect.element(panel).toMatchScreenshot('subway-status');
   });
 
+  it("shows the subway's status under the Tube's on a kiosk with stops in both cities", async () => {
+    // A quiet subway (three rows of bullets) fits under the Tube's status on the one page.
+    const quietSubway = () => ({ fetched_at: DASHBOARD_NOW.toISOString(), alerts: [] });
+    const screen = await render(
+      <OwnedDashboard feed={{ none: true, arrivals: timesSquare, mtaNetwork: quietSubway, london: true }} />
+    );
+    const tube = screen.getByRole('region', { name: 'Tube status' });
+    const subway = screen.getByRole('region', { name: 'Subway status' });
+    await expect.element(tube).toBeVisible();
+    await expect.element(subway).toBeVisible();
+    expect(tube.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      subway.element().getBoundingClientRect().top
+    );
+    const rail = subway.element().closest('.dashboard-rail')?.getBoundingClientRect();
+    expect(subway.element().getBoundingClientRect().bottom).toBeLessThanOrEqual((rail?.bottom ?? 0) + 1);
+  });
+
   it('fits the 7 inch screen', async () => {
     await page.viewport(1024, 600);
     const screen = await render(<OwnedDashboard feed={{ none: true, arrivals: timesSquare, mtaNetwork }} />);

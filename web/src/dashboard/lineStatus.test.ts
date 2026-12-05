@@ -4,7 +4,7 @@ import type { DeviceNotices } from 'countdown-api';
 import network from '../../../vendor/countdown-api/src/countdown_api/fixtures/tfl_network.json';
 import panels from '../../../vendor/countdown-api/src/countdown_api/fixtures/device_panels.json';
 import newYork from '../../../vendor/countdown-api/src/countdown_api/fixtures/device_notices_new_york.json';
-import { groupLines, statusRowCount, toLineStatus } from './lineStatus';
+import { groupLines, statusRowCount, toLineStatus, toSubwayStatus } from './lineStatus';
 
 const NOTICES = panels.notices as unknown as DeviceNotices;
 // Within the example's statuses' periods.
@@ -83,7 +83,7 @@ describe('groupLines', () => {
   });
 });
 
-describe('toLineStatus on the subway', () => {
+describe('toSubwayStatus', () => {
   const NEW_YORK = newYork.notices as unknown as DeviceNotices;
   const FETCHED = new Date(newYork.notices.mta_alerts.fetched_at);
   const withAlerts = (alerts: object[]): DeviceNotices => ({
@@ -101,7 +101,7 @@ describe('toLineStatus on the subway', () => {
   });
 
   it("gives every subway line in the MTA's order, each with the worst alert naming it in force", () => {
-    const status = toLineStatus(NEW_YORK, FETCHED);
+    const status = toSubwayStatus(NEW_YORK, FETCHED);
 
     expect(status?.network).toBe('subway');
     expect(status?.lines.map(item => item.id).join(' ')).toBe('1 2 3 4 5 6 7 A C E B D F M G J Z L N Q R W S SIR');
@@ -113,7 +113,7 @@ describe('toLineStatus on the subway', () => {
 
   it('signs the express and the shuttles as their bullets, leaves out alerts not yet in force or not worth one, and keeps the worst', () => {
     const later = new Date(FETCHED.getTime() + 3_600_000).toISOString();
-    const status = toLineStatus(
+    const status = toSubwayStatus(
       withAlerts([
         alert('Delays', ['6X', 'GS']),
         alert('Part Suspended', ['6']),
@@ -132,17 +132,19 @@ describe('toLineStatus on the subway', () => {
   });
 
   it('says the status in Norwegian on a Norwegian kiosk', () => {
-    const status = toLineStatus(withAlerts([alert('Suspended', ['A'])]), FETCHED, 'nb');
+    const status = toSubwayStatus(withAlerts([alert('Suspended', ['A'])]), FETCHED, 'nb');
     expect(status?.lines.find(item => item.id === 'A')).toMatchObject({ status: 'Innstilt', health: 'severe' });
   });
 
   it("is every line in good service with no alerts, and null without the subway's alerts", () => {
-    expect(toLineStatus(withAlerts([]), FETCHED)?.lines.every(item => item.health === 'good')).toBe(true);
-    expect(toLineStatus({ ...NEW_YORK, mta_network: null }, FETCHED)).toBeNull();
+    expect(toSubwayStatus(withAlerts([]), FETCHED)?.lines.every(item => item.health === 'good')).toBe(true);
+    expect(toSubwayStatus({ ...NEW_YORK, mta_network: null }, FETCHED)).toBeNull();
   });
 
-  it('prefers the Tube when the server sends both', () => {
-    expect(toLineStatus({ ...NOTICES, mta_network: NEW_YORK.mta_network }, NOW)?.network).toBe('tube');
+  it('is there beside the Tube when the server sends both, for a kiosk with stops in both cities', () => {
+    const both = { ...NOTICES, mta_network: NEW_YORK.mta_network };
+    expect(toLineStatus(both, NOW)?.network).toBe('tube');
+    expect(toSubwayStatus(both, NOW)?.network).toBe('subway');
   });
 });
 

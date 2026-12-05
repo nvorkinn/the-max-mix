@@ -93,6 +93,7 @@ describe('dashboardProps', () => {
       hourly: null,
       notices: { notices: [] },
       lineStatus: null,
+      subwayStatus: null,
       incidents: null,
       boards: []
     });

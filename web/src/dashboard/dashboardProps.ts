@@ -19,7 +19,7 @@ import { toBoards } from './boards';
 import type { Notice } from './data';
 import type { LiveSnapshot } from './live';
 import { toLineIncidents } from './lineIncidents';
-import { toLineStatus } from './lineStatus';
+import { toLineStatus, toSubwayStatus } from './lineStatus';
 import { boardNotices, DEFAULT_HOLIDAY_DAYS_AHEAD } from './notices';
 import type { NoticeItem, NoticeKind, NoticeSeverity } from './props';
 import { toWeather } from './weatherViews';
@@ -140,7 +140,8 @@ export function dashboardProps(
         }
       : null,
     notices: { notices: toNoticeItems(snapshot, now, clockFormat, language, holidayDaysAhead) },
-    lineStatus: toLineStatus(snapshot.notices, now, language),
+    lineStatus: toLineStatus(snapshot.notices, now),
+    subwayStatus: toSubwayStatus(snapshot.notices, now, language),
     incidents: toLineIncidents(snapshot.notices, now, language),
     boards: boards.map(({ stopId, ...board }) => ({ ...board, now, stale: boardStale(stopId) }))
   };
