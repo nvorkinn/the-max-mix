@@ -20,7 +20,7 @@ writes `/usr/lib/the-max-mix/release.env`:
 ```sh
 KIOSK_RELEASE_REF=v2.53.0   # the tag, or the channel (dev, branch-<name>)
 KIOSK_RELEASE_COMMIT=<the full commit>
-KIOSK_RELEASE_OS=<names everything but the app: the base layer and image/>
+KIOSK_RELEASE_OS=<names everything but the app: the base layer's Pi OS and package versions, and image/>
 ```
 
 It drops in the built artefacts: the web app at `/opt/the-max-mix/app`, `server/src` (without its tests) with its
