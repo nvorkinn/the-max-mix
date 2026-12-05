@@ -881,10 +881,29 @@ const MTA_ALERTS = new Map<string, readonly [Severity, string | null]>([
 ]);
 
 /** Whether an alert's active periods (either end open) include `now`; one with none always is. */
-function activeAt(periods: MtaAlert['active_periods'], now: Date): boolean {
+export function mtaAlertInForce(periods: MtaAlert['active_periods'], now: Date): boolean {
   if (periods.length === 0) return true;
   const time = now.getTime();
   return periods.some(({ start, end }) => (!start || Date.parse(start) <= time) && (!end || time <= Date.parse(end)));
+}
+
+/**
+ * An MTA alert type's severity and its words for a line's status ("Part suspended"; "Delays" in the MTA's own words in
+ * English), or null for a type not worth a notice.
+ */
+export function mtaAlertStatus(
+  alertType: string | null | undefined,
+  language: Language = DEFAULT_LANGUAGE
+): { type: string; severity: Severity; status: string } | null {
+  const type = squash(alertType);
+  const known = MTA_ALERTS.get(type);
+  if (!known) return null;
+  const [severity, key] = known;
+  const status =
+    key || language !== 'en'
+      ? say('notice.line.status', { status: key ?? 'other' }, language)
+      : type.replace(/^Planned - /, '');
+  return { type, severity, status };
 }
 
 /**
@@ -898,15 +917,10 @@ export function mtaAlertNotices(
 ): Notice[] {
   const notices: Notice[] = [];
   for (const alert of alerts) {
-    const type = squash(alert.alert_type);
-    const known = MTA_ALERTS.get(type);
-    if (!known || !activeAt(alert.active_periods, now)) continue;
-    const [severity, key] = known;
+    const known = mtaAlertStatus(alert.alert_type, language);
+    if (!known || !mtaAlertInForce(alert.active_periods, now)) continue;
+    const { severity, status } = known;
     const lines = [...new Set(alert.route_ids.map(route => mtaBullet(route).text))];
-    const status =
-      key || language !== 'en'
-        ? say('notice.line.status', { status: key ?? 'other' }, language)
-        : type.replace(/^Planned - /, '');
     const header = squash(alert.header_text);
     const label = say('notice.line.label', { mode: 'subway', count: lines.length, lines: lines.join(', ') }, language);
     notices.push({
@@ -1193,6 +1207,7 @@ export function mockDeviceNotices(now: Date): DeviceNotices {
     bins: null,
     nws: null,
     mta_alerts: null,
+    mta_network: null,
     // The notice board has notices, so the Tube status panel doesn't show.
     tfl_network: null,
     entur_stops: [],

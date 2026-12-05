@@ -140,7 +140,7 @@ export function dashboardProps(
         }
       : null,
     notices: { notices: toNoticeItems(snapshot, now, clockFormat, language, holidayDaysAhead) },
-    lineStatus: toLineStatus(snapshot.notices, now),
+    lineStatus: toLineStatus(snapshot.notices, now, language),
     incidents: toLineIncidents(snapshot.notices, now, language),
     boards: boards.map(({ stopId, ...board }) => ({ ...board, now, stale: boardStale(stopId) }))
   };

@@ -12,6 +12,21 @@
   font-weight: 400;
   src: url('../../assets/fonts/metropolitan-line/MetropolitanLine-Regular.woff2') format('woff2');
 }
+/* TeX Gyre Heros: a free (GUST Font License) Helvetica, the MTA's lettering, for the subway's status. */
+@font-face {
+  font-family: 'TeX Gyre Heros';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('../../assets/fonts/tex-gyre-heros/TeXGyreHeros-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'TeX Gyre Heros';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url('../../assets/fonts/tex-gyre-heros/TeXGyreHeros-Bold.woff2') format('woff2');
+}
 @font-face {
   font-family: Geist;
   font-style: normal;
@@ -795,6 +810,52 @@ button.dashboard-notice {
 .dashboard-tube-status .dashboard-line-name,
 .dashboard-tube-status .dashboard-line[data-health] .dashboard-line-status {
   font-weight: 400;
+}
+/*
+  New York's subway status in Helvetica, as the MTA signs it: each status a row of its lines' bullets, eight across,
+  wrapping onto as many of the panel's rows as it takes, its status beside the first.
+*/
+.dashboard-subway-status {
+  font-family: 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+  font-synthesis: none;
+}
+.dashboard-subway-status .dashboard-line {
+  align-items: start;
+  padding-top: 6px;
+}
+.dashboard-subway-status .dashboard-line-status {
+  line-height: 22px;
+}
+.dashboard-subway-status .dashboard-line[data-health] .dashboard-line-status {
+  font-weight: 700;
+}
+.dashboard-subway-status .dashboard-line[data-health='good'] .dashboard-line-status {
+  font-weight: 400;
+}
+.dashboard-status-bullets {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(8, 22px);
+  gap: 12px 3px;
+}
+.dashboard-status-bullet {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+.dashboard-status-bullet[data-length='3'] {
+  font-size: 9px;
+  letter-spacing: -0.03em;
+}
+.dashboard-eyebrow-mta {
+  height: 18px;
+  opacity: 0.8;
 }
 /* The roundel, as quiet as the heading's words. */
 .dashboard-eyebrow-roundel {

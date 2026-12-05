@@ -771,6 +771,24 @@ const osloNotices = (enturStops: object[], metalerts: object | null = null, bins
   bins
 });
 
+/**
+ * The notices of a kiosk in New York with subway stops: the MTA's alerts in force naming a line (`mtaNetwork`,
+ * countdown-api's StoredMtaAlerts), for its subway status panel, and none of London's or Oslo's sources.
+ */
+const newYorkNotices = (mtaNetwork: object) => ({
+  postcode: '10036',
+  country: 'US',
+  tfl_stops: [],
+  tfl_roads: null,
+  met_office: null,
+  bank_holidays: null,
+  tfl_network: null,
+  entur_stops: [],
+  nws: null,
+  mta_alerts: null,
+  mta_network: mtaNetwork
+});
+
 /** One server-sent event. */
 const message = (event: string, data: object) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 
@@ -794,6 +812,8 @@ interface FeedOptions {
   bins?: object;
   /** A London board with the e-paper screens' other kinds of notice: a station's, a road's and flood warnings. */
   others?: boolean;
+  /** Notices as for a kiosk in New York instead: the MTA's alerts naming a line (countdown-api's StoredMtaAlerts). */
+  mtaNetwork?: () => object;
 }
 
 /**
@@ -808,10 +828,12 @@ export function feedAt(now: Date, options: FeedOptions = {}) {
     enturStops,
     metalerts,
     bins,
-    others = false
+    others = false,
+    mtaNetwork
   } = options;
   const notices = () => {
     if (enturStops) return osloNotices(enturStops(), metalerts, bins);
+    if (mtaNetwork) return newYorkNotices(mtaNetwork());
     return others ? otherNoticesAt(now) : { ...noticesAt(now, none), entur_stops: [] };
   };
   return { weather: weatherAt(now), arrivals: arrivals(), notices: notices() };
