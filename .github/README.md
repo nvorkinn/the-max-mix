@@ -54,8 +54,11 @@ request labelled `pi-bundle`. On other pull requests it builds an unsigned check
 (`npm run lint:stale-words`, which runs `cspell-check-unused-words`). It does not run on pull requests either, so it is not in `all-checks.yml`.
 
 Dependency updates come from [Renovate](https://docs.renovatebot.com/) (the Mend Renovate GitHub App), configured in
-`renovate.json` at the root: one update PR for the whole project (`group:all`: npm in `/` and `/server`, and the GitHub
-Actions), opened or refreshed between 00:00 and 06:00 UTC and rebased whenever `main` moves past it. The **Dependency
+`renovate.json` at the root, which extends the shared preset in
+[nvorkinn/.github](https://github.com/nvorkinn/.github/blob/main/default.json), pinned to a release (Renovate bumps
+the pin in its own PRs). The preset gives one `chore(deps)` update PR for the whole project (npm in `/` and `/server`,
+and the GitHub Actions) on Renovate's daily schedule, Europe/London time; `renovate.json` adds rebasing it whenever
+`main` moves past it, the paths left alone below, and holds on TypeScript minor/major and `@types/node` major updates. The **Dependency
 Dashboard** issue lists every pending update and has checkboxes to force or retry one, and each Renovate PR has a
 checkbox to rebase or recreate it; commits pushed to a Renovate branch by hand stop Renovate updating it, and ticking
 that checkbox discards them. `image/` (the Pi's hash-pinned wheels), `vendor/` (the countdown-api submodule, bumped by
