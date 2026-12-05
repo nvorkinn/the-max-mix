@@ -54,6 +54,7 @@ interface Props {
   sleepMs: number | null;
   quiet: boolean;
   backlit?: boolean;
+  dimTapThrough?: boolean;
 }
 
 const DEFAULTS: Props = { enabled: true, keepAwake: false, onDashboard: true, sleepMs: SLEEP_MS, quiet: false };
@@ -100,6 +101,25 @@ describe('useScreenSleep', () => {
     expect(result.current.dimmed).toBe(false);
     advance(1);
     expect(result.current.dimmed).toBe(true);
+  });
+
+  it('a touch on a dimmed screen bright enough to see through brightens it at once, and the countdown starts over', () => {
+    const { result } = renderSleep({ dimTapThrough: true });
+    advance(DIM_AFTER_MS);
+    expect(result.current.dimmed).toBe(true);
+    touch();
+    expect(result.current.dimmed).toBe(false);
+    advance(DIM_AFTER_MS - 1);
+    expect(result.current.dimmed).toBe(false);
+    advance(1);
+    expect(result.current.dimmed).toBe(true);
+  });
+
+  it('a touch on a sleeping screen still only wakes it through the overlay, whatever the dimmed screen does', () => {
+    const { result } = renderSleep({ dimTapThrough: true });
+    advanceToSleep();
+    touch();
+    expect(result.current.asleep).toBe(true);
   });
 
   it('music that starts while dimmed brightens the screen without asking the Pi', () => {

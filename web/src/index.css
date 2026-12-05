@@ -4476,6 +4476,15 @@ input:disabled {
 .sleep-screen-clear::backdrop {
   background: transparent;
 }
+/* Dimmed but bright enough to see (components/SleepScreen's DimLayer): half black, and every tap goes through it. */
+.dim-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgb(0 0 0 / 50%);
+  pointer-events: none;
+  animation: sleep-screen-dim 1s ease-out;
+}
 /* Dimmed by the backlight: the layer only takes the tap that wakes the screen. */
 .sleep-screen-clear {
   background: transparent;

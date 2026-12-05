@@ -40,8 +40,9 @@ function takeStartAsleep(): boolean {
  * sleeps QUIET_SLEEP_MS after the last touch instead, on any tab; a `backlit` screen (one whose backlight the Pi can turn
  * down) dims QUIET_DIM_MS after the touch on the way there, so it is not left bright for the whole minute. Music
  * playing keeps the screen on and bright.
- * Dimmed and asleep both last until `wake` is called, so the tap that wakes the screen never reaches the page behind the
- * overlay. Music starting brings the screen back by itself. While not asleep the page holds a screen wake lock. Does
+ * Asleep lasts until `wake` is called, so the tap that wakes the screen never reaches the page behind the overlay; so
+ * does dimmed, unless `dimTapThrough` (the dimmed screen is bright enough to see what a tap presses): then any input
+ * brightens it, and the tap goes on to the page as on an awake screen. Music starting brings the screen back by itself. While not asleep the page holds a screen wake lock. Does
  * nothing when not `enabled` (not on the kiosk).
  */
 export function useScreenSleep({
@@ -50,7 +51,8 @@ export function useScreenSleep({
   onDashboard,
   sleepMs,
   quiet,
-  backlit = false
+  backlit = false,
+  dimTapThrough = false
 }: Readonly<{
   enabled: boolean;
   keepAwake: boolean;
@@ -58,6 +60,7 @@ export function useScreenSleep({
   sleepMs: number | null;
   quiet: boolean;
   backlit?: boolean;
+  dimTapThrough?: boolean;
 }>) {
   const [phase, setPhase] = useState<'awake' | 'dimmed' | 'asleep'>(() =>
     enabled && takeStartAsleep() ? 'asleep' : 'awake'
@@ -73,17 +76,18 @@ export function useScreenSleep({
   }, []);
 
   // Any input while awake starts the countdown again. A key press also wakes: there is no overlay to tap with a
-  // keyboard, and a key cannot press a button by accident the way a tap can.
+  // keyboard, and a key cannot press a button by accident the way a tap can. Dimmed with `dimTapThrough`, there is no
+  // overlay either, so any input brightens the screen.
   useEffect(() => {
     if (!enabled) return;
     const onActivity = (event: Event) => {
-      if (phase === 'awake' || event.type === 'keydown') wake();
+      if (phase === 'awake' || event.type === 'keydown' || (phase === 'dimmed' && dimTapThrough)) wake();
     };
     for (const type of ACTIVITY_EVENTS) window.addEventListener(type, onActivity, { capture: true, passive: true });
     return () => {
       for (const type of ACTIVITY_EVENTS) window.removeEventListener(type, onActivity, { capture: true });
     };
-  }, [enabled, phase, wake]);
+  }, [enabled, phase, dimTapThrough, wake]);
 
   // The countdown to the next step, from the last touch or from the moment the music stopped, the Dashboard came up or
   // quiet hours began. In quiet hours the Dashboard coming up does not start it again: it comes up by itself a minute
