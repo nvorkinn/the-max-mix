@@ -116,22 +116,23 @@ export function piVersion(): PiVersion | null {
   }
 }
 
-const DISMISSED_UPDATE_KEY = 'maxmix.updateDismissed';
+const DISMISSED_OFFER_KEY = 'maxmix.updateOfferDismissed';
 
-/** The newer version (release tag or commit) the person last said "Not now" to, or null. */
-export function getDismissedUpdate(): string | null {
+/** When the restart into an installed update that the person last said "Not now" to was offered, or null. */
+export function getDismissedOffer(): number | null {
   try {
-    return localStorage.getItem(DISMISSED_UPDATE_KEY);
+    const stored = Number(localStorage.getItem(DISMISSED_OFFER_KEY) ?? NaN);
+    return Number.isFinite(stored) ? stored : null;
   } catch {
     return null;
   }
 }
 
-export function setDismissedUpdate(version: string): void {
+export function setDismissedOffer(offeredAt: number): void {
   try {
-    localStorage.setItem(DISMISSED_UPDATE_KEY, version);
+    localStorage.setItem(DISMISSED_OFFER_KEY, String(offeredAt));
   } catch {
-    // Storage is unavailable; the question then comes back after the next reload.
+    // Storage is unavailable; the restart is then offered again after the next reload.
   }
 }
 

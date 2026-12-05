@@ -1,11 +1,12 @@
 // The updater on image Pis (image-update.ts), run as root:
-//   node kiosk-update.ts run [--scheduled]   check, install anything newer, and on dev and branch Pis restart into it
-//                                            (kiosk-update.service; the timer passes --scheduled)
+//   node kiosk-update.ts run [--nightly]     check, install anything newer in the background, and offer the restart
+//                                            into it (kiosk-update.service: Check for updates; 04:30 passes --nightly,
+//                                            which restarts the kiosk instead when nothing waits)
 //   node kiosk-update.ts check               print what the channel has, as JSON
 //   node kiosk-update.ts apply               reboot into an installed update now, if one waits (one that changed
 //                                            only the app: change over to it and restart the kiosk, with no reboot)
 //   node kiosk-update.ts restart             into an installed update when one waits, else restart the kiosk
-//                                            (04:30, Restart)
+//                                            (the restart countdown's end, Restart)
 //   node kiosk-update.ts rollback            go back to the other slot's version now, or to the app before this one
 //                                            when the running app came on its own (kiosk-rollback)
 //   node kiosk-update.ts post-install        RAUC's post-install handler: points the new slot's cmdline.txt at its
@@ -33,7 +34,7 @@ import {
 import { raucOverDbus } from './rauc.ts';
 
 const USAGE =
-  'Usage: kiosk-update.ts run [--scheduled] | check | apply | restart | rollback | post-install | boot-config';
+  'Usage: kiosk-update.ts run [--nightly] | check | apply | restart | rollback | post-install | boot-config';
 /** The boot partition of the slot the Pi runs from. */
 const BOOTED_FIRMWARE = '/boot/firmware';
 
@@ -96,7 +97,7 @@ async function postInstall(): Promise<void> {
   }
 }
 
-async function main(command: string | undefined, option: string | undefined): Promise<void> {
+async function main(command: string | undefined, option = ''): Promise<void> {
   if (command === 'post-install') {
     await postInstall();
     return;
@@ -113,7 +114,7 @@ async function main(command: string | undefined, option: string | undefined): Pr
   try {
     switch (command) {
       case 'run': {
-        await run(io, option === '--scheduled');
+        await run(io, option === '--nightly' ? 'nightly' : 'manual');
         break;
       }
       case 'check': {

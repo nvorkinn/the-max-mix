@@ -98,20 +98,6 @@ describe('runUpdate', () => {
     });
   });
 
-  it('says the Pi is restarting when the unit restarts it into the update', async () => {
-    const h = harness();
-    const finished = runUpdate(h.send, new AbortController().signal, () => Promise.resolve('dev+bbb'), h.io);
-    await tick();
-    h.journalFor('kiosk-update.service')?.child.print('… kiosk-update[1]: Restarting into the update.\n');
-    // The reboot ends systemctl (and this service) without a status.
-    h.systemctlFor('kiosk-update.service')?.child.emit('exit', null, 'SIGTERM');
-    await finished;
-    expect(h.messages.filter(message => message.type === 'status')).toEqual([
-      { type: 'status', state: 'installing' },
-      { type: 'status', state: 'restarting' }
-    ]);
-  });
-
   it('shows journalctl’s own complaints (such as no permission to read the journal) as errors', async () => {
     const h = harness();
     const finished = runUpdate(h.send, new AbortController().signal, () => Promise.resolve(null), h.io);

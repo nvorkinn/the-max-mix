@@ -4242,47 +4242,46 @@ input:disabled {
   flex-direction: column;
   gap: 10px;
 }
-.update-console {
-  font-size: 18px;
+/* The seconds left before the kiosk restarts into an installed update, large enough to read across the room. */
+.app-modal-panel .restart-countdown-seconds {
+  margin: 8px 0 4px;
+  font-size: 96px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
 }
-.update-console .debug-console-header h2 {
-  font-size: 22px;
-}
-.update-console-status {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 22px;
-  font-weight: 700;
-}
-.update-console-progress {
+/* How far an update someone started has got, small under its status line on the About page. */
+.update-progress {
+  display: block;
   width: 100%;
-  height: 10px;
+  height: 6px;
+  margin-top: 8px;
   overflow: hidden;
   border: 0;
-  border-radius: 5px;
+  border-radius: 3px;
   background: rgb(255 255 255 / 15%);
   appearance: none;
 }
-.update-console-progress::-webkit-progress-bar {
+.update-progress::-webkit-progress-bar {
   background: transparent;
 }
-.update-console-progress::-webkit-progress-value {
-  border-radius: 5px;
+.update-progress::-webkit-progress-value {
+  border-radius: 3px;
   background: var(--focus);
   transition: width 0.3s ease;
 }
 /* No percentage to show (the kiosk reports none while it copies the system image): a band that runs along the bar. */
-.update-console-progress:indeterminate {
+.update-progress:indeterminate {
   background:
     linear-gradient(90deg, transparent, var(--focus), transparent) no-repeat,
     rgb(255 255 255 / 15%);
   background-size:
     40% 100%,
     auto;
-  animation: update-console-working 1.6s ease-in-out infinite;
+  animation: update-progress-working 1.6s ease-in-out infinite;
 }
-@keyframes update-console-working {
+@keyframes update-progress-working {
   from {
     background-position:
       -70% 0,
@@ -4295,27 +4294,12 @@ input:disabled {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .update-console-progress:indeterminate {
+  .update-progress:indeterminate {
     background-position:
       50% 0,
       0 0;
     animation: none;
   }
-}
-.update-console-output {
-  flex: 1;
-  min-height: 0;
-  margin: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font: inherit;
-  line-height: 1.45;
-}
-.update-console-hint {
-  color: #9ca3a0;
-  font-size: 15px;
 }
 .debug-status {
   display: grid;

@@ -18,16 +18,14 @@ vi.mock('../spotify/auth', async importOriginal => ({
   checkPerson: () => Promise.resolve('connected')
 }));
 
-/** The update channel's answer for a Pi on the newest version. */
-const CURRENT = 'v1.12.0+5a39e9a0';
-const UP_TO_DATE = {
+/** Where the software of a Pi on v1.12.0 stands: an update installed in the background, waiting for tonight. */
+const WAITING = {
   channel: 'stable',
-  current: CURRENT,
-  installed: null,
+  current: 'v1.12.0+5a39e9a0',
+  installed: 'v1.13.0+bbbbbbb0',
   failed: null,
   busy: false,
-  latest: CURRENT,
-  result: 'up-to-date'
+  offeredAt: null
 };
 
 /** The Settings tab of a kiosk nobody owns yet, with its software update and its screen as they start. */
@@ -50,7 +48,7 @@ function KioskSettings() {
 
 /**
  * Each page of the Settings tab, its screenshot's name, and what it shows once it is ready: the Wi-Fi page the networks
- * in range, and the About page the update channel's answer.
+ * in range, and the About page where the Pi's software stands.
  */
 const PAGES: readonly { section: string; shot: string; ready: (page: Locator) => Locator }[] = [
   { section: 'Wi-Fi', shot: 'settings-wifi', ready: page => page.getByText('Old router') },
@@ -60,7 +58,7 @@ const PAGES: readonly { section: string; shot: string; ready: (page: Locator) =>
   {
     section: 'About',
     shot: 'settings-about',
-    ready: page => page.getByRole('status').filter({ hasText: 'Up to date' })
+    ready: page => page.getByRole('status').filter({ hasText: 'It starts tonight.' })
   }
 ];
 
@@ -113,9 +111,9 @@ describe('SettingsPanel', () => {
     localStorage.setItem('maxmix.kiosk', 'true');
     localStorage.setItem('maxmix.piVersion', 'v1.12.0 5a39e9a');
     answerFetches(request =>
-      new URL(request.url()).pathname === '/update/check' ? { json: UP_TO_DATE } : wifiAnswer(request, 'Home network')
+      new URL(request.url()).pathname === '/update/status' ? { json: WAITING } : wifiAnswer(request, 'Home network')
     );
-    // The About page says when the update channel was last read.
+    // A fixed time, so nothing that tells the time changes the screenshots.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-13T08:43:00'));
   });
@@ -187,7 +185,7 @@ describe('SettingsPanel', () => {
 
   it('fits each page on the screen, its navigation without scrolling and every control big enough for a finger', async () => {
     answerFetches(request =>
-      new URL(request.url()).pathname === '/update/check' ? { json: UP_TO_DATE } : wifiAnswer(request, LONG_NETWORK)
+      new URL(request.url()).pathname === '/update/status' ? { json: WAITING } : wifiAnswer(request, LONG_NETWORK)
     );
     const screen = await render(
       <Tab>

@@ -1,17 +1,16 @@
-// The app's Install: run kiosk-update.service, the timer's own path, while its journal lines, RAUC's progress among them,
+// The app's Check for updates: run kiosk-update.service, the timers' own path, while its journal lines, RAUC's progress among them,
 // are sent to the app (through the WebSocket in update-socket.ts) as they are written. The journal is followed with a
 // journalctl child process, which is always stopped again: when the unit ends, when the app goes away, after a time
 // limit, and when this service stops.
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { RESTART_LINE } from './image-update.ts';
 
 /** What the app is sent, as JSON text frames. */
 export type UpdateMessage =
   | { type: 'log' | 'error'; line: string }
   | {
       type: 'status';
-      state: 'installing' | 'installed' | 'restarting' | 'done' | 'failed';
+      state: 'installing' | 'installed' | 'done' | 'failed';
       message?: string;
     };
 
@@ -67,7 +66,7 @@ function lineBuffer(emit: (line: string) => void) {
 }
 
 /** Starts a journalctl that follows `unit` from `since` (epoch seconds, so lines written before it started are kept). */
-function follow(io: UpdateIO, send: Send, unit: string, since: number, onLine?: (line: string) => void) {
+function follow(io: UpdateIO, send: Send, unit: string, since: number) {
   const child = io.spawn(JOURNALCTL, [
     '--unit',
     unit,
@@ -81,7 +80,6 @@ function follow(io: UpdateIO, send: Send, unit: string, since: number, onLine?: 
   live.add(child);
   const lines = lineBuffer(line => {
     send({ type: 'log', line });
-    onLine?.(line);
   });
   const problems = lineBuffer(line => {
     send({ type: 'error', line });
@@ -135,10 +133,9 @@ function systemctl(io: UpdateIO, args: string[]): Promise<number | null> {
 }
 
 /**
- * Runs kiosk-update.service (check, then install anything newer, as the timer does) while its journal goes to the app,
- * RAUC's progress lines among them. The unit restarts the Pi into what it installed at once, which ends the connection;
- * `installed` says what still waits for a restart when that did not happen. `signal` aborts the streaming (the app
- * went away): the unit goes on by itself.
+ * Runs kiosk-update.service (check, then install anything newer in the background and offer the restart into it) while
+ * its journal goes to the app, RAUC's progress lines among them. `installed` says what waits for the restart afterwards.
+ * `signal` aborts the streaming (the app went away): the unit goes on by itself.
  */
 export async function runUpdate(
   send: Send,
@@ -147,20 +144,14 @@ export async function runUpdate(
   io: UpdateIO = defaultIO
 ): Promise<void> {
   const stopped = AbortSignal.any([signal, AbortSignal.timeout(OVERALL_MS)]);
-  // Set by the follower's callback, so kept in an object TypeScript does not narrow.
-  const seen = { isRestarting: false };
-  const follower = follow(io, send, 'kiosk-update.service', Math.floor(io.now() / 1000), line => {
-    if (seen.isRestarting || !line.includes(RESTART_LINE)) return;
-    seen.isRestarting = true;
-    send({ type: 'status', state: 'restarting' });
-  });
+  const follower = follow(io, send, 'kiosk-update.service', Math.floor(io.now() / 1000));
   const onAbort = () => void follower.stop(false);
   stopped.addEventListener('abort', onAbort);
   try {
     send({ type: 'status', state: 'installing' });
     const code = await systemctl(io, ['start', 'kiosk-update.service']);
     await follower.stop(!stopped.aborted);
-    if (seen.isRestarting || stopped.aborted) return;
+    if (stopped.aborted) return;
     if (code !== 0) {
       send({ type: 'status', state: 'failed', message: `The update ended with status ${code ?? 'unknown'}.` });
       return;
