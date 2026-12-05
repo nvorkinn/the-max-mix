@@ -1,9 +1,7 @@
 // The updater on image Pis (image-update.ts), run as root:
-//   node kiosk-update.ts run [--scheduled | --nightly]
-//                                            check, install anything newer in the background, and offer the restart
-//                                            into it (kiosk-update.service: Check for updates; the 2-minute timer passes
-//                                            --scheduled, which only dev and branch Pis heed; 04:30 passes --nightly, which
-//                                            restarts the kiosk instead when nothing waits)
+//   node kiosk-update.ts run [--nightly]     check, install anything newer in the background, and offer the restart
+//                                            into it (kiosk-update.service: Check for updates; 04:30 passes --nightly,
+//                                            which restarts the kiosk instead when nothing waits)
 //   node kiosk-update.ts check               print what the channel has, as JSON
 //   node kiosk-update.ts apply               reboot into an installed update now, if one waits (one that changed
 //                                            only the app: change over to it and restart the kiosk, with no reboot)
@@ -33,12 +31,10 @@ import {
   rollback,
   run
 } from './image-update.ts';
-import type { RunMode } from './image-update.ts';
 import { raucOverDbus } from './rauc.ts';
 
 const USAGE =
-  'Usage: kiosk-update.ts run [--scheduled | --nightly] | check | apply | restart | rollback | post-install | boot-config';
-const RUN_MODES: Record<string, RunMode> = { '--scheduled': 'scheduled', '--nightly': 'nightly' };
+  'Usage: kiosk-update.ts run [--nightly] | check | apply | restart | rollback | post-install | boot-config';
 /** The boot partition of the slot the Pi runs from. */
 const BOOTED_FIRMWARE = '/boot/firmware';
 
@@ -118,7 +114,7 @@ async function main(command: string | undefined, option = ''): Promise<void> {
   try {
     switch (command) {
       case 'run': {
-        await run(io, RUN_MODES[option] ?? 'manual');
+        await run(io, option === '--nightly' ? 'nightly' : 'manual');
         break;
       }
       case 'check': {

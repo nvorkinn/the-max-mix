@@ -1,6 +1,6 @@
 # Check the update channel now, install anything newer in the background and offer the restart into it.
-# The screen's Check for updates starts this (kiosk-server, as the kiosk user: 50-kiosk-power.rules); the timer runs
-# the same with --scheduled (kiosk-update-scheduled.service), and 04:30 with --nightly (kiosk-update-nightly.service).
+# The screen's Check for updates starts this (kiosk-server, as the kiosk user: 50-kiosk-power.rules); 04:30 runs the
+# same with --nightly (kiosk-update-nightly.service).
 [Unit]
 Description=Install THE MAX MIX's newest update
 Wants=network-online.target

@@ -43,11 +43,11 @@ heading 'Last update check (kiosk-update)'
 systemctl show kiosk-update.service --property=ActiveState,Result,ExecMainStatus,ExecMainExitTimestamp |
   sed -e 's/^ActiveState=/State:      /' -e 's/^Result=/Result:     /' -e 's/^ExecMainStatus=/Exit code:  /' \
     -e 's/^ExecMainExitTimestamp=/Ended:      /'
-echo "Next check: $(systemctl show kiosk-update.timer --property=NextElapseUSecRealtime --value)"
+echo "Next check: $(systemctl show kiosk-update-nightly.timer --property=NextElapseUSecRealtime --value)"
 journalctl --quiet --no-pager --output=cat -u kiosk-update.service --since "$since" | tail -n 4
 
 heading Services
-for unit in kiosk kiosk-update.timer kiosk-health ssh tailscaled; do
+for unit in kiosk kiosk-update-nightly.timer kiosk-health ssh tailscaled; do
   printf '%-22s %s\n' "$unit" "$(systemctl is-active "$unit" 2> /dev/null)"
 done
 printf '%-22s %s\n' kiosk-server "$(systemctl --user --machine=kiosk@ is-active kiosk-server 2> /dev/null)"

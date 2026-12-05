@@ -306,8 +306,8 @@ Pi's own settings in `/data/the-max-mix/kiosk.env` ([image/README.md](image/READ
   never retries that version.
 - **Channels:** `KIOSK_UPDATE_CHANNEL` in `kiosk.env` picks what a Pi follows. `stable` (the default) is the latest
   release; `dev` is every merge to `main`; `branch-<name>` is a branch built by hand (Actions > Image bundle > Run
-  workflow) or a pull request with the `pi-bundle` label. Every Pi checks at 04:30 (`kiosk-update-nightly.timer`), and dev and
-  branch Pis every 2 minutes too (`kiosk-update.timer`), with one request to the bundle's URL. An update installs in the
+  workflow) or a pull request with the `pi-bundle` label. Every Pi checks at 04:30 (`kiosk-update-nightly.timer`) with one
+  request to the bundle's URL. An update installs in the
   background, then the screen shows "Restarting to update" with a 20-second countdown; "Not now" leaves it installed
   until the next night. About > Check for updates does the same on any Pi.
 - **Releases** are what stable Pis follow. Create a release for a new tag on `main` with GitHub's **New release** form,
@@ -337,7 +337,7 @@ midnight) the screen sleeps a minute after the last touch, on any tab. Music pla
 quiet hours too, and music starting brings it back. The tap that brightens or wakes the screen presses nothing
 behind it.
 
-Updates install in the background: at 04:30 on every Pi, every 2 minutes on dev and branch Pis, and when someone taps
+Updates install in the background: at 04:30 on every Pi, and when someone taps
 Check for updates in Settings > About. The app reads what waits from the kiosk service
 (`GET http://127.0.0.1:7341/update/status`, which looks at nothing online) every 30 seconds. Once an update is
 installed and offered, a "Restarting to update" popup counts down from 20 seconds and then restarts into it, unless

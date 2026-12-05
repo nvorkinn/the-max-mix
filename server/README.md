@@ -371,7 +371,7 @@ code path the timer, the screen and `kiosk-rollback` share:
 
 - **Channels.** `KIOSK_UPDATE_CHANNEL` in `/data/the-max-mix/kiosk.env`: `stable` (the default; the latest release),
   `dev` (the rolling `dev` pre-release) or `branch-<name>` (that pre-release). Every Pi checks at 04:30
-  (`kiosk-update-nightly.timer`, `run --nightly`); dev and branch Pis also every 2 minutes (`kiosk-update.timer`). Each release has `bundle.txt`, which names its bundle: each build's has a name of
+  (`kiosk-update-nightly.timer`, `run --nightly`), and whenever someone taps Check for updates. Each release has `bundle.txt`, which names its bundle: each build's has a name of
   its own (`the-max-mix-<tag or commit>.raucb`) and is never replaced, so a Pi in the middle of an install keeps
   streaming the file it started on.
 - **Check.** It reads `bundle.txt` (not the rate-limited API); only when that names another bundle is its manifest read

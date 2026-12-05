@@ -1,6 +1,6 @@
 // Updates on image Pis: the whole OS is one RAUC bundle on GitHub, installed into the slot the Pi does not run from and
-// tried once on the next boot (boot-slots.ts). One code path does it for the nightly run, the dev and branch Pis' timer,
-// Check for updates on the screen (kiosk-server), and kiosk-rollback (kiosk-update.ts):
+// tried once on the next boot (boot-slots.ts). One code path does it for the nightly run, Check for updates on the
+// screen (kiosk-server), and kiosk-rollback (kiosk-update.ts):
 //
 //   check    read the channel's bundle.txt (cheap, not the rate-limited API), which names its bundle, read the bundle's
 //            version from its manifest only when that changed, and compare it with the booted version, the installed one
@@ -447,23 +447,18 @@ async function offer(io: UpdateIO): Promise<void> {
   io.log(`Offered the restart into ${state.pending.version}.`);
 }
 
-/**
- * How run was started: `manual` is Check for updates on the screen, `scheduled` the 2-minute timer (dev and branch Pis
- * only), `nightly` the run at 04:30.
- */
-export type RunMode = 'manual' | 'scheduled' | 'nightly';
+/** How run was started: `manual` is Check for updates on the screen, `nightly` the run at 04:30. */
+type RunMode = 'manual' | 'nightly';
 
 /**
  * Checks, installs anything newer in the background, and offers the restart into whatever waits. Nothing restarts
  * here: the app's countdown does that. At night, with nothing to offer, the kiosk restarts as it always has.
  */
 export async function run(io: UpdateIO, mode: RunMode): Promise<Checked | null> {
-  if (mode === 'scheduled' && (await readChannel(io)) === 'stable') return null;
   if ((await io.rauc.operation()) !== 'idle' || !(await io.apps.lock())) {
     io.log('An update is already being installed.');
     return null;
   }
-  const before = (await status(io)).installed;
   let done: Checked | null = null;
   try {
     done = await install(io);
@@ -480,9 +475,8 @@ export async function run(io: UpdateIO, mode: RunMode): Promise<Checked | null> 
   } else if (done?.result === 'failed') {
     io.log(`${done.latest ?? ''} failed on this Pi before, so it is not installed again.`);
   }
-  // An update installed earlier is offered again to a person who checks and every night; the timer offers only a new one.
-  const installed = (await status(io)).installed;
-  if (installed !== null && (mode !== 'scheduled' || installed !== before)) await offer(io);
+  // An update installed earlier is offered again, to a person who checks and every night.
+  if ((await status(io)).installed !== null) await offer(io);
   else if (mode === 'nightly') await io.run([SYSTEMCTL, 'restart', 'kiosk.service']);
   return done;
 }

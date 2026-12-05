@@ -275,26 +275,20 @@ describe('run', () => {
     await expect(status(io)).resolves.toMatchObject({ installed: 'dev+bbb', offeredAt: world.now });
   });
 
-  it('offers a waiting update again when someone checks, and the timer only a new one', async () => {
+  it('offers a waiting update again when someone checks', async () => {
     const { io, world } = pi();
-    await run(io, 'scheduled');
-    const first = world.now;
-    expect(world.state.offeredAt).toBe(first);
-    world.now += 2 * 60 * 1000;
-    await run(io, 'scheduled');
-    expect(world.state.offeredAt).toBe(first);
-    expect(world.installed).toEqual([DEV]);
     await run(io, 'manual');
+    world.now += 60 * 1000;
+    await run(io, 'manual');
+    expect(world.installed).toEqual([DEV]);
     expect(world.state.offeredAt).toBe(world.now);
   });
 
-  it('leaves stable Pis to the nightly run, which offers a waiting update or else restarts the kiosk', async () => {
+  it('at night offers a waiting update, or else restarts the kiosk', async () => {
     const { io, world } = pi({ channel: 'stable' });
     world.files[RELEASE_ENV] = 'KIOSK_RELEASE_REF=v1.0.0\nKIOSK_RELEASE_COMMIT=aaa\n';
     world.remote.pointer = `${RELEASES}/download/v1.0.0/the-max-mix-v1.0.0.raucb`;
     world.remote.version = 'v1.0.0+aaa';
-    await expect(run(io, 'scheduled')).resolves.toBeNull();
-    expect(world.fetched).toEqual([]);
     await run(io, 'nightly');
     expect(world.ran).toEqual([['/usr/bin/systemctl', 'restart', 'kiosk.service']]);
 
