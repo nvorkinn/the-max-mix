@@ -322,8 +322,9 @@ Pi's own settings in `/data/the-max-mix/kiosk.env` ([image/README.md](image/READ
 - **Roll back:** run the Release workflow by hand with the earlier tag; it marks that release, with the bundle it
   already has, as the latest again, and the Pis install it as an ordinary update. On a Pi over SSH, `sudo kiosk-rollback`
   boots the other slot at once, since it still holds the previous version.
-- **Check an update:** `journalctl -u kiosk-update -n 100`, `sudo rauc status`, and `sudo node
-/opt/the-max-mix/server/src/kiosk-update.ts check` for what the channel has.
+- **Check an update:** `sudo kiosk-status` on the Pi shows the last nightly update and Check for updates, the health
+  check after a boot (and any rollback) and the kiosk's warnings; `journalctl -p warning` lists every warning and
+  error. For the slots, `sudo rauc status`; for what the channel has, `sudo kiosk-update check`.
 
 The kiosk opens the app with `?kiosk=1` (remembered across the Spotify sign-in redirect; `?kiosk=0` forgets it), which
 adds kiosk-only entries to Settings: **Wi-Fi** (the networks in range, and joining one; it opens by itself when the kiosk starts with no network), the release the Pi runs and whether

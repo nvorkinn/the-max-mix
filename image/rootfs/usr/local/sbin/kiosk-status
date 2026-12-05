@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Prints the kiosk's state in one go, for a look over SSH or Tailscale: the running release and slot, the last update
-# check and the next one, whether the services run, how often the watchdog restarted Chromium, and the app's recent
-# errors. Only reads; changes nothing. Usage: sudo kiosk-status [DAYS]   (how far back to look in the journal, default 7)
+# Prints the kiosk's state in one go, for a look over SSH or Tailscale: the running release and slot, the last nightly
+# update and the last Check for updates, the health check after a boot, whether the services run, how often the
+# watchdog restarted Chromium, the app's recent errors and the kiosk's warnings. Only reads; changes nothing.
+# Usage: sudo kiosk-status [DAYS]   (how far back to look in the journal, default 7)
 set -uo pipefail
 
 days=${1:-7}
@@ -39,12 +40,27 @@ if command -v rauc > /dev/null; then
 fi
 echo "Up since:   $(uptime --since) ($(uptime --pretty))"
 
-heading 'Last update check (kiosk-update)'
-systemctl show kiosk-update.service --property=ActiveState,Result,ExecMainStatus,ExecMainExitTimestamp |
-  sed -e 's/^ActiveState=/State:      /' -e 's/^Result=/Result:     /' -e 's/^ExecMainStatus=/Exit code:  /' \
-    -e 's/^ExecMainExitTimestamp=/Ended:      /'
-echo "Next check: $(systemctl show kiosk-update-nightly.timer --property=NextElapseUSecRealtime --value)"
-journalctl --quiet --no-pager --output=cat -u kiosk-update.service --since "$since" | tail -n 4
+# An update run's state and its last lines, without the progress: "Up to date", "Could not update", "Offered the
+# restart" and the like.
+update_run() {
+  systemctl show "$1" --property=ActiveState,Result,ExecMainStatus,ExecMainExitTimestamp |
+    sed -e 's/^ActiveState=/State:      /' -e 's/^Result=/Result:     /' -e 's/^ExecMainStatus=/Exit code:  /' \
+      -e 's/^ExecMainExitTimestamp=/Ended:      /'
+  journalctl --quiet --no-pager --output=cat -u "$1" --since "$since" | grep -v '^Update progress: ' | tail -n "$2"
+}
+
+heading 'Last nightly update (kiosk-update-nightly)'
+update_run kiosk-update-nightly.service 6
+echo "Next run:   $(systemctl show kiosk-update-nightly.timer --property=NextElapseUSecRealtime --value)"
+
+heading 'Last Check for updates on the screen (kiosk-update)'
+update_run kiosk-update.service 4
+
+heading 'Health check after a boot (kiosk-health)'
+# It keeps a new version only if the kiosk comes up, and goes back to the previous one if not. Not only this boot's:
+# the lines about a version that failed are in the boot before the one that went back.
+journalctl --quiet --no-pager --output=short-iso -u kiosk-health.service --since "$since" | tail -n 5 | grep . ||
+  echo None
 
 heading Services
 for unit in kiosk kiosk-update-nightly.timer kiosk-health ssh tailscaled; do
@@ -70,8 +86,17 @@ else
   echo "None"
 fi
 
-heading "Kiosk warnings (last $days days)"
-journalctl --quiet --no-pager --output=short-iso -u kiosk -u kiosk-update -u kiosk-health --since "$since" \
-  --priority warning | tail -n 10 | grep . || echo None
+heading "Kiosk warnings and errors (last $days days)"
+# The kiosk's programs log them at warning and err priority (server/src/journal.ts): failed updates, rollbacks, a
+# failed health check, Sonos, Bluetooth and the like. The watchdog's restarts and the app's own errors are above.
+{
+  journalctl --quiet --no-pager --output=short-iso --priority warning --since "$since" \
+    -u kiosk -u kiosk-update -u kiosk-update-nightly -u kiosk-health
+  server_journal --priority warning --since "$since" |
+    grep -v -E ': (app( (error|warn)|:)|No heartbeat from the app) '
+  # pipefail: a grep that kept nothing is not a failure here.
+  true
+} | sort | tail -n 10 | grep . || echo None
 echo
-echo "More: journalctl -u kiosk -u kiosk-update -u kiosk-health, and journalctl _SYSTEMD_USER_UNIT=kiosk-server.service"
+echo "More: journalctl -u kiosk -u kiosk-update-nightly -u kiosk-update -u kiosk-health, journalctl -p warning," \
+  "and journalctl _SYSTEMD_USER_UNIT=kiosk-server.service"

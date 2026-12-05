@@ -159,6 +159,8 @@ export interface UpdateIO {
   isTrialBoot: () => Promise<boolean>;
   now: () => number;
   log: (line: string) => void;
+  /** A line about an update that failed or was taken back, at warning priority in the journal (journal.ts). */
+  warn: (line: string) => void;
 }
 
 export async function readState(io: Pick<UpdateIO, 'readText'>): Promise<UpdateState> {
@@ -378,8 +380,8 @@ async function applyApp(
     io.log(`Kept ${pending.version}.`);
     return 'restarting';
   }
-  io.log(`Not healthy: ${wrong}`);
-  io.log(`Going back to the previous version; ${pending.version} is not installed again.`);
+  io.warn(`Not healthy: ${wrong}`);
+  io.warn(`Going back to the previous version; ${pending.version} is not installed again.`);
   await changeOver(io, before, older);
   await io.apps.setTrial(false);
   await io.writeState({ ...withFailed(await readState(io), pending.version), pending: null });
@@ -466,7 +468,7 @@ export async function run(io: UpdateIO, mode: RunMode): Promise<Checked | null> 
     // At night an update installed earlier is still offered, and the kiosk still restarts, when the channel is out of
     // reach.
     if (mode !== 'nightly') throw error;
-    io.log(`Could not update: ${error instanceof Error ? error.message : String(error)}`);
+    io.warn(`Could not update: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
     await io.apps.unlock();
   }
@@ -493,7 +495,7 @@ async function settleApp(io: UpdateIO): Promise<void> {
     await io.apps.use(inUse, null);
     await io.apps.setTrial(false);
     if (pending === null) return;
-    io.log(`${pending.version} was still being tried when the Pi went down. It is not installed again.`);
+    io.warn(`${pending.version} was still being tried when the Pi went down. It is not installed again.`);
     await io.writeState({ ...withFailed(state, pending.version), pending: null });
     return;
   }
@@ -522,7 +524,7 @@ export async function afterBoot(io: UpdateIO): Promise<'trial' | 'normal'> {
     await io.writeState({ ...state, pending: null });
     return 'normal';
   }
-  io.log(`${pending.version} did not start properly, so the Pi went back to ${booted}. It is not installed again.`);
+  io.warn(`${pending.version} did not start properly, so the Pi went back to ${booted}. It is not installed again.`);
   await io.rauc.mark('bad', 'other');
   await io.writeState({ ...withFailed(state, pending.version), pending: null });
   return 'normal';
@@ -539,11 +541,11 @@ export async function keep(io: UpdateIO, boot: 'trial' | 'normal'): Promise<void
 
 /** The health check failed: on a trial boot, mark the slot bad and reboot into the old one. */
 export async function giveUp(io: UpdateIO, boot: 'trial' | 'normal', reason: string): Promise<void> {
-  io.log(`Not healthy: ${reason}`);
+  io.warn(`Not healthy: ${reason}`);
   if (boot !== 'trial') return;
   const state = await readState(io);
   const version = state.pending?.version ?? (await bootedVersion(io)) ?? 'unknown';
-  io.log(`Going back to the previous version; ${version} is not installed again.`);
+  io.warn(`Going back to the previous version; ${version} is not installed again.`);
   await io.rauc.mark('bad', 'booted');
   await io.writeState({ ...withFailed(state, version), pending: null });
   await io.run([SYSTEMCTL, 'reboot']);

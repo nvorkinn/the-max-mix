@@ -31,6 +31,7 @@ import {
   rollback,
   run
 } from './image-update.ts';
+import { useJournalPriorities } from './journal.ts';
 import { raucOverDbus } from './rauc.ts';
 
 const USAGE =
@@ -143,6 +144,7 @@ async function main(command: string | undefined, option = ''): Promise<void> {
   }
 }
 
+useJournalPriorities();
 try {
   await main(process.argv[2], process.argv[3]);
 } catch (error) {

@@ -5,8 +5,10 @@ import { healthIO } from './health-io.ts';
 import { waitForHealth } from './health.ts';
 import { updateIO } from './image-update-io.ts';
 import { afterBoot, giveUp, keep } from './image-update.ts';
+import { useJournalPriorities } from './journal.ts';
 import { raucOverDbus } from './rauc.ts';
 
+useJournalPriorities();
 const rauc = await raucOverDbus();
 const io = updateIO(rauc);
 try {
