@@ -176,6 +176,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
       read: () => Promise.resolve({ report: HEALTH_REPORT, cursor: 7 }),
       ack: cursor => {
         ackCursors.push(cursor);
+        return Promise.resolve();
       }
     },
     log: entry => {

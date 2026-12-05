@@ -122,7 +122,7 @@ import { Camera } from './camera.ts';
 import type { CameraMode, Viewer } from './camera.ts';
 import { handoverFile, MAX_HANDOVER, parseHandover } from './handover.ts';
 import type { HandoverStore } from './handover.ts';
-import { piSources, readHealthReport } from './health-report.ts';
+import { journalCursorFile, piSources, readHealthReport, systemWarnings } from './health-report.ts';
 import type { EventBuffer, PiHealthReport } from './health-report.ts';
 import { callService, followEntities, sessionFile } from './home-assistant.ts';
 import { isLoopback, listenForHotspot } from './hotspot-portal.ts';
@@ -220,7 +220,7 @@ export interface Deps {
   /** The Pi's part of the health report and its events' cursor, and dropping the events up to a cursor (health-report.ts). */
   healthReport: {
     read: () => Promise<{ report: PiHealthReport; cursor: number }>;
-    ack: (cursor: number) => void;
+    ack: (cursor: number) => Promise<void>;
   };
   log: (entry: AppLog) => void;
   wifi: Wifi;
@@ -397,7 +397,7 @@ async function wasAccepted(url: string, request: IncomingMessage, deps: Deps): P
 async function ackStatus(request: IncomingMessage, deps: Deps): Promise<number> {
   const cursor = (JSON.parse(await readBody(request)) as { cursor?: unknown } | null)?.cursor;
   if (typeof cursor !== 'number' || !Number.isSafeInteger(cursor) || cursor < 0) return 400;
-  deps.healthReport.ack(cursor);
+  await deps.healthReport.ack(cursor);
   return 204;
 }
 
@@ -1172,6 +1172,8 @@ export function serveSpeakers(
     kioskName?: string | undefined;
     /** Where the sign-in to Home Assistant is kept (home-assistant.ts). */
     lightsSessionFile: string;
+    /** Where the journal cursor of the last system warning a taken health report carried is kept (health-report.ts). */
+    healthJournalCursorFile: string;
     /**
      * The warnings and errors kept for the health report (health-report.ts), and the journal's console.warn and
      * console.error as they were before recordConsole, for the app's lines, which go into the buffer with no unit.
@@ -1181,6 +1183,9 @@ export function serveSpeakers(
   },
   update?: Update
 ): Server {
+  // The journal cursor kept for the health report's system warnings, and the cursors of the last report read.
+  const healthJournalCursor = journalCursorFile(deps.healthJournalCursorFile);
+  let lastRead: { cursor: number; journalCursor: string | null } | null = null;
   const updates = {
     status: async () => {
       const rauc = await raucOverDbus();
@@ -1265,16 +1270,25 @@ export function serveSpeakers(
       deps.events.add(level, line);
     }),
     healthReport: {
-      read: () =>
-        readHealthReport({
+      read: async () => {
+        const { report, cursor, journalCursor } = await readHealthReport({
           ...piSources(),
           history: () => updateHistory({ readText }),
           watchdogRestarts: () => watchdog.fired,
           lights: () => lights.status().state,
-          events: deps.events
-        }),
-      ack: cursor => {
+          events: deps.events,
+          systemWarnings: async () => systemWarnings(await healthJournalCursor.read())
+        });
+        // The app sends one report at a time, so the last read is the one its ack is for.
+        lastRead = { cursor, journalCursor };
+        return { report, cursor };
+      },
+      ack: async cursor => {
         deps.events.ack(cursor);
+        if (lastRead?.cursor === cursor && lastRead.journalCursor !== null) {
+          await healthJournalCursor.write(lastRead.journalCursor);
+        }
+        lastRead = null;
       }
     },
     app: appFiles(deps.appFolder, deps.kioskName),

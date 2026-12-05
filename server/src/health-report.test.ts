@@ -1,8 +1,13 @@
 // @vitest-environment node
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   EventBuffer,
   homeAssistantState,
+  journalCursorFile,
+  parseJournal,
   parseMeminfo,
   readHealthReport,
   recordConsole,
@@ -111,6 +116,7 @@ function sources(overrides: Partial<HealthSources> = {}): HealthSources {
     meminfo: () => Promise.resolve(MEMINFO),
     dataFree: () => Promise.resolve(21_474_836_480),
     events,
+    systemWarnings: () => Promise.resolve({ events: [], cursor: null }),
     ...overrides
   };
 }
@@ -132,6 +138,46 @@ describe('readHealthReport', () => {
     expect(cursor).toBe(1);
   });
 
+  it("adds the system services' warnings in time order, with the journal cursor to keep once the report is taken", async () => {
+    const { report, cursor, journalCursor } = await readHealthReport(
+      sources({
+        systemWarnings: () =>
+          Promise.resolve({
+            events: [
+              {
+                at: '2026-12-05T04:29:00.000Z',
+                level: 'warn',
+                _msg: 'Could not update: offline',
+                unit: 'kiosk-update-nightly.service'
+              },
+              {
+                at: '2026-12-05T04:31:00.000Z',
+                level: 'error',
+                _msg: 'Not healthy: no heartbeat',
+                unit: 'kiosk-health.service'
+              }
+            ],
+            cursor: 's=abc;i=2'
+          })
+      })
+    );
+    expect(report.events.map(event => event.unit)).toEqual([
+      'kiosk-update-nightly.service',
+      UNIT,
+      'kiosk-health.service'
+    ]);
+    expect(cursor).toBe(1);
+    expect(journalCursor).toBe('s=abc;i=2');
+  });
+
+  it("reports without the system services' warnings when the journal cannot be read", async () => {
+    const { report, journalCursor } = await readHealthReport(
+      sources({ systemWarnings: () => Promise.reject(new Error('no journalctl')) })
+    );
+    expect(report.events).toHaveLength(1);
+    expect(journalCursor).toBeNull();
+  });
+
   it('counts what it cannot read as nothing, and a Pi that does not say its version as unknown', async () => {
     const { report } = await readHealthReport(
       sources({
@@ -149,5 +195,48 @@ describe('readHealthReport', () => {
       memory_total_bytes: 0,
       data_free_bytes: 0
     });
+  });
+});
+
+const line = (fields: Record<string, unknown>) => JSON.stringify(fields);
+
+describe('the system journal', () => {
+  it("reads journalctl's JSON entries as events at their level, with the last cursor", () => {
+    const text = [
+      line({
+        __CURSOR: 's=abc;i=1',
+        __REALTIME_TIMESTAMP: String(AT * 1000),
+        PRIORITY: '4',
+        MESSAGE: 'Going back to the previous version ',
+        _SYSTEMD_UNIT: 'kiosk-update-nightly.service'
+      }),
+      line({ __CURSOR: 's=abc;i=2', __REALTIME_TIMESTAMP: String(AT * 1000 + 5000), PRIORITY: '3', MESSAGE: 'boom' }),
+      line({ __CURSOR: 's=abc;i=3', __REALTIME_TIMESTAMP: String(AT * 1000), PRIORITY: '2', MESSAGE: [104, 105] }),
+      'not json',
+      ''
+    ].join('\n');
+    expect(parseJournal(text)).toEqual({
+      events: [
+        {
+          at: '2026-12-05T04:30:00.000Z',
+          level: 'warn',
+          _msg: 'Going back to the previous version',
+          unit: 'kiosk-update-nightly.service'
+        },
+        { at: '2026-12-05T04:30:00.005Z', level: 'error', _msg: 'boom' }
+      ],
+      cursor: 's=abc;i=3'
+    });
+    expect(parseJournal('')).toEqual({ events: [], cursor: null });
+  });
+
+  it('keeps the cursor across restarts, and has none before the first', async () => {
+    const folder = await mkdtemp(path.join(tmpdir(), 'health-'));
+    const file = path.join(folder, 'state', 'cursor');
+    const store = journalCursorFile(file);
+    expect(await store.read()).toBeNull();
+    await store.write('s=abc;i=2');
+    expect(await store.read()).toBe('s=abc;i=2');
+    expect(await readFile(file, 'utf8')).toBe('s=abc;i=2\n');
   });
 });

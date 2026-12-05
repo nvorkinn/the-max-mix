@@ -5,10 +5,13 @@
 // The events are this service's own warnings and errors (console.warn and console.error, as journal.ts writes them)
 // and the app's from POST /log, kept in a small buffer until the app says the report that carried them was taken
 // (POST /health/report/ack), so a report that did not get through loses nothing. When more come than it keeps, the
-// oldest go, and the next report says how many.
+// oldest go, and the next report says how many. The root services that update and check the Pi (SYSTEM_UNITS) log
+// to the system journal instead, so their warnings and errors are read from it at each report, after the journal
+// cursor kept once the last report that carried some was taken (journalCursorFile).
 import { execFile } from 'node:child_process';
-import { readFile, statfs } from 'node:fs/promises';
+import { mkdir, readFile, rename, statfs, writeFile } from 'node:fs/promises';
 import { uptime } from 'node:os';
+import path from 'node:path';
 import { format } from 'node:util';
 import type { UpdateHistory } from './image-update.ts';
 import type { LightsPhase } from './lights.ts';
@@ -20,6 +23,11 @@ const MAX_MESSAGE = 2000;
 /** This service's unit, on its own lines; the app's lines carry none. */
 export const UNIT = 'kiosk-server.service';
 const SYSTEMCTL = '/usr/bin/systemctl';
+const JOURNALCTL = '/usr/bin/journalctl';
+/** The root services whose warnings and errors the report carries too, read from the system journal. */
+export const SYSTEM_UNITS = ['kiosk-update.service', 'kiosk-update-nightly.service', 'kiosk-health.service'];
+/** How far back the first read looks, before any journal cursor is kept. */
+const FIRST_LOOK_BACK = '-2d';
 const MEMINFO = '/proc/meminfo';
 /** The image's data partition, which the updates, the apps and the people's data share. */
 const DATA = '/data';
@@ -28,7 +36,7 @@ const DATA = '/data';
 interface HealthEvent {
   /** When it was logged, as an ISO date. */
   at: string;
-  level: 'warn' | 'error';
+  level: 'warn' | 'error' | 'fatal';
   _msg: string;
   unit?: string;
 }
@@ -63,7 +71,7 @@ export class EventBuffer {
   }
 
   /** Keeps a line (the first MAX_MESSAGE characters; an empty one is not kept), dropping the oldest when full. */
-  add(level: HealthEvent['level'], message: string, unit?: string): void {
+  add(level: 'warn' | 'error', message: string, unit?: string): void {
     const text = message.trim().slice(0, MAX_MESSAGE);
     if (!text) return;
     const event: HealthEvent = { at: new Date(this.#now()).toISOString(), level, _msg: text };
@@ -155,6 +163,89 @@ export interface HealthSources {
   /** Bytes free on /data. */
   dataFree: () => Promise<number>;
   events: EventBuffer;
+  /** The system services' warnings and errors since the last report taken (SYSTEM_UNITS). */
+  systemWarnings: () => Promise<SystemWarnings>;
+}
+
+/** Warnings and errors read from the system journal, oldest first, and the cursor of the last; null with none. */
+export interface SystemWarnings {
+  events: HealthEvent[];
+  cursor: string | null;
+}
+
+/** journald's priority as the report's level: 0-2 fatal, 3 error, else warning. */
+function levelOf(priority: number): HealthEvent['level'] {
+  if (priority <= 2) return 'fatal';
+  return priority === 3 ? 'error' : 'warn';
+}
+
+/** `journalctl --output=json`'s lines as events; a line that is not an entry with a text message is skipped. */
+export function parseJournal(text: string): SystemWarnings {
+  const events: HealthEvent[] = [];
+  let cursor: string | null = null;
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue;
+    let entry: Record<string, unknown>;
+    try {
+      entry = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    if (typeof entry['__CURSOR'] === 'string') cursor = entry['__CURSOR'];
+    const message = entry['MESSAGE'];
+    const micros = Number(entry['__REALTIME_TIMESTAMP']);
+    // A message that is not valid UTF-8 comes as an array of bytes; nothing here logs one.
+    if (typeof message !== 'string' || !message.trim() || !Number.isFinite(micros)) continue;
+    const event: HealthEvent = {
+      at: new Date(Math.floor(micros / 1000)).toISOString(),
+      level: levelOf(Number(entry['PRIORITY'] ?? 4)),
+      _msg: message.trim().slice(0, MAX_MESSAGE)
+    };
+    if (typeof entry['_SYSTEMD_UNIT'] === 'string') event.unit = entry['_SYSTEMD_UNIT'];
+    events.push(event);
+  }
+  return { events, cursor };
+}
+
+/** The system services' warnings and errors after `cursor`, or in the last FIRST_LOOK_BACK with none; the newest
+ * MAX_EVENTS at most. */
+export function systemWarnings(cursor: string | null): Promise<SystemWarnings> {
+  const args = [
+    '--output=json',
+    '--priority=warning',
+    '--no-pager',
+    `--lines=${MAX_EVENTS}`,
+    ...SYSTEM_UNITS.map(unit => `--unit=${unit}`),
+    cursor === null ? `--since=${FIRST_LOOK_BACK}` : `--after-cursor=${cursor}`
+  ];
+  return new Promise((resolve, reject) => {
+    execFile(JOURNALCTL, args, { timeout: 10_000, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => {
+      if (error) reject(new Error(error.message, { cause: error }));
+      else resolve(parseJournal(stdout));
+    });
+  });
+}
+
+/** The journal cursor of the last system warning a taken report carried, kept in `file` across restarts. */
+export function journalCursorFile(file: string): {
+  read: () => Promise<string | null>;
+  write: (cursor: string) => Promise<void>;
+} {
+  return {
+    read: async () => {
+      try {
+        return (await readFile(file, 'utf8')).trim() || null;
+      } catch {
+        return null;
+      }
+    },
+    write: async cursor => {
+      await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+      // Written beside it and moved over it, so a reader never finds half a file.
+      await writeFile(`${file}.tmp`, `${cursor}\n`, { mode: 0o600 });
+      await rename(`${file}.tmp`, file);
+    }
+  };
 }
 
 /** What `promise` resolves with, or `fallback` when it rejects. */
@@ -169,15 +260,23 @@ async function orElse<T>(promise: Promise<T>, fallback: T): Promise<T> {
 const wholeOrZero = (value: number) => (Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
 
 /** The Pi's part of the report, and the cursor of the events in it. Anything that cannot be read counts as 0. */
-export async function readHealthReport(sources: HealthSources): Promise<{ report: PiHealthReport; cursor: number }> {
-  const [history, restarts, meminfo, dataFree] = await Promise.all([
+export async function readHealthReport(
+  sources: HealthSources
+): Promise<{ report: PiHealthReport; cursor: number; journalCursor: string | null }> {
+  const [history, restarts, meminfo, dataFree, system] = await Promise.all([
     sources.history(),
     orElse(sources.serviceRestarts(), 0),
     orElse(sources.meminfo(), ''),
-    orElse(sources.dataFree(), 0)
+    orElse(sources.dataFree(), 0),
+    orElse(sources.systemWarnings(), { events: [], cursor: null })
   ]);
   const memory = parseMeminfo(meminfo);
-  const { events, cursor } = sources.events.read();
+  const own = sources.events.read();
+  const cursor = own.cursor;
+  // Oldest first, and the newest MAX_EVENTS at most, as the contract takes.
+  const events = [...own.events, ...system.events]
+    .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .slice(-MAX_EVENTS);
   return {
     report: {
       versions: {
@@ -198,7 +297,8 @@ export async function readHealthReport(sources: HealthSources): Promise<{ report
       data_free_bytes: wholeOrZero(dataFree),
       events
     },
-    cursor
+    cursor,
+    journalCursor: system.cursor
   };
 }
 

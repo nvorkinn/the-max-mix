@@ -236,7 +236,7 @@ print plain lines.
 ## The health report
 
 The kiosk reports its health to countdown-server (`POST /api/devices/health`, countdown-api's `KioskHealthReport`),
-which alerts the owner when it goes offline, misses or fails its nightly update, or restarts in a loop. The app sends
+whose Kiosks board shows when one goes offline, misses or fails its nightly update, or restarts in a loop. The app sends
 it, with the device secret, a minute after it starts (so after each nightly run, which restarts the kiosk) and every
 15 minutes (`web/src/countdown/health.ts`). This service collects the Pi's part (`health-report.ts`, `GET
 /health/report`, the app's origin only):
@@ -252,8 +252,10 @@ it, with the device secret, a minute after it starts (so after each nightly run,
 - **Events**: this service's warnings and errors (every `console.warn` and `console.error`) and the app's from `POST
 /log`, at most 200, the oldest dropped first (the next report says how many). They stay until the app says
   countdown-server took the report that carried them (`POST /health/report/ack` with its `cursor`), so a report that
-  did not get through loses none. The updater's and the health check's own lines are root's programs, not this
-  service's: what came of them shows in the nightly result and the failed versions.
+  did not get through loses none. The updater's and the health check's lines (`kiosk-update`,
+  `kiosk-update-nightly` and `kiosk-health`, root's programs) are read from the system journal at their priority
+  (`journalctl --priority=warning`) after the journal cursor kept in `~/.local/state/the-max-mix/
+health-journal-cursor`, which moves on once a report that carried them is taken; before the first, the last 2 days.
 
 ## The requests
 
