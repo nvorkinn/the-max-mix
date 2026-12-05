@@ -106,8 +106,20 @@ jobs:
       # .app.json, .app.json.sig), for a Pi that needs only that.
       - name: Publish to the channel
         run: |
-          gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$CHANNEL" -f sha="$SHA" -F force=true > /dev/null 2>&1 \
-            || gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$CHANNEL" -f sha="$SHA" > /dev/null
+          # Only a channel with no tag yet (a new branch's) gets one created. Every error shows in the log, and a
+          # failed move gets one more try, since the 403s seen so far were one-offs.
+          move_tag() {
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$CHANNEL" -f sha="$SHA" -F force=true > /dev/null
+          }
+          if ! gh api "repos/$GH_REPO/git/ref/tags/$CHANNEL" --silent 2> "$RUNNER_TEMP/lookup.err"; then
+            cat "$RUNNER_TEMP/lookup.err" >&2
+            grep -q "HTTP 404" "$RUNNER_TEMP/lookup.err" || exit 1
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/tags/$CHANNEL" -f sha="$SHA" > /dev/null
+          elif ! move_tag; then
+            echo "Moving the $CHANNEL tag failed. Trying again in 30 seconds." >&2
+            sleep 30
+            move_tag
+          fi
           if ! gh release view "$CHANNEL" > /dev/null 2>&1; then
             gh release create "$CHANNEL" --prerelease --latest=false --title "$CHANNEL" \
               --notes "Rolling A/B update bundle for Pis on the $CHANNEL channel (KIOSK_UPDATE_CHANNEL=$CHANNEL)."
