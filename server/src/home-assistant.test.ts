@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { WebSocket } from 'ws';
+import { WebSocket } from 'ws';
 import {
   AccessTokens,
   applyEntityEvent,
@@ -226,15 +226,19 @@ class FakeSocket extends EventEmitter {
   readonly sent: unknown[] = [];
   isClosed = false;
   pings = 0;
+  readyState: number = WebSocket.OPEN;
   send(text: string): void {
     this.sent.push(JSON.parse(text));
   }
   close(): void {
     if (this.isClosed) return;
     this.isClosed = true;
+    this.readyState = WebSocket.CLOSED;
     this.emit('close');
   }
   ping(): void {
+    // As `ws` does.
+    if (this.readyState !== WebSocket.OPEN) throw new Error(`WebSocket is not open: readyState ${this.readyState}`);
     this.pings += 1;
   }
   terminate(): void {
@@ -245,8 +249,9 @@ class FakeSocket extends EventEmitter {
   }
 }
 
-function following() {
+function following(readyState: number = WebSocket.OPEN) {
   const socket = new FakeSocket();
+  socket.readyState = readyState;
   const urls: string[] = [];
   const events: unknown[] = [];
   const ends: FollowEnd[] = [];
@@ -323,6 +328,16 @@ describe('followEntities', () => {
     vi.advanceTimersByTime(PING_MS);
     expect(ends).toEqual([]);
     vi.advanceTimersByTime(PING_MS);
+    expect(socket.isClosed).toBe(true);
+    expect(ends).toEqual(['closed']);
+    vi.useRealTimers();
+  });
+
+  it('drops a connection still connecting at the check, without pinging it', () => {
+    vi.useFakeTimers();
+    const { socket, ends } = following(WebSocket.CONNECTING);
+    expect(() => vi.advanceTimersByTime(PING_MS)).not.toThrow();
+    expect(socket.pings).toBe(0);
     expect(socket.isClosed).toBe(true);
     expect(ends).toEqual(['closed']);
     vi.useRealTimers();
