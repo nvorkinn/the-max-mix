@@ -255,7 +255,7 @@ const SUBSCRIPTION_ID = 1;
 /**
  * How often the connection is checked: a WebSocket ping, which Home Assistant answers. A connection that gave no sign of
  * life between two checks is dropped, so a half-open one (the network lost it without a close, as a router's NAT can)
- * is made again instead of leaving the lights as they were when it went quiet.
+ * is made again instead of leaving the lights as they were when it went quiet. So is one still connecting at a check.
  */
 export const PING_MS = 30_000;
 
@@ -269,7 +269,9 @@ export function followEntities(connect: Connect = url => new WebSocket(url)): Fo
     let isOver = false;
     let isAlive = true;
     const check = setInterval(() => {
-      if (!isAlive) {
+      // A socket that is still connecting a whole check later is as dead as a quiet one; and `ws` throws on a ping
+      // before the socket is open, which inside a timer would take the whole server down.
+      if (!isAlive || socket.readyState !== WebSocket.OPEN) {
         socket.terminate();
         end('closed');
         return;
