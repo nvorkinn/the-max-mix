@@ -814,6 +814,8 @@ interface FeedOptions {
   others?: boolean;
   /** Notices as for a kiosk in New York instead: the MTA's alerts naming a line (countdown-api's StoredMtaAlerts). */
   mtaNetwork?: () => object;
+  /** With mtaNetwork, a kiosk with stops in both cities: London's notices and the Tube's status as well. */
+  london?: boolean;
 }
 
 /**
@@ -829,10 +831,12 @@ export function feedAt(now: Date, options: FeedOptions = {}) {
     metalerts,
     bins,
     others = false,
-    mtaNetwork
+    mtaNetwork,
+    london = false
   } = options;
   const notices = () => {
     if (enturStops) return osloNotices(enturStops(), metalerts, bins);
+    if (mtaNetwork && london) return { ...noticesAt(now, none), entur_stops: [], mta_network: mtaNetwork() };
     if (mtaNetwork) return newYorkNotices(mtaNetwork());
     return others ? otherNoticesAt(now) : { ...noticesAt(now, none), entur_stops: [] };
   };

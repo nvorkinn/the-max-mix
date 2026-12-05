@@ -52,7 +52,9 @@ export interface DashboardProps {
   outlook?: OutlookProps | null;
   /** Every Tube line's status, at the bottom of the rail under the notices; null (or left out) without. */
   lineStatus?: TubeStatusProps | null;
-  /** The incidents on the lines at the kiosk's Norwegian stops, in the Tube status's place; null (or left out) without. */
+  /** Every New York subway line's status, under the Tube's; null (or left out) without. */
+  subwayStatus?: TubeStatusProps | null;
+  /** The incidents on the lines at the kiosk's Norwegian stops, under the status panels; null (or left out) without. */
   incidents?: LineIncidentsProps | null;
   /** A board per stop, in the owner's order: each Tube station and each bus stop has its own. */
   boards: DepartureBoardProps[];
@@ -73,6 +75,7 @@ export default function Dashboard({
   notices,
   outlook = null,
   lineStatus = null,
+  subwayStatus = null,
   incidents = null,
   boards,
   backdrop
@@ -120,6 +123,7 @@ export default function Dashboard({
               <RailPages
                 notices={notices.notices}
                 lineStatus={lineStatus}
+                subwayStatus={subwayStatus}
                 incidents={incidents}
                 days={outlook?.days}
                 time={time}

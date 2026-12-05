@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import mtaLogo from '../../assets/dashboard/mta-logo.svg';
 import roundel from '../../assets/dashboard/tfl-roundel.png';
 import { BULLETS_PER_ROW, groupLines } from '../../dashboard/lineStatus';
@@ -33,13 +34,14 @@ export const LINE_ROW_HEIGHT = 34;
  */
 export default function TubeStatus({ network, lines }: Readonly<TubeStatusProps>) {
   const t = useT();
+  const titleId = useId();
   const subway = network === 'subway';
   return (
     <section
       className={`dashboard-notices ${subway ? 'dashboard-subway-status' : 'dashboard-tube-status'}`}
-      aria-labelledby="dashboard-lines-title"
+      aria-labelledby={titleId}
     >
-      <h2 className="dashboard-eyebrow" id="dashboard-lines-title">
+      <h2 className="dashboard-eyebrow" id={titleId}>
         {subway ? (
           <img className="dashboard-eyebrow-mta" src={mtaLogo} alt="" />
         ) : (

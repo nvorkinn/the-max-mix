@@ -7,7 +7,7 @@ import { SAMPLE, SAMPLE_NOW, sampleDashboard, useSimulatedNow } from '../../dash
 import Dashboard from '../Dashboard';
 import HourlyTrend from './HourlyTrend';
 import Outlook from './Outlook';
-import RailPages, { outlookDays, railPages } from './RailPages';
+import RailPages, { outlookDays, panelHeight, railPages } from './RailPages';
 import TabBar from './TabBar';
 import DepartureBoard from './DepartureBoard';
 import { LAMETRO_LINE_COLOURS, lineMark, MTA_LINE_COLOURS, mtaBullet } from './icons';
@@ -437,26 +437,38 @@ describe('railPages', () => {
   const HEIGHT = 460;
 
   it('stacks the notices over the Tube status on one page when both fit', () => {
-    expect(railPages(3, 4, HEIGHT)).toEqual([{ from: 0, to: 3, status: true }]);
+    expect(railPages(3, [panelHeight(4)], HEIGHT)).toEqual([{ from: 0, to: 3, panels: [0] }]);
   });
 
   it('pages the notices as many as fit, the status under the last page when it fits there', () => {
-    expect(railPages(8, 2, HEIGHT)).toEqual([
-      { from: 0, to: 6, status: false },
-      { from: 6, to: 8, status: true }
+    expect(railPages(8, [panelHeight(2)], HEIGHT)).toEqual([
+      { from: 0, to: 6, panels: [] },
+      { from: 6, to: 8, panels: [0] }
     ]);
   });
 
   it('gives the status a page of its own when the last page has no room for it', () => {
-    expect(railPages(6, 4, HEIGHT)).toEqual([
-      { from: 0, to: 6, status: false },
-      { from: 6, to: 6, status: true }
+    expect(railPages(6, [panelHeight(4)], HEIGHT)).toEqual([
+      { from: 0, to: 6, panels: [] },
+      { from: 6, to: 6, panels: [0] }
     ]);
   });
 
   it('shows the status alone without notices, and the empty notice board without either', () => {
-    expect(railPages(0, 12, HEIGHT)).toEqual([{ from: 0, to: 0, status: true }]);
-    expect(railPages(0, null, HEIGHT)).toEqual([{ from: 0, to: 0, status: false }]);
+    expect(railPages(0, [panelHeight(12)], HEIGHT)).toEqual([{ from: 0, to: 0, panels: [0] }]);
+    expect(railPages(0, [], HEIGHT)).toEqual([{ from: 0, to: 0, panels: [] }]);
+  });
+
+  it("stacks the Tube's and the subway's status, and pages the subway's on when both don't fit under the notices", () => {
+    expect(railPages(1, [panelHeight(3), panelHeight(3)], HEIGHT)).toEqual([{ from: 0, to: 1, panels: [0, 1] }]);
+    expect(railPages(3, [panelHeight(4), panelHeight(5)], HEIGHT)).toEqual([
+      { from: 0, to: 3, panels: [0] },
+      { from: 3, to: 3, panels: [1] }
+    ]);
+    expect(railPages(0, [panelHeight(8), panelHeight(6)], HEIGHT)).toEqual([
+      { from: 0, to: 0, panels: [0] },
+      { from: 0, to: 0, panels: [1] }
+    ]);
   });
 });
 
@@ -465,19 +477,19 @@ describe('outlookDays', () => {
   const HEIGHT = 460;
 
   it('shows every day over the Tube status when they fit', () => {
-    expect(outlookDays(5, 0, 2, HEIGHT)).toBe(5);
+    expect(outlookDays(5, 0, [panelHeight(2)], HEIGHT)).toBe(5);
   });
 
   it('shows the days that fit over a few notices, and none when fewer than three would', () => {
     // Two notices and two status rows leave room for three days.
-    expect(outlookDays(5, 2, 2, HEIGHT)).toBe(3);
-    expect(outlookDays(5, 3, 2, HEIGHT)).toBe(0);
-    expect(outlookDays(5, 0, 12, HEIGHT)).toBe(0);
+    expect(outlookDays(5, 2, [panelHeight(2)], HEIGHT)).toBe(3);
+    expect(outlookDays(5, 3, [panelHeight(2)], HEIGHT)).toBe(0);
+    expect(outlookDays(5, 0, [panelHeight(12)], HEIGHT)).toBe(0);
   });
 
   it('shows none without days or before the rail is measured', () => {
-    expect(outlookDays(0, 0, 2, HEIGHT)).toBe(0);
-    expect(outlookDays(5, 0, 2, 0)).toBe(0);
+    expect(outlookDays(0, 0, [panelHeight(2)], HEIGHT)).toBe(0);
+    expect(outlookDays(5, 0, [panelHeight(2)], 0)).toBe(0);
   });
 });
 
