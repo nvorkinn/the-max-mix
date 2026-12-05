@@ -228,6 +228,11 @@ doubles the wait (up to an hour), so a page that cannot load is not restarted in
 to `POST /log` (at most 30 lines a minute reach the journal). Both are in the journal:
 `journalctl _SYSTEMD_USER_UNIT=kiosk-server.service` (as root), lines starting `app` or `No heartbeat`.
 
+The kiosk's programs (kiosk-server, kiosk-health, kiosk-update) write their warnings and errors, the app's among them,
+at warning and err priority in the journal (`journal.ts` puts journald's `<4>` and `<3>` prefixes on `console.warn`
+and `console.error`), so `journalctl -p warning` and `sudo kiosk-status` find them. Run by hand outside systemd, they
+print plain lines.
+
 ## The requests
 
 | Request                                | What it does                                                                                                 |
@@ -338,6 +343,7 @@ file too. `shared/` holds what the server and the app both import; it is packed 
 | `actions.ts`       | The fixed commands behind the power and screen requests.                |
 | `nmcli.ts`         | Wi-Fi through nmcli: scanning, joining, locating, the error messages.   |
 | `watchdog.ts`      | Restarts Chromium when the app's heartbeats stop.                       |
+| `journal.ts`       | Warnings and errors at their own priority in the journal.               |
 | `speakers.ts`      | Checking speaker lists, the saved choice, and routing to it.            |
 | `pipewire.ts`      | `pw-dump` parsing, the link plan, `pw-link` and `wpctl set-volume`.     |
 

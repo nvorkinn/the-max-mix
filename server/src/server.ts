@@ -311,10 +311,14 @@ export function parseAppLog(value: unknown): AppLog | null {
   };
 }
 
-/** Writes app log entries to the journal (this service's stderr), at most LOGS_PER_MINUTE a minute. */
+/**
+ * Writes app log entries to the journal (this service's stderr), at most LOGS_PER_MINUTE a minute: errors at err and
+ * warnings at warning priority (journal.ts).
+ */
 export function journalLog(
-  write: (line: string) => void = line => {
-    console.error(line);
+  write: (line: string, level: AppLog['level']) => void = (line, level) => {
+    if (level === 'warn') console.warn(line);
+    else console.error(line);
   },
   now = monotonicNow
 ) {
@@ -323,7 +327,7 @@ export function journalLog(
   let dropped = 0;
   return (entry: AppLog): void => {
     if (now() - windowStart >= 60_000) {
-      if (dropped > 0) write(`app: ${dropped} more log lines were dropped`);
+      if (dropped > 0) write(`app: ${dropped} more log lines were dropped`, 'warn');
       windowStart = now();
       written = 0;
       dropped = 0;
@@ -334,7 +338,7 @@ export function journalLog(
     }
     written += 1;
     const from = entry.source ? ` (${entry.source})` : '';
-    write(`app ${entry.level}${from}: ${entry.message}`);
+    write(`app ${entry.level}${from}: ${entry.message}`, entry.level);
   };
 }
 

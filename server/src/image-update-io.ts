@@ -81,6 +81,10 @@ const print = (line: string) => {
   console.log(line);
 };
 
+const warn = (line: string) => {
+  console.warn(line);
+};
+
 export function updateIO(rauc: Rauc, log: (line: string) => void = print): UpdateIO {
   return {
     rauc,
@@ -94,6 +98,7 @@ export function updateIO(rauc: Rauc, log: (line: string) => void = print): Updat
     tryboot,
     isTrialBoot,
     now: () => Date.now(),
-    log
+    log,
+    warn
   };
 }

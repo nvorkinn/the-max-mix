@@ -5,6 +5,7 @@
 import { homedir, hostname, networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { lanAddress } from './address.ts';
+import { useJournalPriorities } from './journal.ts';
 import { OWN_NAME } from './kiosk-name.ts';
 import { Nmcli } from './nmcli.ts';
 import type { ConnectRequest } from './nmcli.ts';
@@ -14,6 +15,7 @@ import { soloistDeviceName } from './soloist.ts';
 import { loadSpeakers, route, saveSpeakers, setSpeakerVolume, withNames } from './speakers.ts';
 import { stopFollowers } from './update.ts';
 
+useJournalPriorities();
 const WATCH_MS = 2000;
 const stateHome = process.env['XDG_STATE_HOME'] || path.join(homedir(), '.local', 'state');
 const stateFile = path.join(stateHome, 'the-max-mix', 'speakers.json');

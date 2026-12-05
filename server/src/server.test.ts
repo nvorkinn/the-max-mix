@@ -945,6 +945,16 @@ describe('journalLog', () => {
     log({ level: 'warn', source: '', message: 'later' });
     expect(lines.slice(30)).toEqual(['app: 5 more log lines were dropped', 'app warn: later']);
   });
+
+  it('writes an app error as an error and an app warning as a warning', () => {
+    const levels: string[] = [];
+    const log = journalLog((line, level) => {
+      levels.push(`${level} ${line}`);
+    });
+    log({ level: 'error', source: 'page', message: 'boom' });
+    log({ level: 'warn', source: '', message: 'slow' });
+    expect(levels).toEqual(['error app error (page): boom', 'warn app warn: slow']);
+  });
 });
 
 describe('the preflight', () => {

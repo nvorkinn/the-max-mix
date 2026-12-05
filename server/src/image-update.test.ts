@@ -68,6 +68,8 @@ function pi(options: { channel?: string; state?: Partial<UpdateState>; trial?: b
     marks: [] as string[],
     ran: [] as string[][],
     log: [] as string[],
+    /** The lines logged at warning priority. */
+    warnings: [] as string[],
     operation: 'idle',
     slots: [
       { name: 'rootfs.0', class: 'rootfs', bootname: 'a', state: 'booted', bundleVersion: null },
@@ -162,6 +164,9 @@ function pi(options: { channel?: string; state?: Partial<UpdateState>; trial?: b
     now: () => world.now,
     log: line => {
       world.log.push(line);
+    },
+    warn: line => {
+      world.warnings.push(line);
     }
   };
   return { io, world };
@@ -304,6 +309,14 @@ describe('run', () => {
     expect(world.ran).toHaveLength(1);
   });
 
+  it('logs a failed nightly install as a warning, and still restarts the kiosk', async () => {
+    const { io, world } = pi();
+    io.rauc.install = () => Promise.reject(new Error('The download broke off.'));
+    await run(io, 'nightly');
+    expect(world.warnings).toEqual(['Could not update: The download broke off.']);
+    expect(world.ran).toEqual([['/usr/bin/systemctl', 'restart', 'kiosk.service']]);
+  });
+
   it('does not install a version that failed here, or while RAUC is busy', async () => {
     const { io, world } = pi({ state: { failed: ['dev+bbb'] } });
     await run(io, 'manual');
@@ -355,6 +368,10 @@ describe('after a boot', () => {
     expect(world.marks).toEqual(['bad booted']);
     expect(world.state).toMatchObject({ pending: null, failed: ['dev+bbb'] });
     expect(world.ran).toEqual([['/usr/bin/systemctl', 'reboot']]);
+    expect(world.warnings).toEqual([
+      'Not healthy: Chromium is not running.',
+      'Going back to the previous version; dev+bbb is not installed again.'
+    ]);
   });
 
   it('counts a tried slot the Pi did not come back on (a hang or a panic) as failed', async () => {
@@ -362,6 +379,9 @@ describe('after a boot', () => {
     await expect(afterBoot(io)).resolves.toBe('normal');
     expect(world.marks).toEqual(['bad other']);
     expect(world.state).toMatchObject({ pending: null, failed: ['dev+bbb'] });
+    expect(world.warnings).toEqual([
+      'dev+bbb did not start properly, so the Pi went back to a. It is not installed again.'
+    ]);
   });
 
   it('gives up on a trial boot it has no note for, such as an install by hand', async () => {
@@ -545,7 +565,10 @@ describe('a release that changed only the app', () => {
     expect(world.apps).toMatchObject({ inUse: null, previous: null, isTrial: false });
     expect(world.ran.slice(1)).toEqual([...RESTARTS, ...RESTARTS]);
     expect(world.state).toMatchObject({ pending: null, failed: ['dev+bbb'] });
-    expect(world.log).toContain('Not healthy: The app has sent no heartbeat.');
+    expect(world.warnings).toEqual([
+      'Not healthy: The app has sent no heartbeat.',
+      'Going back to the previous version; dev+bbb is not installed again.'
+    ]);
     await expect(check(io)).resolves.toMatchObject({ result: 'failed', current: 'dev+aaa' });
   });
 
@@ -562,7 +585,7 @@ describe('a release that changed only the app', () => {
     await update(io);
     expect(world.apps).toMatchObject({ inUse: null, isTrial: false });
     expect(world.state).toMatchObject({ pending: null, failed: ['dev+bbb'] });
-    expect(world.log).toContain('Not healthy: kiosk.service failed to start.');
+    expect(world.warnings).toContain('Not healthy: kiosk.service failed to start.');
   });
 
   it('changes a stable Pi over to its app at once', async () => {
@@ -619,6 +642,7 @@ describe('a release that changed only the app', () => {
     expect(world.apps.isTrial).toBe(false);
     expect(world.state).toMatchObject({ pending: null, failed: ['dev+bbb'] });
     expect(world.marks).toEqual([]);
+    expect(world.warnings).toEqual(['dev+bbb was still being tried when the Pi went down. It is not installed again.']);
   });
 
   it('leaves a waiting app alone at a boot, and drops one put over another slot', async () => {
