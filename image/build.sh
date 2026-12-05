@@ -161,7 +161,7 @@ base() {
   {
     echo "pios $sha"
     # shellcheck disable=SC2016 # dpkg-query's own field names, not the shell's
-    in_root "$root" dpkg-query --show --showformat='${Package} ${Version} ${Architecture}\n' | LC_ALL=C sort
+    in_root "$root" dpkg-query -W -f '${Package} ${Version} ${Architecture}\n' | LC_ALL=C sort
   } > "$out/base.id"
   unbind_system
   mv -f "$work/resolv.conf" "$root/etc/resolv.conf"
