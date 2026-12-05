@@ -80,8 +80,7 @@ import PodcastsView from './PodcastsView';
 import PanelNav from './PanelNav';
 import SettingsPanel from './SettingsPanel';
 import type { SettingsSection } from './SettingsPanel';
-import UpdateConsole from './UpdateConsole';
-import UpdatePrompt from './UpdatePrompt';
+import RestartCountdown from './RestartCountdown';
 import SpeakersView from './SpeakersView';
 import MusicPicker from './MusicPicker';
 import DebugConsole from './DebugConsole';
@@ -418,13 +417,6 @@ export default function TabletView() {
     quiet,
     backlit: hasBacklight
   });
-  // Waking the screen checks the update channel again for a newer version: someone is back, and hours may have passed.
-  const checkForUpdate = kioskUpdate.checkNow;
-  const wasAsleepRef = useRef(false);
-  useEffect(() => {
-    if (wasAsleepRef.current && !sleep.asleep) checkForUpdate();
-    wasAsleepRef.current = sleep.asleep;
-  }, [sleep.asleep, checkForUpdate]);
   // A sleeping screen has no one watching it, so Spotify is asked about it less often (see ASLEEP_POLL_MS).
   // While a Sonos plays, Spotify is only watched in case it starts playing somewhere else, so it is asked less often too.
   const setSonosSlowPolling = sonos.setSlowPolling;
@@ -1042,18 +1034,9 @@ export default function TabletView() {
           ]}
         />
 
-        {/* A newer version is asked about once, with the screen awake and no music picker or debug dialog open. The Settings
-          tab checks again each time it comes up, so the question can show over it; starting the update hands over to the
-          console. */}
-        {kioskUpdate.prompting &&
-          kioskUpdate.newer &&
-          !sleep.asleep &&
-          !sleep.dimmed &&
-          !isMusicOpen &&
-          !isDebugOpen && (
-            <UpdatePrompt newer={kioskUpdate.newer} onUpdate={kioskUpdate.start} onLater={kioskUpdate.dismissPrompt} />
-          )}
-        <UpdateConsole update={kioskUpdate} />
+        {/* The restart into an update installed in the background (the nightly one, or one started in Settings): it counts
+          down over whatever shows, the sleep screen too, so the night's update starts with no one there. */}
+        {kioskUpdate.countdown && <RestartCountdown onRestart={kioskUpdate.restartNow} onNotNow={kioskUpdate.notNow} />}
 
         <VoiceActivity activity={voice} />
 

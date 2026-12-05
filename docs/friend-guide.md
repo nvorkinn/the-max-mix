@@ -59,8 +59,9 @@ and the songs appear in the queue after a moment.
   kiosk** (tap twice to confirm).
 - **The screen is stuck or blank:** it usually recovers by itself within a few minutes. If not, Settings, **Reboot Pi**,
   or unplug it for ten seconds.
-- **Updates:** they install by themselves and the screen restarts as soon as one is in. To get one now, Settings,
-  **Update now**. Don't unplug it while an update is running.
+- **Updates:** they install by themselves at night, then the screen counts down 20 seconds and restarts. Tap **Not now**
+  to leave it for the next night. To get one now, Settings, About, **Check for updates**. Don't unplug it while an
+  update is installing.
 - **Spotify says you can't use it:** check that your account is Premium, then tell Nikolai, who may need to add your
   account to the app.
 

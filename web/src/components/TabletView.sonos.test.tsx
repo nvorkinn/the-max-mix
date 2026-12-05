@@ -30,12 +30,11 @@ vi.mock('../hooks/useSpotifyPlayer', () => ({ useSpotifyPlayer: () => state.play
 vi.mock('../hooks/useSonosPlayer', () => ({ useSonosPlayer: () => state.sonos }));
 vi.mock('../sonos/kiosk', () => ({ playOnSonosRoom, getKioskSonosLeader: () => 'Kitchen' }));
 vi.mock('../utils/kiosk', () => ({ isKiosk: () => true, currentWifi: () => Promise.resolve(undefined) }));
-vi.mock('../hooks/useKioskUpdate', () => ({ useKioskUpdate: () => ({ prompting: false }) }));
+vi.mock('../hooks/useKioskUpdate', () => ({ useKioskUpdate: () => ({ countdown: false }) }));
 vi.mock('../utils/colorExtractor', () => ({ extractArtColours: vi.fn().mockResolvedValue(null) }));
 vi.mock('./AlbumArtPlayer', () => ({ default: () => null }));
 vi.mock('./LyricsPanel', () => ({ default: () => null }));
 vi.mock('./SettingsPanel', () => ({ default: () => null }));
-vi.mock('./UpdateConsole', () => ({ default: () => null }));
 vi.mock('../speakers/useSpeakerSelection', () => ({
   useSpeakerSelection: (options: SelectionOptions) => {
     props.selection = options;

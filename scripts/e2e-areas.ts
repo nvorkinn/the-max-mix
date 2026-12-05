@@ -127,7 +127,7 @@ export const AREAS: Area[] = [
     tag: 'update',
     title: 'Software update',
     sources: [
-      /^web\/src\/components\/Update(Prompt|Console)/,
+      /^web\/src\/components\/RestartCountdown/,
       /^web\/src\/hooks\/useKioskUpdate/,
       /^web\/src\/utils\/kiosk(Service)?\.ts$/,
       /^server\/src\/update/

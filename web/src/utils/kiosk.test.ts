@@ -1,6 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { getPlaybackMode } from '../spotify/settings';
-import { currentWifi, factoryReset, isKiosk, isRelease, piVersion, rebootPi, restartKiosk } from './kiosk';
+import {
+  currentWifi,
+  factoryReset,
+  getDismissedOffer,
+  isKiosk,
+  isRelease,
+  piVersion,
+  rebootPi,
+  restartKiosk,
+  setDismissedOffer
+} from './kiosk';
 
 // eslint-disable-next-line sonarjs/no-hardcoded-ip -- a made-up address of the Pi on a home network
 const PI_ADDRESS = '192.168.1.42';
@@ -113,6 +123,18 @@ describe('piVersion', () => {
   it('ignores the parameters without ?kiosk=1', () => {
     visit('?pi_ref=v1.12.0&pi_commit=5a39e9a');
     expect(piVersion()).toBeNull();
+  });
+});
+
+describe('the dismissed restart offer', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('is remembered by when the offer was made', () => {
+    expect(getDismissedOffer()).toBeNull();
+    setDismissedOffer(1_700_000_000_000);
+    expect(getDismissedOffer()).toBe(1_700_000_000_000);
+    localStorage.setItem('maxmix.updateOfferDismissed', 'soon');
+    expect(getDismissedOffer()).toBeNull();
   });
 });
 

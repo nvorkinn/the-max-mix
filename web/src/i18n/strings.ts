@@ -453,22 +453,15 @@ export const STRINGS = {
     en: 'The Pi did not say which version it runs.',
     nb: 'Pi-en sa ikke hvilken versjon den kjører.'
   },
-  'about.checking': {
-    en: 'Checking for a newer {what}…',
-    nb: '{what, select, release {Ser etter en nyere utgivelse …} other {Ser etter en nyere {what} …}}'
-  },
-  'about.check_failed': {
-    en: 'Could not check for a newer {what}.',
-    nb: '{what, select, release {Kunne ikke se etter en nyere utgivelse.} other {Kunne ikke se etter en nyere {what}.}}'
-  },
   'about.up_to_date': { en: 'Up to date.', nb: 'Oppdatert.' },
-  'about.install': { en: 'Install', nb: 'Installer' },
-  'about.installed': { en: '{version} is installed.', nb: '{version} er installert.' },
+  'about.installed': {
+    en: '{version} is installed. It starts tonight.',
+    nb: '{version} er installert. Den tas i bruk i natt.'
+  },
   'about.failed': {
     en: '{version} did not start on this Pi, so it is not installed.',
     nb: '{version} startet ikke på denne Pi-en, så den blir ikke installert.'
   },
-  'about.up_to_date_at': { en: 'Up to date as of {time}.', nb: 'Oppdatert per {time}.' },
   'about.check': { en: 'Check for updates', nb: 'Se etter oppdateringer' },
   'about.restart': { en: 'Restart kiosk', nb: 'Start kiosken på nytt' },
   'about.restart_confirm': { en: 'Tap again to restart', nb: 'Trykk igjen for å starte på nytt' },
@@ -658,23 +651,20 @@ export const STRINGS = {
   'pair.awesome': { en: 'Awesome!', nb: 'Supert!' },
 
   // Updating the Pi, the sleep screen and adding the screen to countdown-server.
-  'update.available': { en: 'Update available', nb: 'Oppdatering tilgjengelig' },
-  'update.prompt': {
-    en: 'Updating takes a few minutes, and the tablet restarts by itself if anything changed. If you wait, the Pi picks it up on its own and applies it at 04:30.',
-    nb: 'Oppdateringen tar noen minutter, og nettbrettet starter på nytt av seg selv hvis noe er endret. Hvis du venter, henter Pi-en den selv og tar den i bruk kl. 04:30.'
-  },
-  'update.now': { en: 'Update now', nb: 'Oppdater nå' },
+  'update.restarting': { en: 'Restarting to update', nb: 'Starter på nytt for å oppdatere' },
   'update.later': { en: 'Not now', nb: 'Ikke nå' },
-  'update.title': { en: 'Updating the Pi', nb: 'Oppdaterer Pi-en' },
-  'update.close': { en: 'Close update console', nb: 'Lukk oppdateringskonsollen' },
-  'update.updating': { en: 'Updating… this can take a few minutes.', nb: 'Oppdaterer … dette kan ta noen minutter.' },
+  'update.checking': { en: 'Checking for updates…', nb: 'Ser etter oppdateringer …' },
+  'update.installing': { en: 'Installing an update…', nb: 'Installerer en oppdatering …' },
+  'update.installing_version': { en: 'Installing {version}…', nb: 'Installerer {version} …' },
   'update.percent': { en: '{percent}% installed', nb: '{percent} % installert' },
+  'update.percent_short': { en: '{percent}%', nb: '{percent} %' },
   'update.working': { en: 'Still installing', nb: 'Installerer fortsatt' },
-  'update.output': { en: 'Update output', nb: 'Utdata fra oppdateringen' },
-  'update.starting': { en: 'Starting the update…', nb: 'Starter oppdateringen …' },
-  'update.leave_on': {
-    en: 'The tablet restarts by itself when the update needs it. Please leave it on.',
-    nb: 'Nettbrettet starter på nytt av seg selv når oppdateringen krever det. La det stå på.'
+  'update.failed': { en: 'The update failed.', nb: 'Oppdateringen mislyktes.' },
+  'update.lost': { en: 'Lost the connection to the kiosk.', nb: 'Mistet forbindelsen til kiosken.' },
+  'update.unanswered': { en: 'The kiosk service is not answering.', nb: 'Kiosktjenesten svarer ikke.' },
+  'update.gave_up': {
+    en: 'Stopped waiting for the update. It may still be running.',
+    nb: 'Sluttet å vente på oppdateringen. Den kan fortsatt pågå.'
   },
   'sleep.dimmed': { en: 'Dimmed screen', nb: 'Dempet skjerm' },
   'sleep.asleep': { en: 'Sleep screen', nb: 'Hvileskjerm' },

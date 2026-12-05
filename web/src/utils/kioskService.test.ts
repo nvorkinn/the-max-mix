@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeWebSocket, latestFakeSocket, resetFakeSockets } from '../test/fakeWebSocket';
-import { checkImageUpdate, openUpdateStream, parseImageCheck, parseUpdateEvent } from './kioskService';
+import { fetchUpdateStatus, openUpdateStream, parseUpdateEvent, parseUpdateStatus } from './kioskService';
 
 describe('parseUpdateEvent', () => {
   it('reads the frames the kiosk sends', () => {
@@ -28,6 +28,7 @@ describe('parseUpdateEvent', () => {
       '{"type":"log"}',
       '{"type":"log","line":3}',
       '{"type":"status","state":"sleeping"}',
+      '{"type":"status","state":"restarting"}',
       '{"type":"other","line":"x"}',
       new ArrayBuffer(2)
     ]) {
@@ -53,10 +54,10 @@ describe('openUpdateStream', () => {
     socket.open();
     socket.receive({ type: 'log', line: 'one' });
     socket.receive('garbage');
-    socket.receive({ type: 'status', state: 'restarting' });
+    socket.receive({ type: 'status', state: 'done' });
     socket.end();
     expect(h.onOpen).toHaveBeenCalledOnce();
-    expect(h.onEvent.mock.calls).toEqual([[{ type: 'log', line: 'one' }], [{ type: 'status', state: 'restarting' }]]);
+    expect(h.onEvent.mock.calls).toEqual([[{ type: 'log', line: 'one' }], [{ type: 'status', state: 'done' }]]);
     expect(h.onClose).toHaveBeenCalledOnce();
   });
 
@@ -75,21 +76,29 @@ describe('openUpdateStream', () => {
   });
 });
 
-describe('checkImageUpdate', () => {
+describe('fetchUpdateStatus', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('reads what an image Pi’s channel has', async () => {
-    const body = { channel: 'dev', current: 'dev+a', installed: '', busy: false, result: 'available', latest: 'dev+b' };
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => Promise.resolve(Response.json(body)))
-    );
-    await expect(checkImageUpdate()).resolves.toEqual({
+  it('reads where the Pi’s software stands', async () => {
+    const body = {
+      channel: 'dev',
       current: 'dev+a',
-      installed: null,
-      result: 'available',
-      latest: 'dev+b'
+      installed: 'dev+b',
+      failed: '',
+      busy: false,
+      offeredAt: 1_700_000_000_000
+    };
+    const fetch = vi.fn(() => Promise.resolve(Response.json(body)));
+    vi.stubGlobal('fetch', fetch);
+    await expect(fetchUpdateStatus()).resolves.toEqual({
+      channel: 'dev',
+      current: 'dev+a',
+      installed: 'dev+b',
+      failed: null,
+      busy: false,
+      offeredAt: 1_700_000_000_000
     });
+    expect(fetch).toHaveBeenCalledWith('http://127.0.0.1:7341/update/status', { signal: null });
   });
 
   it('is null when the service refuses or does not answer, and for anything else', async () => {
@@ -97,13 +106,14 @@ describe('checkImageUpdate', () => {
       'fetch',
       vi.fn(() => Promise.resolve(new Response(null, { status: 404 })))
     );
-    await expect(checkImageUpdate()).resolves.toBeNull();
+    await expect(fetchUpdateStatus()).resolves.toBeNull();
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.reject(new TypeError('Failed to fetch')))
     );
-    await expect(checkImageUpdate()).resolves.toBeNull();
-    expect(parseImageCheck({ result: 'maybe' })).toBeNull();
-    expect(parseImageCheck(null)).toBeNull();
+    await expect(fetchUpdateStatus()).resolves.toBeNull();
+    expect(parseUpdateStatus({ current: 'v1+a' })).toBeNull();
+    expect(parseUpdateStatus(null)).toBeNull();
+    expect(parseUpdateStatus({ busy: true, offeredAt: 'soon' })).toMatchObject({ busy: true, offeredAt: null });
   });
 });
