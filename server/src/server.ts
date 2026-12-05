@@ -78,6 +78,12 @@
 //   GET  /update/status     what the Pi runs and has installed, with no look at the channel (image-update.ts status):
 //                           {"channel", "current", "installed", "failed", "busy", "offeredAt"}
 //   GET  /health            {"heartbeatAgeMs"}: how long ago the app last sent a heartbeat, or null; for kiosk-health
+//   GET  /health/report     the Pi's part of the kiosk's health report (health-report.ts; countdown-api's
+//                           KioskHealthReport but for connections.spotify, which the app adds), and the events' "cursor":
+//                           {"report": {"versions", "nightly", "restarts", "connections", "uptime_s",
+//                           "memory_available_bytes", "memory_total_bytes", "data_free_bytes", "events"}, "cursor"}
+//                           (the app's origin only)
+//   POST /health/report/ack {"cursor"}   countdown-server took the report read with that cursor: its events go (204)
 //   WS   /soloist           Spotify Soloist's events, and the app's commands to it (soloist-socket.ts)
 //   WS   /voice             what the voice assistant is doing: {"type": "voice", "state", "heard", "reply"}, on
 //                           connecting and after every change (voice-socket.ts, shared/src/voice.ts)
@@ -116,12 +122,14 @@ import { Camera } from './camera.ts';
 import type { CameraMode, Viewer } from './camera.ts';
 import { handoverFile, MAX_HANDOVER, parseHandover } from './handover.ts';
 import type { HandoverStore } from './handover.ts';
+import { piSources, readHealthReport } from './health-report.ts';
+import type { EventBuffer, PiHealthReport } from './health-report.ts';
 import { callService, followEntities, sessionFile } from './home-assistant.ts';
 import { isLoopback, listenForHotspot } from './hotspot-portal.ts';
 import { Hotspot, HotspotError } from './hotspot.ts';
 import type { HotspotInfo, HotspotStatus } from './hotspot.ts';
 import { readText, updateIO } from './image-update-io.ts';
-import { readState, status as updateStatus } from './image-update.ts';
+import { history as updateHistory, readState, status as updateStatus } from './image-update.ts';
 import type { UpdateStatus } from './image-update.ts';
 import { KIOSK_LABEL } from './kiosk-name.ts';
 import { Lights, SIGN_IN_MS, validConfigRequest, validSetRequest } from './lights.ts';
@@ -209,6 +217,11 @@ export interface Deps {
   heartbeatAge: () => number | null;
   /** The updater (image-update.ts). */
   updates: { status: () => Promise<UpdateStatus> };
+  /** The Pi's part of the health report and its events' cursor, and dropping the events up to a cursor (health-report.ts). */
+  healthReport: {
+    read: () => Promise<{ report: PiHealthReport; cursor: number }>;
+    ack: (cursor: number) => void;
+  };
   log: (entry: AppLog) => void;
   wifi: Wifi;
   /** The app's saved data on its way from the hosted app to the local copy (handover.ts). */
@@ -380,6 +393,14 @@ async function wasAccepted(url: string, request: IncomingMessage, deps: Deps): P
 }
 
 /** Sets one output's volume from the body of POST /audio/volume; the status to answer with. */
+/** POST /health/report/ack: drops the events up to the cursor; the status to answer with. */
+async function ackStatus(request: IncomingMessage, deps: Deps): Promise<number> {
+  const cursor = (JSON.parse(await readBody(request)) as { cursor?: unknown } | null)?.cursor;
+  if (typeof cursor !== 'number' || !Number.isSafeInteger(cursor) || cursor < 0) return 400;
+  deps.healthReport.ack(cursor);
+  return 204;
+}
+
 /** POST /bluetooth/presence: starts or stops listening for the saved phones; the status to answer with. */
 async function presenceStatus(request: IncomingMessage, deps: Deps): Promise<number> {
   const body = JSON.parse(await readBody(request)) as { watch?: unknown } | null;
@@ -671,6 +692,10 @@ async function post(request: IncomingMessage, response: ServerResponse, deps: De
   switch (url) {
     case '/heartbeat': {
       deps.heartbeat();
+      break;
+    }
+    case '/health/report/ack': {
+      status = await ackStatus(request, deps);
       break;
     }
     case '/log':
@@ -1035,6 +1060,12 @@ function appOnlyGet(
 ): (() => Promise<void>) | null {
   if (url === '/bluetooth/devices') return () => sendDevices(response, () => deps.bluetooth.list());
   if (url === '/bluetooth/monitor') return () => sendMonitor(response, deps);
+  // The Pi's versions, state and logged lines are for the app to report, not for any page that asks.
+  if (url === '/health/report') {
+    return async () => {
+      sendJson(response, 200, await deps.healthReport.read());
+    };
+  }
   // Following the speakers opens a listening port on the home network, so only the app may ask.
   if (url === '/sonos/events') {
     return () => {
@@ -1141,6 +1172,12 @@ export function serveSpeakers(
     kioskName?: string | undefined;
     /** Where the sign-in to Home Assistant is kept (home-assistant.ts). */
     lightsSessionFile: string;
+    /**
+     * The warnings and errors kept for the health report (health-report.ts), and the journal's console.warn and
+     * console.error as they were before recordConsole, for the app's lines, which go into the buffer with no unit.
+     */
+    events: EventBuffer;
+    journal: Pick<Console, 'warn' | 'error'>;
   },
   update?: Update
 ): Server {
@@ -1223,7 +1260,23 @@ export function serveSpeakers(
     heartbeat,
     heartbeatAge: () => (lastBeat === null ? null : monotonicNow() - lastBeat),
     updates,
-    log: journalLog(),
+    log: journalLog((line, level) => {
+      deps.journal[level](line);
+      deps.events.add(level, line);
+    }),
+    healthReport: {
+      read: () =>
+        readHealthReport({
+          ...piSources(),
+          history: () => updateHistory({ readText }),
+          watchdogRestarts: () => watchdog.fired,
+          lights: () => lights.status().state,
+          events: deps.events
+        }),
+      ack: cursor => {
+        deps.events.ack(cursor);
+      }
+    },
     app: appFiles(deps.appFolder, deps.kioskName),
     handover: handoverFile(deps.handoverFile),
     lyrics: lyricsLookup(),

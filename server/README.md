@@ -233,6 +233,28 @@ at warning and err priority in the journal (`journal.ts` puts journald's `<4>` a
 and `console.error`), so `journalctl -p warning` and `sudo kiosk-status` find them. Run by hand outside systemd, they
 print plain lines.
 
+## The health report
+
+The kiosk reports its health to countdown-server (`POST /api/devices/health`, countdown-api's `KioskHealthReport`),
+which alerts the owner when it goes offline, misses or fails its nightly update, or restarts in a loop. The app sends
+it, with the device secret, a minute after it starts (so after each nightly run, which restarts the kiosk) and every
+15 minutes (`web/src/countdown/health.ts`). This service collects the Pi's part (`health-report.ts`, `GET
+/health/report`, the app's origin only):
+
+- **Versions**: the running one, the one waiting for a restart, the channel's version at the last check and the ones
+  that failed here (`state.json`).
+- **Nightly**: when the last 04:30 run finished and what came of it (`up_to_date`, `installed`, `offered`, `failed`, or
+  `rolled_back` once the version it installed was taken back), which `kiosk-update run --nightly` notes in
+  `state.json`.
+- **Restarts**: this service's systemd `NRestarts`, and how often the watchdog stopped Chromium since it started.
+- **Connections**: Home Assistant (the lights' state); the app adds Spotify's.
+- **Machine**: uptime, `MemAvailable` and `MemTotal` from `/proc/meminfo`, and the space free on `/data`.
+- **Events**: this service's warnings and errors (every `console.warn` and `console.error`) and the app's from `POST
+/log`, at most 200, the oldest dropped first (the next report says how many). They stay until the app says
+  countdown-server took the report that carried them (`POST /health/report/ack` with its `cursor`), so a report that
+  did not get through loses none. The updater's and the health check's own lines are root's programs, not this
+  service's: what came of them shows in the nightly result and the failed versions.
+
 ## The requests
 
 | Request                                | What it does                                                                                                 |
@@ -246,6 +268,8 @@ print plain lines.
 | `POST /display/brightness`             | Sets the backlight to `{"percent": 1-100, "fade"?: true}` (404: the screen has none)                         |
 | `POST /heartbeat`                      | The app is alive (the watchdog, below)                                                                       |
 | `POST /log`                            | An app error, written to the journal                                                                         |
+| `GET /health/report`                   | The Pi's part of the health report and its events' `cursor` (the app's origin only)                          |
+| `POST /health/report/ack`              | `{"cursor"}`: the report read with it was taken, so its events go                                            |
 | `GET /lyrics?title=&artist=&duration=` | Lyrics: `{"source"}` with `"lrc"`, `"plain"` or `"instrumental"` (404, 502)                                  |
 | `GET /bluetooth/devices`               | `{"devices": [{"address", "name", "paired", "connected"}]}`                                                  |
 | `POST /bluetooth/scan`                 | Looks for speakers for 8 seconds; the same answer                                                            |
@@ -344,6 +368,7 @@ file too. `shared/` holds what the server and the app both import; it is packed 
 | `nmcli.ts`         | Wi-Fi through nmcli: scanning, joining, locating, the error messages.   |
 | `watchdog.ts`      | Restarts Chromium when the app's heartbeats stop.                       |
 | `journal.ts`       | Warnings and errors at their own priority in the journal.               |
+| `health-report.ts` | The Pi's part of the health report, and the buffer of its events.       |
 | `speakers.ts`      | Checking speaker lists, the saved choice, and routing to it.            |
 | `pipewire.ts`      | `pw-dump` parsing, the link plan, `pw-link` and `wpctl set-volume`.     |
 

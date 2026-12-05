@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BRAND_LABEL } from './brand';
 import App from './App';
+import { startHealthReports } from './countdown/health';
 import { needsSetup } from './countdown/registration';
 import { startSoloistPerson } from './countdown/soloist';
 import { captureBrowserErrors } from './utils/debugLog';
@@ -27,6 +28,8 @@ if (isKiosk()) {
   startHandover();
   // The Pi runs Spotify Soloist for whoever is active, with their own key from countdown-server (countdown/soloist.ts).
   startSoloistPerson();
+  // The Pi's health goes to countdown-server, which alerts the owner when something is wrong (countdown/health.ts).
+  startHealthReports();
 }
 
 /** Starts the app, or the first-time setup wizard on a kiosk that hasn't been through it. */
