@@ -267,7 +267,10 @@ describe('run', () => {
       'Installed dev+bbb. It starts with the next restart.',
       'Offered the restart into dev+bbb.'
     ]);
-    expect(world.state).toMatchObject({ pending: { version: 'dev+bbb', slot: 'b', tried: false }, offeredAt: world.now });
+    expect(world.state).toMatchObject({
+      pending: { version: 'dev+bbb', slot: 'b', tried: false },
+      offeredAt: world.now
+    });
     expect(world.ran).toEqual([]);
     await expect(status(io)).resolves.toMatchObject({ installed: 'dev+bbb', offeredAt: world.now });
   });

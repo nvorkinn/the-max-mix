@@ -756,7 +756,6 @@ const sendJson = (response: ServerResponse, status: number, body: unknown): void
   response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
 };
 
-
 /** The version an image Pi installed and has not tried yet, which waits for a restart. */
 async function installedUpdate(): Promise<string | null> {
   const { pending } = await readState({ readText });
