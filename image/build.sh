@@ -5,7 +5,8 @@
 #
 #   build.sh upstream                     prints Raspberry Pi OS Lite (arm64) from Imager's official list, as JSON
 #   build.sh base <upstream.json> <out>   Pi OS Lite plus image/packages.txt -> <out>/base.tar.zst (cached by CI: it
-#                                         changes only with packages.txt, the apt archives, Pi OS or the weekly refresh)
+#                                         changes only with packages.txt, the apt archives, Pi OS or the weekly refresh),
+#                                         and <out>/base.id, which names what it holds: Pi OS and each package's version
 #   build.sh voice-assistant <out>        Linux Voice Assistant, as image/voice-assistant pins it, with its Python packages
 #                                         for the Pi -> <out> (an artefact: wheels only, so any machine can make it)
 #   build.sh bundle <base.tar.zst> <artefacts> <ref> <out>
@@ -154,11 +155,18 @@ base() {
     in_root "$root" apt-get purge --yes --auto-remove "${purge[@]}"
   fi
   in_root "$root" apt-get clean
+  mkdir -p "$out"
+  # The tarball's bytes differ with every rebuild (file times, logs, apt's state), so the OS fingerprint is taken from
+  # this instead: a rebuild that installs the same versions leaves a Pi with nothing to install but the app.
+  {
+    echo "pios $sha"
+    # shellcheck disable=SC2016 # dpkg-query's own field names, not the shell's
+    in_root "$root" dpkg-query -W -f '${Package} ${Version} ${Architecture}\n' | LC_ALL=C sort
+  } > "$out/base.id"
   unbind_system
   mv -f "$work/resolv.conf" "$root/etc/resolv.conf"
   rm -rf "$root/var/lib/apt/lists/"*
 
-  mkdir -p "$out"
   step "Packing the base layer"
   tar --create --numeric-owner --xattrs --acls --directory "$root" . | zstd --quiet --threads=0 -3 > "$out/base.tar.zst"
   step "Base layer: $(mib "$out/base.tar.zst")"
@@ -342,13 +350,13 @@ vfat_image() {
   MTOOLS_SKIP_CHECK=1 mcopy -s -m -i "$file" "$dir"/* ::/
 }
 
-# Names everything in a bundle but the app (/opt/the-max-mix) and release.env: the base layer and what the build reads
-# from image/. Two builds with the same answer differ only in the app, and a Pi that runs one can take the other's app
-# alone (server/src/image-update.ts).
+# Names everything in a bundle but the app (/opt/the-max-mix) and release.env: the base layer (its base.id, beside the
+# tarball) and what the build reads from image/. Two builds with the same answer differ only in the app, and a Pi that
+# runs one can take the other's app alone (server/src/image-update.ts).
 os_fingerprint() {
   local base_tar=$1
   {
-    sha256sum < "$base_tar"
+    cat "$(dirname "$base_tar")/base.id"
     git -c safe.directory="$repo" -C "$repo" ls-tree -r HEAD -- image
   } | sha256sum | cut -d' ' -f1
 }
