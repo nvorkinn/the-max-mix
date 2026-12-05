@@ -280,27 +280,15 @@ export async function status(io: Pick<UpdateIO, 'readText' | 'rauc'>): Promise<U
   };
 }
 
-/** The versions and the last nightly run, as the kiosk's health report has them (health-report.ts); no RAUC needed. */
+/** The running version and the last nightly run, for the kiosk's health report (health-report.ts); no RAUC needed. */
 export interface UpdateHistory {
   /** The running version, or null when the Pi does not say. */
   running: string | null;
-  installed: string | null;
-  /** The channel's version at the last check that read a new bundle, or null before any. */
-  latest: string | null;
-  /** The versions that failed here, oldest first. */
-  failed: string[];
   nightly: NightlyRun | null;
 }
 
 export async function history(io: Pick<UpdateIO, 'readText'>): Promise<UpdateHistory> {
-  const state = await readState(io);
-  return {
-    running: await bootedVersion(io),
-    installed: state.pending && !state.pending.tried ? state.pending.version : null,
-    latest: state.seen?.version ?? null,
-    failed: state.failed,
-    nightly: state.nightly
-  };
+  return { running: await bootedVersion(io), nightly: (await readState(io)).nightly };
 }
 
 /**

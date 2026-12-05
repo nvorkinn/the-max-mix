@@ -235,25 +235,20 @@ print plain lines.
 
 ## The health report
 
-The kiosk reports its health to countdown-server (`POST /api/devices/health`, countdown-api's `KioskHealthReport`),
-which alerts the owner when it goes offline, misses or fails its nightly update, or restarts in a loop. The app sends
-it, with the device secret, a minute after it starts (so after each nightly run, which restarts the kiosk) and every
-15 minutes (`web/src/countdown/health.ts`). This service collects the Pi's part (`health-report.ts`, `GET
+The kiosk pings countdown-server (`POST /api/devices/health`, countdown-api's `KioskHealthReport`) so it shows when
+the kiosk was last seen, and sends a failed nightly update's logs, which the server forwards to VictoriaLogs. The app
+sends the report, with the device secret, a minute after it starts (so after each nightly run, which restarts the
+kiosk) and every 15 minutes (`web/src/countdown/health.ts`). This service makes it (`health-report.ts`, `GET
 /health/report`, the app's origin only):
 
-- **Versions**: the running one, the one waiting for a restart, the channel's version at the last check and the ones
-  that failed here (`state.json`).
-- **Nightly**: when the last 04:30 run finished and what came of it (`up_to_date`, `installed`, `offered`, `failed`, or
-  `rolled_back` once the version it installed was taken back), which `kiosk-update run --nightly` notes in
-  `state.json`.
-- **Restarts**: this service's systemd `NRestarts`, and how often the watchdog stopped Chromium since it started.
-- **Connections**: Home Assistant (the lights' state); the app adds Spotify's.
-- **Machine**: uptime, `MemAvailable` and `MemTotal` from `/proc/meminfo`, and the space free on `/data`.
-- **Events**: this service's warnings and errors (every `console.warn` and `console.error`) and the app's from `POST
-/log`, at most 200, the oldest dropped first (the next report says how many). They stay until the app says
-  countdown-server took the report that carried them (`POST /health/report/ack` with its `cursor`), so a report that
-  did not get through loses none. The updater's and the health check's own lines are root's programs, not this
-  service's: what came of them shows in the nightly result and the failed versions.
+- **`version`**: the version running.
+- **`update_failure`**: set when the last nightly run, which `kiosk-update run --nightly` notes in `state.json`,
+  `failed` or was `rolled_back` and no report has carried it yet: when, the version that failed, and the journal
+  lines of `kiosk-update.service`, `kiosk-update-nightly.service` and `kiosk-health.service` from half an hour before
+  it to two minutes after, at every priority, the newest 500 (`journalctl --output=json`; the kiosk user is in
+  `systemd-journal`). Once countdown-server has taken it, the app says so (`POST /health/report/ack` with its `at`),
+  and that time is kept in `~/.local/state/the-max-mix/health-reported`, so it goes once, across restarts too.
+  Otherwise `null`, and the report is just a ping.
 
 ## The requests
 
@@ -268,8 +263,8 @@ it, with the device secret, a minute after it starts (so after each nightly run,
 | `POST /display/brightness`             | Sets the backlight to `{"percent": 1-100, "fade"?: true}` (404: the screen has none)                         |
 | `POST /heartbeat`                      | The app is alive (the watchdog, below)                                                                       |
 | `POST /log`                            | An app error, written to the journal                                                                         |
-| `GET /health/report`                   | The Pi's part of the health report and its events' `cursor` (the app's origin only)                          |
-| `POST /health/report/ack`              | `{"cursor"}`: the report read with it was taken, so its events go                                            |
+| `GET /health/report`                   | The health report: `{"version", "update_failure"}` (the app's origin only)                                   |
+| `POST /health/report/ack`              | `{"at"}`: the report carrying the failure of that time was taken, so it is not sent again                    |
 | `GET /lyrics?title=&artist=&duration=` | Lyrics: `{"source"}` with `"lrc"`, `"plain"` or `"instrumental"` (404, 502)                                  |
 | `GET /bluetooth/devices`               | `{"devices": [{"address", "name", "paired", "connected"}]}`                                                  |
 | `POST /bluetooth/scan`                 | Looks for speakers for 8 seconds; the same answer                                                            |
@@ -368,7 +363,7 @@ file too. `shared/` holds what the server and the app both import; it is packed 
 | `nmcli.ts`         | Wi-Fi through nmcli: scanning, joining, locating, the error messages.   |
 | `watchdog.ts`      | Restarts Chromium when the app's heartbeats stop.                       |
 | `journal.ts`       | Warnings and errors at their own priority in the journal.               |
-| `health-report.ts` | The Pi's part of the health report, and the buffer of its events.       |
+| `health-report.ts` | The health report: the version, and a failed update's journal lines.    |
 | `speakers.ts`      | Checking speaker lists, the saved choice, and routing to it.            |
 | `pipewire.ts`      | `pw-dump` parsing, the link plan, `pw-link` and `wpctl set-volume`.     |
 

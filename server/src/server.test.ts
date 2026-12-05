@@ -7,7 +7,7 @@ import type { Action } from './actions.ts';
 import { BluetoothError } from './bluetooth.ts';
 import type { Viewer } from './camera.ts';
 import { dump, exchange } from './fixtures.ts';
-import type { PiHealthReport } from './health-report.ts';
+import type { HealthReport } from './health-report.ts';
 import { HotspotError } from './hotspot.ts';
 import type { UpdateStatus } from './image-update.ts';
 import type { LightsStatus, SetRequest } from './lights.ts';
@@ -94,23 +94,21 @@ const LIGHTS: LightsStatus = {
   ]
 };
 
-const HEALTH_REPORT: PiHealthReport = {
-  versions: { running: 'dev+aaa', installed: null, latest: 'dev+aaa', failed: [] },
-  nightly: { at: '2026-12-05T04:31:02.000Z', result: 'up_to_date' },
-  restarts: { kiosk_server: 0, watchdog: 1 },
-  connections: { home_assistant: 'off' },
-  uptime_s: 3600,
-  memory_available_bytes: 1024,
-  memory_total_bytes: 4096,
-  data_free_bytes: 2048,
-  events: [
-    {
-      at: '2026-12-05T04:30:00.000Z',
-      level: 'warn',
-      _msg: 'Bluetooth: could not turn the adapter on',
-      unit: 'kiosk-server.service'
-    }
-  ]
+const HEALTH_REPORT: HealthReport = {
+  version: 'dev+aaa',
+  update_failure: {
+    at: '2026-12-05T04:31:02.000Z',
+    version: 'dev+bbb',
+    result: 'failed',
+    logs: [
+      {
+        at: '2026-12-05T04:30:00.000Z',
+        level: 'error',
+        _msg: 'The download broke off.',
+        unit: 'kiosk-update-nightly.service'
+      }
+    ]
+  }
 };
 
 function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFailing = false) {
@@ -132,7 +130,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
   const volumes: [Choice, number][] = [];
   const played: SonosRequest[] = [];
   const logged: AppLog[] = [];
-  const ackCursors: number[] = [];
+  const taken: string[] = [];
   const joined: ConnectRequest[] = [];
   const forgotten: string[] = [];
   const listeners = new Set<(change: SonosChange) => void>();
@@ -173,9 +171,10 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
     heartbeatAge: () => (beats === 0 ? null : 12_000),
     updates: { status: () => Promise.reject(new Error('no status expected')) },
     healthReport: {
-      read: () => Promise.resolve({ report: HEALTH_REPORT, cursor: 7 }),
-      ack: cursor => {
-        ackCursors.push(cursor);
+      read: () => Promise.resolve(HEALTH_REPORT),
+      ack: at => {
+        taken.push(at);
+        return Promise.resolve();
       }
     },
     log: entry => {
@@ -342,7 +341,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
     volumes,
     played,
     logged,
-    ackCursors,
+    taken,
     joined,
     forgotten,
     listeners,
@@ -925,20 +924,19 @@ describe('GET /health', () => {
 });
 
 describe('GET /health/report and POST /health/report/ack', () => {
-  it('answers the Pi’s part of the health report to the app only, and drops the events the app says were taken', async () => {
-    const { deps, ackCursors } = fakes();
+  it('answers the health report to the app only, and keeps the failure the app says was taken', async () => {
+    const { deps, taken } = fakes();
     const base = await start(deps);
     const answer = await fetch(`${base}/health/report`, { headers: { Origin: ORIGIN } });
-    await expect(answer.json()).resolves.toEqual({ report: HEALTH_REPORT, cursor: 7 });
+    await expect(answer.json()).resolves.toEqual(HEALTH_REPORT);
     expect((await fetch(`${base}/health/report`)).status).toBe(403);
     expect((await fetch(`${base}/health/report`, { headers: { Origin: 'https://evil.example' } })).status).toBe(403);
-    expect((await post(base, '/health/report/ack', { body: { cursor: 7 } })).status).toBe(204);
-    expect((await post(base, '/health/report/ack', { body: { cursor: '7' } })).status).toBe(400);
-    expect((await post(base, '/health/report/ack', { body: { cursor: -1 } })).status).toBe(400);
-    expect(
-      (await post(base, '/health/report/ack', { body: { cursor: 8 }, origin: 'https://evil.example' })).status
-    ).toBe(403);
-    expect(ackCursors).toEqual([7]);
+    const at = '2026-12-05T04:31:02.000Z';
+    expect((await post(base, '/health/report/ack', { body: { at } })).status).toBe(204);
+    expect((await post(base, '/health/report/ack', { body: { at: 7 } })).status).toBe(400);
+    expect((await post(base, '/health/report/ack', { body: { at: 'yesterday' } })).status).toBe(400);
+    expect((await post(base, '/health/report/ack', { body: { at }, origin: 'https://evil.example' })).status).toBe(403);
+    expect(taken).toEqual([at]);
   });
 });
 

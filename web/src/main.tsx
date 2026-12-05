@@ -28,7 +28,7 @@ if (isKiosk()) {
   startHandover();
   // The Pi runs Spotify Soloist for whoever is active, with their own key from countdown-server (countdown/soloist.ts).
   startSoloistPerson();
-  // The Pi's health goes to countdown-server, which alerts the owner when something is wrong (countdown/health.ts).
+  // The kiosk pings countdown-server, with a failed update's logs when there is one (countdown/health.ts).
   startHealthReports();
 }
 

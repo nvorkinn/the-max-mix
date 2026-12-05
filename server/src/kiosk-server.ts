@@ -5,7 +5,6 @@
 import { homedir, hostname, networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { lanAddress } from './address.ts';
-import { EventBuffer, recordConsole, UNIT } from './health-report.ts';
 import { useJournalPriorities } from './journal.ts';
 import { OWN_NAME } from './kiosk-name.ts';
 import { Nmcli } from './nmcli.ts';
@@ -17,9 +16,6 @@ import { loadSpeakers, route, saveSpeakers, setSpeakerVolume, withNames } from '
 import { stopFollowers } from './update.ts';
 
 useJournalPriorities();
-// This service's warnings and errors, and the app's, wait here for the next health report (health-report.ts).
-const events = new EventBuffer();
-const journal = recordConsole(events, UNIT);
 const WATCH_MS = 2000;
 const stateHome = process.env['XDG_STATE_HOME'] || path.join(homedir(), '.local', 'state');
 const stateFile = path.join(stateHome, 'the-max-mix', 'speakers.json');
@@ -67,12 +63,11 @@ if (process.argv[2] === 'watch') {
     handoverFile: path.join(stateHome, 'the-max-mix', 'handover.json'),
     soloistStateDir: path.join(stateHome, 'soloist'),
     lightsSessionFile: path.join(stateHome, 'the-max-mix', 'home-assistant.json'),
+    healthReportedFile: path.join(stateHome, 'the-max-mix', 'health-reported'),
     // The name set in kiosk.env (KIOSK_NAME), else a friend's kiosk's own name, else one from its host name, so two
     // kiosks on one account differ in Spotify.
     soloistDeviceName: soloistDeviceName(process.env['KIOSK_NAME'] || OWN_NAME, hostname()),
-    kioskName: OWN_NAME,
-    events,
-    journal
+    kioskName: OWN_NAME
   });
 } else {
   console.error('Usage: kiosk-server.ts watch');

@@ -38,7 +38,6 @@ export class Watchdog {
   #lastBeat = 0;
   #pid: number | null = null;
   #restarts = 0;
-  #fired = 0;
 
   constructor(deps: WatchdogDeps) {
     this.#deps = deps;
@@ -59,11 +58,6 @@ export class Watchdog {
     this.#lastBeat = this.#deps.now() + ms;
   }
 
-  /** How often it has stopped Chromium since this service started, for the kiosk's health report. */
-  get fired(): number {
-    return this.#fired;
-  }
-
   /** How long the current Chromium may go without a heartbeat. */
   get limit(): number {
     return Math.min(STALE_MS * 2 ** this.#restarts, MAX_STALE_MS);
@@ -82,7 +76,6 @@ export class Watchdog {
     if (pid === null || !this.#armed || silent < this.limit) return false;
     this.#deps.log(`No heartbeat from the app for ${Math.round(silent / 1000)} s: restarting Chromium`);
     this.#restarts += 1;
-    this.#fired += 1;
     this.#lastBeat = this.#deps.now();
     await this.#deps.stop(pid);
     return true;

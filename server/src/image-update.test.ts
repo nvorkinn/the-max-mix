@@ -380,9 +380,6 @@ describe('the nightly run, for the health report', () => {
     expect(world.state.nightly).toEqual({ at: at(world), result: 'rolled_back', version: 'dev+bbb' });
     await expect(history(io)).resolves.toEqual({
       running: 'dev+aaa',
-      installed: null,
-      latest: 'dev+bbb',
-      failed: ['dev+bbb'],
       nightly: { at: at(world), result: 'rolled_back', version: 'dev+bbb' }
     });
   });
