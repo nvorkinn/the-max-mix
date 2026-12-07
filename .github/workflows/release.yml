@@ -9,7 +9,7 @@ name: Release
 # generated from the merged pull requests when it has none yet). The very last steps upload the bundle to the release as
 # the-max-mix-<tag>.raucb, then bundle.txt, which names it. Stable Pis read releases/latest/download/bundle.txt
 # (server/src/image-update.ts), so a release made with the form, which is the latest from the start, reaches them only
-# once its bundle is there.
+# once its bundle is there. A new release then also becomes the flash image for Raspberry Pi Imager (flash-image.yml).
 #
 # Run it by hand with an existing tag to mark that release as the latest one again, which rolls the Pis back (or
 # forward) to its bundle at their next update. The bundle's signing key comes from OpenBao, which the bundle job logs in
@@ -117,3 +117,14 @@ jobs:
             echo "https://github.com/$GH_REPO/releases/download/$TAG/$name" > bundle.txt
             gh release upload "$TAG" bundle.txt --clobber
           fi
+
+  # A new release becomes the flash image too, so a freshly flashed card starts from it. A run by hand (a rollback)
+  # leaves the flash image alone. The release is already out by now, so a failure here touches no Pi.
+  flash-image:
+    needs: publish
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/flash-image.yml
+    with:
+      from: ${{ github.ref_name }}
+    permissions:
+      contents: write
