@@ -10,5 +10,26 @@
         ]
       }
     ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(actionlint *)",
+      "Bash(dig *)",
+      "Bash(gh run watch *)",
+      "Bash(npm run format:check)",
+      "Bash(npm run knip)",
+      "Bash(npm run lint)",
+      "Bash(npm run lint:css)",
+      "Bash(npm run lint:lockfiles)",
+      "Bash(npm run lint:md)",
+      "Bash(npm run lint:package-json)",
+      "Bash(npm run lint:shell)",
+      "Bash(npm run lint:spelling)",
+      "Bash(npm run lint:unused-css)",
+      "Bash(npm run typecheck)",
+      "mcp__8c8c9f6a-28d6-446a-878d-6df3e7333603__system_log__get_logs",
+      "mcp__claude_ai_Claude_Docs__guide",
+      "mcp__claude_ai_Claude_Docs__read"
+    ]
   }
 }
