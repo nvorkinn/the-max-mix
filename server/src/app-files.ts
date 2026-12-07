@@ -1,3 +1,4 @@
+// cspell:ignore podkast
 // Serves the web app that is part of the Pi's image (KIOSK_APP_DIR, /opt/the-max-mix/app), so the kiosk starts the app
 // with no internet. The folder is Vite's build (dist/) at the image's commit; a new one arrives only with a reboot into
 // a new slot, so a page that is already open never asks for files that a newer release removed.
@@ -76,7 +77,7 @@ export const CONTENT_SECURITY_POLICY = [
   `media-src 'self' blob: ${NRK}`,
   // The kiosk server's HTTP, server-sent events and WebSockets (/voice, /soloist), countdown-server, Spotify, NRK's HLS.
   `connect-src 'self' http://${KIOSK} ws://${KIOSK} ${COUNTDOWN.join(' ')} ${SPOTIFY_API.join(' ')} ${NRK}`,
-  // hls.js runs its demuxer in a worker made from a blob: URL.
+  // hls.js parses the stream in a worker made from a blob: URL.
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
