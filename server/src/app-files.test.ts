@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -126,7 +127,7 @@ describe('APP_HEADERS', () => {
 
   it("covers the countdown-server origins the app's build names", async () => {
     const env = await readFile(new URL('../../web/.env.production', import.meta.url), 'utf8');
-    const origins = [...env.matchAll(/^VITE_COUNTDOWN_\w+=(\S+)$/gm)].map(([, value = '']) => new URL(value).origin);
+    const origins = Array.from(env.matchAll(/^VITE_COUNTDOWN_\w+=(\S+)$/gm), ([, value = '']) => new URL(value).origin);
     expect(origins).toHaveLength(2);
     expect(sources('connect-src')).toEqual(expect.arrayContaining(origins));
   });
