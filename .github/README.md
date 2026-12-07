@@ -45,7 +45,8 @@ OpenBao, which the bundle job logs in to with the runner's GitHub identity (`id-
 `image.yml` builds the Pis' A/B update bundle (`bundle.yml`, on arm64 runners with a cached base layer) and publishes it
 to the rolling `dev` pre-release on every merge to `main`, or to `branch-<name>` when run on a branch or for a pull
 request labelled `pi-bundle`. On other pull requests it builds an unsigned check bundle only when `image/` changes.
-`flash-image.yml` is run by hand to put a release's or channel's bundle on the Raspberry Pi Imager card image.
+`flash-image.yml` puts a release's or channel's bundle on the Raspberry Pi Imager card image. `release.yml` runs it for
+every new release; run it by hand for anything else.
 
 `audit.yml` scans the lockfile weekly with `npm audit`. It does not run on pull requests, so it is deliberately not in
 `all-checks.yml`.
