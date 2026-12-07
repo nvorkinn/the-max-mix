@@ -4,7 +4,8 @@ import roundel from '../../assets/dashboard/tfl-roundel.png';
 import { BULLETS_PER_ROW, groupLines } from '../../dashboard/lineStatus';
 import type { LineStatusItem, TubeStatusProps } from '../../dashboard/props';
 import { useT } from '../../i18n/translate';
-import { FALLBACK_LINE_COLOURS, LINE_COLOURS, MTA_LINE_COLOURS } from './icons';
+import { FALLBACK_LINE_COLOURS, LINE_COLOURS } from './icons';
+import { SubwayBullet } from './SubwayText';
 
 const Swatch = ({ line }: Readonly<{ line: LineStatusItem }>) => (
   <span
@@ -13,16 +14,6 @@ const Swatch = ({ line }: Readonly<{ line: LineStatusItem }>) => (
     style={{ background: (LINE_COLOURS[line.id] ?? FALLBACK_LINE_COLOURS)[0] }}
   />
 );
-
-/** A subway line's round bullet in its trunk's colour, as the MTA signs it. */
-const Bullet = ({ line }: Readonly<{ line: LineStatusItem }>) => {
-  const [background, color] = MTA_LINE_COLOURS[line.id] ?? FALLBACK_LINE_COLOURS;
-  return (
-    <span className="dashboard-status-bullet" data-length={line.id.length} style={{ background, color }}>
-      {line.id}
-    </span>
-  );
-};
 
 /** The Tube status panel's rows are this tall (and its heading as tall as the notice board's). */
 export const LINE_ROW_HEIGHT = 34;
@@ -64,7 +55,7 @@ export default function TubeStatus({ network, lines }: Readonly<TubeStatusProps>
               >
                 <span className="dashboard-status-bullets" role="img" aria-label={names}>
                   {group.lines.map(line => (
-                    <Bullet key={line.id} line={line} />
+                    <SubwayBullet key={line.id} route={line.id} />
                   ))}
                 </span>
                 <span className="dashboard-line-status">{group.status}</span>

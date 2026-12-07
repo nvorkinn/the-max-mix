@@ -5,6 +5,7 @@ import type { NoticeItem } from '../../dashboard/props';
 import { useT } from '../../i18n/translate';
 import { NOTICE_ICONS } from './icons';
 import { useRollAcross } from './rollAcross';
+import SubwayText from './SubwayText';
 
 /** Every row is this tall, so the number that fit is the same whatever the notices say. */
 export const NOTICE_ROW_HEIGHT = 68;
@@ -60,7 +61,9 @@ export default function NoticeBoard({ notices, count, arriving, onOpen }: Readon
               </span>
               <span className="dashboard-notice-body">
                 <NoticeTitle title={notice.title} />
-                <span className="dashboard-notice-summary">{notice.summary}</span>
+                <span className="dashboard-notice-summary">
+                  {notice.network === 'mta' ? <SubwayText text={notice.summary} /> : notice.summary}
+                </span>
               </span>
               {opens(notice) && <ChevronRight className="lucide dashboard-notice-chevron" aria-hidden="true" />}
             </>
@@ -135,7 +138,7 @@ export function NoticeSheet({ notice, onClose }: Readonly<{ notice: NoticeItem; 
           </ol>
         )}
         {[...new Set(notice.detail?.split('\n').filter(Boolean))].map(paragraph => (
-          <p key={paragraph}>{paragraph}</p>
+          <p key={paragraph}>{notice.network === 'mta' ? <SubwayText text={paragraph} /> : paragraph}</p>
         ))}
         <button type="button" className="dashboard-icon-button" aria-label={t('dashboard.close')} onClick={onClose}>
           <X className="lucide" />

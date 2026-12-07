@@ -62,7 +62,8 @@ export function toNoticeItem(notice: Notice): NoticeItem {
     title: notice.title,
     summary: notice.summary,
     detail: saysMore ? detail : null,
-    ...(notice.items && notice.items.length > 0 && { items: notice.items })
+    ...(notice.items && notice.items.length > 0 && { items: notice.items }),
+    ...(notice.network && { network: notice.network })
   };
 }
 

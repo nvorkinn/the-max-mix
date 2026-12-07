@@ -57,6 +57,8 @@ export interface Notice {
   detail: string;
   /** What the notice is about, one by one (each parcel of a parcels notice), listed when it's tapped instead of `detail`. */
   items?: readonly NoticeEntry[];
+  /** Whose lines its text names in brackets ("[B]"), to draw as their bullets: the MTA's. */
+  network?: 'mta';
 }
 
 /** Either section is null when the server has none to give. */
