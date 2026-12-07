@@ -41,11 +41,55 @@ const TYPES: Record<string, string> = {
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const REVALIDATE = 'no-cache';
 
-/** The headers every app file goes out with, as the hosted site's server would send them. */
+/** This server, where the app is served from and which it calls for everything on the Pi (web/src/utils/kioskService.ts). */
+const KIOSK = '127.0.0.1:7341';
+/** countdown-server's settings site and screens' API, as web/.env.production names them (web/src/countdown/server.ts). */
+const COUNTDOWN = ['https://app.countdown.build', 'https://api.countdown.build'];
+/** Spotify's Web API and the token endpoint the app signs in with (web/src/spotify). */
+const SPOTIFY_API = ['https://api.spotify.com', 'https://accounts.spotify.com'];
+/** Cover art, playlist mosaics and profile pictures, from Spotify's CDNs (and Facebook's, for older linked accounts). */
+const SPOTIFY_IMAGES = [
+  'https://i.scdn.co',
+  'https://mosaic.scdn.co',
+  'https://*.spotifycdn.com',
+  'https://platform-lookaside.fbsbx.com'
+];
+/** NRK's podcast audio (podkast.nrk.no, read by hls.js for HLS) and covers (gfx.nrk.no), via countdown-server's links. */
+const NRK = 'https://*.nrk.no';
+
+/**
+ * The Content-Security-Policy for the app: what the app itself loads. The page talks to the voice assistant
+ * (127.0.0.1:6055), Home Assistant and the lyrics services only through this server's /voice socket, /lights and
+ * /lyrics, so their hosts are not here. Report-only until it has been checked on a Pi: Chromium then blocks nothing and
+ * fires `securitypolicyviolation`, which the debug console logs with source "csp" (web/src/utils/debugLog.ts).
+ */
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  // WebAssembly for the QR code reader (zxing-wasm); no eval.
+  "script-src 'self' 'wasm-unsafe-eval'",
+  // index.html's inline <style>.
+  "style-src 'self' 'unsafe-inline'",
+  // Vite inlines small images and fonts as data: URLs; blob: is a recorded clip's preview.
+  `img-src 'self' data: blob: http://${KIOSK} ${SPOTIFY_IMAGES.join(' ')} ${NRK}`,
+  "font-src 'self' data:",
+  // Clips play from object URLs; hls.js feeds podcasts through Media Source (blob:).
+  `media-src 'self' blob: ${NRK}`,
+  // The kiosk server's HTTP, server-sent events and WebSockets (/voice, /soloist), countdown-server, Spotify, NRK's HLS.
+  `connect-src 'self' http://${KIOSK} ws://${KIOSK} ${COUNTDOWN.join(' ')} ${SPOTIFY_API.join(' ')} ${NRK}`,
+  // hls.js runs its demuxer in a worker made from a blob: URL.
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'"
+].join('; ');
+
+/** The headers every app file goes out with. */
 export const APP_HEADERS: Readonly<Record<string, string>> = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'X-Frame-Options': 'DENY'
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy-Report-Only': CONTENT_SECURITY_POLICY
 };
 
 /**
