@@ -16,7 +16,7 @@ resolution, shape or way round, so long as it is tablet-sized; phone and desktop
   - [Lyrics](#lyrics)
   - [Messages](#messages)
   - [Debug console](#debug-console)
-- [Hosting and releases](#hosting-and-releases)
+- [Releases](#releases)
 - [Local development](#local-development)
   - [Checks and Git hooks](#checks-and-git-hooks)
 - [Spotify configuration](#spotify-configuration)
@@ -170,27 +170,16 @@ makes a call every few seconds, which fills the 200-entry log quickly. While log
 kinds of call (the Spotify playback poll, the queue, Spotify commands and sign-in, the kiosk's speaker list and
 heartbeat, lyrics, other kiosk calls, everything else); untick a kind to mute it. The choice is remembered across reloads.
 
-## Hosting and releases
+## Releases
 
-THE MAX MIX is plain static files on a self-hosted server. Production deploys happen only from a release:
-[`release.yml`](.github/workflows/release.yml) runs when a version tag is pushed (or by hand for an existing tag), builds
-the app on the GitHub runner, joins the tailnet and copies `web/dist/` to the server with `rsync`, into
-`/srv/releases/the-max-mix/<commit>`, and then points `/srv/sites/the-max-mix` at it, which
-[home-stack](https://github.com/nvorkinn/home-stack)'s Caddy serves as `https://the-max-mix.countdown.build` (its DNS
-record is in countdown-server's `infra/cloudflare`). The same build goes into the release's Pi update bundle, and each kiosk
-serves its own copy (server, "The web app"). A merge to `main` does not change production.
+THE MAX MIX is not hosted anywhere: each kiosk serves the copy of the web app that came in its update bundle (server,
+"The web app"). [`release.yml`](.github/workflows/release.yml) runs when a version tag is pushed (or by hand for an
+existing tag): it checks the tag is on `main`, builds the Pis' signed update bundle from it (`bundle.yml`), which holds
+the web app built with the release's version, and publishes the GitHub release with the bundle on it. Stable Pis
+install the latest release's bundle at their next update, so a release is how a change reaches them; a merge to `main`
+reaches only the Pis on the `dev` channel.
 
-Set it up once:
-
-1. In Tailscale, let the workflow join the tailnet with its GitHub identity (the OAuth client and audience in
-   `release.yml`, tagged `tag:ci`) and let `tag:ci` reach the server over SSH as `deploy`.
-2. On the server, serve `/srv/sites/the-max-mix` with every unknown path answered by `/index.html`, a long-lived
-   `Cache-Control` for `/assets/` and the response headers listed in [SECURITY.md](SECURITY.md). None of this is in
-   the repository.
-3. Push a tag to release: `git tag v1.2.3 && git push origin v1.2.3`.
-
-The Raspberry Pi kiosk opens the deployed app (see [Raspberry Pi kiosk](#raspberry-pi-kiosk)), so
-a release is also how a change reaches the kiosk.
+To release, push a tag: `git tag v1.2.3 && git push origin v1.2.3`.
 
 ## Local development
 

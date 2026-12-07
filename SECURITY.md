@@ -14,7 +14,7 @@ Spotify refresh token). You can expect an initial reply within a few days.
 
 ## Threat model
 
-THE MAX MIX is a client-only app: static files that run in the browser. The kiosk is Chromium opening the deployed site. There is no backend of ours and no server-side secret.
+THE MAX MIX is a client-only app: static files that run in the browser. The kiosk is Chromium opening the copy of the app its own kiosk server serves on 127.0.0.1 (`server/src/app-files.ts`); the app is not hosted anywhere else. There is no backend of ours and no server-side secret.
 
 - **No client secret.** Sign-in uses the Authorization Code flow with PKCE, which Spotify provides for apps that cannot
   keep a secret. The Spotify client ID is public by design and is a constant in the code (`web/src/spotify/settings.ts`).
@@ -26,9 +26,9 @@ THE MAX MIX is a client-only app: static files that run in the browser. The kios
   Spotify account's apps. Access tokens are short-lived and kept in memory only.
 - **Cross-site scripting matters more.** Script running in the page's origin can read `localStorage`. The app renders
   Spotify's text as plain text and ships no user-supplied HTML, but keep the origin dedicated: do not host other apps
-  on the same origin, and keep dependencies up to date. The site sets `X-Content-Type-Options`,
-  `Referrer-Policy`, anti-framing headers and a Content-Security-Policy (in the web server's configuration, not in this repository). The full policy is
-  report-only for now: violations show in the debug console (source "csp") until it is checked on a Pi and enforced.
+  on the same origin, and keep dependencies up to date. The kiosk server sends the app with
+  `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options` (`server/src/app-files.ts`). It sends no
+  Content-Security-Policy yet; the debug console still shows any violation (source "csp") once one is added.
 - **The kiosk's image.** Each Pi installs, as its whole OS, the RAUC bundle on its channel's GitHub release: the latest
   release, or the rolling `dev` and `branch-<name>` pre-releases. RAUC installs only a bundle signed with the key whose
   certificate is in the image (`image/rootfs/etc/rauc/keyring.pem`); the private key is in OpenBao, and only the
