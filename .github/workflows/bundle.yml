@@ -45,7 +45,7 @@ jobs:
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
-      # A release's app carries its version (v1.2.3 becomes 1.2.3), as the one Release deploys does.
+      # A release's app carries its version (v1.2.3 becomes 1.2.3).
       - name: Set the version from the tag
         if: inputs.version != ''
         env:

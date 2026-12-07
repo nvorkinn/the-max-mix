@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 
 /**
  * The version shown in the settings: the release's version, which is the repository's (the package.json at the root;
- * release.yml sets it from the tag, and 0.0.0 means no release).
+ * bundle.yml sets it from the release's tag, and 0.0.0 means no release).
  */
 function appVersion(): string {
   const manifest = new URL('../package.json', import.meta.url);
