@@ -302,10 +302,9 @@ Pi's own settings in `/data/the-max-mix/kiosk.env` ([image/README.md](image/READ
   background, then the screen shows "Restarting to update" with a 20-second countdown; "Not now" leaves it installed
   until the next night. About > Check for updates does the same on any Pi.
 - **Releases** are what stable Pis follow. Create a release for a new tag on `main` with GitHub's **New release** form,
-  or push a version tag from `main` (`git tag v1.12.0 && git push origin v1.12.0`): the Release workflow deploys the web
-  app to the server, builds the bundle from the tag in parallel and, once both have worked, publishes the GitHub release
-  with the bundle uploaded last. A Pi installs a release only once its bundle is there. That one tag ships both the web
-  app and the Pi, and the version in the kiosk's Settings is the release's name.
+  or push a version tag from `main` (`git tag v1.12.0 && git push origin v1.12.0`): the Release workflow builds the bundle,
+  which carries the web app, from the tag and then publishes the GitHub release with the bundle uploaded last. A Pi
+  installs a release only once its bundle is there. The version in the kiosk's Settings is the release's name.
 - **The flash image** follows the releases: once a new release is out, the Release workflow puts its bundle's slots on
   a card image for Imager. To promote something else, Actions > Flash image > Run workflow with a tag (or `dev`). A
   freshly flashed Pi updates itself to its channel's newest bundle, so it may lag.
