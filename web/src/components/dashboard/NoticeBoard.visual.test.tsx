@@ -133,8 +133,9 @@ describe('NoticeBoard', () => {
     ]);
     expect(card.querySelector('[data-express]')).toHaveTextContent('6');
     expect(card.querySelectorAll('.dashboard-subway-icon')).toHaveLength(2);
-    await expect.element(sheet).not.toHaveTextContent(/\[/);
-    await expect.element(sheet).toHaveTextContent('St-Wash Sq. Listen');
+    const said = card.querySelector('p')?.textContent;
+    expect(said).not.toContain('[');
+    expect(said).toContain('St-Wash Sq. Listen');
     await expect.element(sheet).toMatchScreenshot('notice-sheet-subway');
 
     await page.viewport(1024, 600);
