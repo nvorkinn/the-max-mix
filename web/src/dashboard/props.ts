@@ -144,6 +144,8 @@ export interface NoticeItem {
   detail: string | null;
   /** What it's about one by one, listed instead of `detail` when the row is tapped (each parcel of a parcels notice). */
   items?: readonly NoticeEntry[];
+  /** Whose lines its summary and detail name in brackets ("[B]"), drawn as their bullets: the MTA's. */
+  network?: 'mta';
 }
 
 /** @public */

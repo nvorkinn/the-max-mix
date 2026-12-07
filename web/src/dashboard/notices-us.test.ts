@@ -1,4 +1,4 @@
-// cspell:ignore Avvik Innstilt
+// cspell:ignore Avvik Innstilt Newkirk
 // The notice board in New York: the US's federal holidays, the National Weather Service's alerts and the MTA's subway
 // alerts.
 import type { DeviceNotices, MtaAlert, NwsAlert } from 'countdown-api';
@@ -178,6 +178,26 @@ describe("the MTA's subway alerts", () => {
       'Avvik'
     ]);
     expect(mtaAlertNotices([], NOW)).toEqual([]);
+  });
+
+  it("keeps the MTA's lines in brackets for their bullets, its paragraphs, and not the space before a full stop", () => {
+    const [delays] = MTA_ALERTS;
+    if (!delays) throw new Error('the example has alerts');
+    const local = {
+      ...delays,
+      route_ids: ['B', 'D'],
+      header_text: 'Some downtown [B][D] trains are running local to W 4 St-Wash Sq . Listen for announcements.',
+      description_text:
+        'Take the [Q] to Newkirk Plaza , Church Av [accessibility icon] .\n\nTransfer at 34 St-Herald Sq .'
+    };
+    expect(mtaAlertNotices([local], NOW)).toEqual([
+      expect.objectContaining({
+        title: 'B, D: Delays',
+        summary: 'Some downtown [B][D] trains are running local to W 4 St-Wash Sq.',
+        detail: 'Take the [Q] to Newkirk Plaza, Church Av [accessibility icon].\nTransfer at 34 St-Herald Sq.',
+        network: 'mta'
+      })
+    ]);
   });
 });
 

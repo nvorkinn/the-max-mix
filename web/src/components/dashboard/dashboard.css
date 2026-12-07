@@ -853,6 +853,47 @@ button.dashboard-notice {
   font-size: 9px;
   letter-spacing: -0.03em;
 }
+/*
+ * The bullets and icons the MTA writes into its alerts, in the line of text: a bullet a little taller than a capital,
+ * centred on the capitals. As an inline-block that hides its overflow, its baseline is its bottom edge, so lowering it
+ * by half its height less half a capital's (0.36em) centres it whatever size the text is.
+ */
+.dashboard-subway-text .dashboard-status-bullet {
+  display: inline-block;
+  overflow: hidden;
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0 0.06em;
+  vertical-align: -0.265em;
+  font-family: 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+  font-size: inherit;
+}
+.dashboard-subway-text .dashboard-status-bullet > span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 0.75em;
+}
+.dashboard-subway-text .dashboard-status-bullet[data-length='3'] > span {
+  font-size: 0.45em;
+}
+.dashboard-subway-text .dashboard-status-bullet[data-express] {
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0.2em;
+  vertical-align: -0.115em;
+  border-radius: 0.12em;
+  transform: rotate(45deg);
+}
+.dashboard-subway-text .dashboard-status-bullet[data-express] > span {
+  transform: rotate(-45deg);
+}
+.dashboard .dashboard-subway-icon svg.lucide {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.19em;
+  color: var(--text);
+}
 .dashboard-eyebrow-mta {
   height: 18px;
   opacity: 0.8;

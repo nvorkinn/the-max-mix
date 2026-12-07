@@ -775,7 +775,7 @@ const osloNotices = (enturStops: object[], metalerts: object | null = null, bins
  * The notices of a kiosk in New York with subway stops: the MTA's alerts in force naming a line (`mtaNetwork`,
  * countdown-api's StoredMtaAlerts), for its subway status panel, and none of London's or Oslo's sources.
  */
-const newYorkNotices = (mtaNetwork: object) => ({
+const newYorkNotices = (mtaNetwork: object, mtaAlerts: object | null = null) => ({
   postcode: '10036',
   country: 'US',
   tfl_stops: [],
@@ -785,7 +785,7 @@ const newYorkNotices = (mtaNetwork: object) => ({
   tfl_network: null,
   entur_stops: [],
   nws: null,
-  mta_alerts: null,
+  mta_alerts: mtaAlerts,
   mta_network: mtaNetwork
 });
 
@@ -814,6 +814,8 @@ interface FeedOptions {
   others?: boolean;
   /** Notices as for a kiosk in New York instead: the MTA's alerts naming a line (countdown-api's StoredMtaAlerts). */
   mtaNetwork?: () => object;
+  /** For the New York kiosk, the MTA's alerts at its stations for its notice board (countdown-api's StoredMtaAlerts). */
+  mtaAlerts?: object;
   /** With mtaNetwork, a kiosk with stops in both cities: London's notices and the Tube's status as well. */
   london?: boolean;
 }
@@ -832,12 +834,13 @@ export function feedAt(now: Date, options: FeedOptions = {}) {
     bins,
     others = false,
     mtaNetwork,
+    mtaAlerts,
     london = false
   } = options;
   const notices = () => {
     if (enturStops) return osloNotices(enturStops(), metalerts, bins);
     if (mtaNetwork && london) return { ...noticesAt(now, none), entur_stops: [], mta_network: mtaNetwork() };
-    if (mtaNetwork) return newYorkNotices(mtaNetwork());
+    if (mtaNetwork) return newYorkNotices(mtaNetwork(), mtaAlerts);
     return others ? otherNoticesAt(now) : { ...noticesAt(now, none), entur_stops: [] };
   };
   return { weather: weatherAt(now), arrivals: arrivals(), notices: notices() };

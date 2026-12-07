@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import { page } from 'vitest/browser';
+import { DASHBOARD_NOW } from '../../../../e2e/fake-countdown';
 import { OwnedDashboard } from '../../test/visualDashboard';
 
 // The notice board has every kind of notice the e-paper screens have: beside the lines, the weather and the parcels, a
@@ -47,6 +48,23 @@ const BINS = {
   ]
 };
 
+/** The MTA's alerts at a New York kiosk's stations: the B and D running local, in the MTA's words and brackets. */
+const MTA_ALERTS = {
+  fetched_at: DASHBOARD_NOW.toISOString(),
+  alerts: [
+    {
+      id: 'lmm:alert:1',
+      alert_type: 'Delays',
+      route_ids: ['B', 'D'],
+      stop_ids: [],
+      header_text: 'Some downtown [B][D] trains are running local from 34 St-Herald Sq to W 4 St-Wash Sq .',
+      description_text:
+        'Service Changes: Some downtown [B][D] trains are running local from 34 St-Herald Sq to W 4 St-Wash Sq . Listen for announcements on how your train will run.\n\nFor 23 St, take the [F][M], the [6X], the [SIR] connection or a [shuttle bus icon] at 34 St-Herald Sq [accessibility icon] .',
+      active_periods: [{ start: '2026-01-01T00:00:00Z', end: null }]
+    }
+  ]
+};
+
 /** The notice board's page on show, and the text of each of its notices' `part` (title or summary). */
 function onShow() {
   const shown = document.querySelector('.dashboard-rail-page[data-slot="0"]');
@@ -87,5 +105,40 @@ describe('NoticeBoard', () => {
       'Fri 26 Mar – Paper, Residual waste'
     ]);
     await expect.element(locator).toMatchScreenshot('notice-board-oslo');
+  });
+
+  it("draws the lines the MTA names in brackets as their bullets, on the board and when it's opened", async () => {
+    const quietSubway = () => ({ fetched_at: DASHBOARD_NOW.toISOString(), alerts: [] });
+    const feed = { none: true, mtaNetwork: quietSubway, mtaAlerts: MTA_ALERTS };
+    const screen = await render(<OwnedDashboard feed={feed} />);
+    const row = screen.getByRole('button', { name: /B, D: Delays/ });
+    await expect.element(row).toBeVisible();
+    const summary = row.element().querySelector('.dashboard-notice-summary');
+    expect(
+      [...(summary?.querySelectorAll('.dashboard-status-bullet') ?? [])].map(bullet => bullet.textContent)
+    ).toEqual(['B', 'D']);
+    expect(summary?.textContent).not.toContain('[');
+
+    await row.click();
+    const sheet = screen.getByRole('dialog', { name: /B, D: Delays/ });
+    await expect.element(sheet).toBeVisible();
+    const card = sheet.element();
+    expect([...card.querySelectorAll('.dashboard-status-bullet')].map(bullet => bullet.textContent)).toEqual([
+      'B',
+      'D',
+      'F',
+      'M',
+      '6',
+      'SIR'
+    ]);
+    expect(card.querySelector('[data-express]')).toHaveTextContent('6');
+    expect(card.querySelectorAll('.dashboard-subway-icon')).toHaveLength(2);
+    const said = card.querySelector('p')?.textContent;
+    expect(said).not.toContain('[');
+    expect(said).toContain('St-Wash Sq. Listen');
+    await expect.element(sheet).toMatchScreenshot('notice-sheet-subway');
+
+    await page.viewport(1024, 600);
+    await expect.element(sheet).toMatchScreenshot('notice-sheet-subway-7-inch');
   });
 });

@@ -907,6 +907,16 @@ export function mtaAlertStatus(
 }
 
 /**
+ * The MTA's text, a paragraph to a line, without the space it leaves where a station's name was a link ("Wash Sq .").
+ */
+const mtaText = (said: string | null | undefined): string =>
+  (said ?? '')
+    .split('\n')
+    .map(paragraph => squash(paragraph).replaceAll(/ (?=[.,;:!?])/g, ''))
+    .filter(Boolean)
+    .join('\n');
+
+/**
  * The notices for the MTA's alerts worth one and in force at `now`, as TfL's line statuses are said: "A, C: Delays"
  * over the MTA's headline, with its description kept for a tap.
  */
@@ -921,7 +931,7 @@ export function mtaAlertNotices(
     if (!known || !mtaAlertInForce(alert.active_periods, now)) continue;
     const { severity, status } = known;
     const lines = [...new Set(alert.route_ids.map(route => mtaBullet(route).text))];
-    const header = squash(alert.header_text);
+    const header = squash(mtaText(alert.header_text));
     const label = say('notice.line.label', { mode: 'subway', count: lines.length, lines: lines.join(', ') }, language);
     notices.push({
       id: `mta:${alert.id}`,
@@ -929,7 +939,8 @@ export function mtaAlertNotices(
       severity,
       title: lines.length > 0 ? say('notice.line.title', { label, status }, language) : status,
       summary: header ? headline(header) : status,
-      detail: squash(alert.description_text) || header || status
+      detail: mtaText(alert.description_text) || header || status,
+      network: 'mta'
     });
   }
   return notices;
