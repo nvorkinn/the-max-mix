@@ -21,7 +21,9 @@
 // state for when it can't be asked, and until it has answered once the Pi is on stable.
 //
 // Versions are `<ref>+<commit>` (v2.53.0+1ada1d2…, dev+1ada1d2…): the bundle manifest's version, and the booted one
-// from the build's release.env.
+// from the build's release.env. A Pi that runs a stable release and is moved to beta stays on it until the beta channel
+// has a newer release (releaseOrder): v1.4.0 comes after every v1.4.0 beta, so the beta it was promoted from (or an
+// older one) is never put over it.
 import type { Rauc } from './rauc.ts';
 import type { RegistryChannel } from './registry.ts';
 
@@ -54,6 +56,39 @@ const NODE = '/usr/bin/node';
 const RESTART_LINE = 'Restarting into the update.';
 
 export type Channel = RegistryChannel | 'dev' | `branch-${string}`;
+
+/**
+ * Where a release version (`v1.2.3`, `v1.2.3-beta`, `v1.2.3-beta.2`, each with an optional `+<commit>`) comes in the
+ * order of releases: [major, minor, patch, beta], where beta is the beta's number (`-beta` alone is the first) and
+ * Infinity for a stable release, which comes after all of its own betas. Null for anything else (dev, branch-…).
+ */
+export function releaseOrder(version: string): [number, number, number, number] | null {
+  const ref = version.split('+', 1)[0] ?? '';
+  const dash = ref.indexOf('-');
+  const core = dash === -1 ? ref : ref.slice(0, dash);
+  if (!/^v\d+\.\d+\.\d+$/.test(core)) return null;
+  const tag = dash === -1 ? null : ref.slice(dash + 1);
+  const [major = 0, minor = 0, patch = 0] = core.slice(1).split('.').map(Number);
+  if (tag === null) return [major, minor, patch, Infinity];
+  if (tag === 'beta') return [major, minor, patch, 1];
+  return /^beta\.\d+$/.test(tag) ? [major, minor, patch, Number(tag.slice('beta.'.length))] : null;
+}
+
+/** Whether release `version` comes after release `than`; null when either is not a release version. */
+export function isNewerRelease(version: string, than: string): boolean | null {
+  const a = releaseOrder(version);
+  const b = releaseOrder(than);
+  if (a === null || b === null) return null;
+  const at = a.findIndex((part, index) => part !== b[index]);
+  return at !== -1 && (a[at] ?? 0) > (b[at] ?? 0);
+}
+
+/** Whether the channel's `latest` is a beta that is not newer than the stable release the Pi runs, so it stays put. */
+function isBetaBehindStable(latest: string, current: string | null): boolean {
+  const isBeta = releaseOrder(latest)?.[3] !== Infinity;
+  const isStable = current !== null && releaseOrder(current)?.[3] === Infinity;
+  return isBeta && isStable && isNewerRelease(latest, current) === false;
+}
 
 /** KEY=value lines, as systemd's EnvironmentFile reads them: # comments, values optionally in quotes. */
 export function parseEnv(content: string): Record<string, string> {
@@ -372,7 +407,7 @@ async function look(io: UpdateIO, shouldRemember: boolean): Promise<{ checked: C
   }
   let result: CheckResult = 'available';
   if (latest === null) result = 'none';
-  else if (latest === now.current) result = 'up-to-date';
+  else if (latest === now.current || isBetaBehindStable(latest, now.current)) result = 'up-to-date';
   else if (latest === now.installed) result = 'installed';
   else if (state.failed.includes(latest)) result = 'failed';
   return { checked: { ...now, result, latest }, url };
