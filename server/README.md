@@ -26,8 +26,7 @@ or, when a release changed nothing else, onto `/data/the-max-mix/apps` with a re
 ([Updates](#updates)). Either way this service keeps the folder it started with, so a page that is already open never
 loses a file to a newer release. It serves it (`KIOSK_APP_DIR`, set by `app-node` to the app in use; `app-files.ts`) on `http://127.0.0.1:7341/`, which lets the kiosk start the app with no internet:
 `index.html` and the top-level files are checked again on every load, and the hashed files under `assets/` are kept
-for good. Every file goes out with `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`. A dev or branch
-Pi serves the app built from its own commit.
+for good. Every file goes out with `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`.
 
 When the app is this local copy, its own GETs are same-origin and Chromium sends no `Origin` with them, so the checks
 that answer only the app also take `Sec-Fetch-Site: same-origin` (`isFromApp` in `server.ts`).
@@ -397,13 +396,11 @@ code path the timer, the screen and `kiosk-rollback` share:
 - **Channels.** `stable` (the latest release) or `beta` (the rolling `beta` pre-release, which names the current beta
   release), as the production countdown-server's registry says (`registry.ts`). The stable app hands its device ID and
   secret there to kiosk-server (`POST /registry`), which keeps them in `~kiosk/.local/state/the-max-mix/registry.json`;
-  each check asks `GET /api/devices/config` on api.countdown.run with them for `update_channel`, and keeps the answer
-  in the state for when it can't ask (stable until it has answered once). `KIOSK_UPDATE_CHANNEL` in
-  `/data/the-max-mix/kiosk.env` wins for test Pis: `dev` (the rolling `dev` pre-release) or `branch-<name>` (that
-  pre-release). Every Pi checks at 04:30
-  (`kiosk-update-nightly.timer`, `run --nightly`), and whenever someone taps Check for updates. Each release has `bundle.txt`, which names its bundle: each build's has a name of
-  its own (`the-max-mix-<tag or commit>.raucb`) and is never replaced, so a Pi in the middle of an install keeps
-  streaming the file it started on.
+  each check asks `GET /api/devices/config` on api.countdown.run with them for `update_channel`, and keeps the answer in
+  the state for when it can't ask (stable until it has answered once). Every Pi checks at 04:30
+  (`kiosk-update-nightly.timer`, `run --nightly`), and whenever someone taps Check for updates. Each release has
+  `bundle.txt`, which names its bundle: each release's has a name of its own (`the-max-mix-<tag>.raucb`) and is never
+  replaced, so a Pi in the middle of an install keeps streaming the file it started on.
 - **Check.** It reads `bundle.txt` (not the rate-limited API); only when that names another bundle is its manifest read
   (RAUC's `InspectBundle`, a few range requests). Its version (`<ref>+<commit>`) is compared with the running one
   (`/usr/lib/the-max-mix/release.env`), the one waiting for a restart and the ones that failed here.

@@ -30,14 +30,15 @@ THE MAX MIX is a client-only app: static files that run in the browser. The kios
   `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options` (`server/src/app-files.ts`). It sends no
   Content-Security-Policy yet; the debug console still shows any violation (source "csp") once one is added.
 - **The kiosk's image.** Each Pi installs, as its whole OS, the RAUC bundle on its channel's GitHub release: the latest
-  release, or the rolling `dev` and `branch-<name>` pre-releases. RAUC installs only a bundle signed with the key whose
-  certificate is in the image (`image/rootfs/etc/rauc/keyring.pem`); the private key is in OpenBao, and only the
-  bundle build reads it, with the workflow's GitHub OIDC token (fork pull requests get none). Whoever can merge to `main`, push a `v*` tag or run the Image bundle
-  workflow on a branch can have a signed bundle built and so change what runs on the Pis that follow that channel, so
-  protect the repository and its tag rules. The Release workflow refuses a tag that is not on `main`. The `kiosk` user has no password, no
-  `sudo` and no SSH; Chromium keeps its sandbox enabled. The `admin` account has no password either: SSH lets it in
-  by key only (the keys of the GitHub account `kiosk-ssh-keys.service` names, fetched by its timer), and it has `sudo`.
-  Whoever can add a key to that GitHub account can log in to the Pi.
+  release, or the current beta release. RAUC installs only a bundle signed with the key whose certificate is in the
+  image (`image/rootfs/etc/rauc/keyring.pem`); the private key is in OpenBao, and only the Release and Promote workflows
+  read it, with their GitHub OIDC token. The bundle built on each merge to `main` and on pull requests is a check: it is
+  signed with a throwaway key and published nowhere. Whoever can push a `v*` tag or run the Promote workflow can have a
+  signed bundle built and so change what runs on the Pis that follow that channel, so protect the repository and its tag
+  rules. The Release workflow refuses a tag that is not on `main`. The `kiosk` user has no password, no `sudo` and no
+  SSH; Chromium keeps its sandbox enabled. The `admin` account has no password either: SSH lets it in by key only (the
+  keys of the GitHub account `kiosk-ssh-keys.service` names, fetched by its timer), and it has `sudo`. Whoever can add a
+  key to that GitHub account can log in to the Pi.
 - **The app is public static code.** Anyone who runs it can sign in with their own Spotify account, and each browser
   keeps its own login; a shared browser profile is a shared login. Only addresses registered as redirect URIs in the
   Spotify dashboard can sign in.

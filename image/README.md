@@ -4,7 +4,8 @@ What the A/B image is made of, as plain files: the image build reads them, and n
 release replaces the whole root file system, so a file removed here is gone from every Pi after its next update. Only
 what [persist.list](persist.list) names outlives an update.
 
-Every bundle is built from this folder: `dev` on each merge to `main`, and a release's from its tag.
+Every bundle is built from this folder: a release's from its tag, and on each merge to `main` one that only checks the
+build and is published nowhere.
 
 | File                         | What the build does with it                                                                                                               |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -18,7 +19,7 @@ After copying, the build also runs `systemd-sysusers` (the accounts, `rootfs/usr
 writes `/usr/lib/the-max-mix/release.env`:
 
 ```sh
-KIOSK_RELEASE_REF=v2.53.0   # the tag, or the channel (dev, branch-<name>)
+KIOSK_RELEASE_REF=v2.53.0   # the release's tag
 KIOSK_RELEASE_COMMIT=<the full commit>
 KIOSK_RELEASE_OS=<names everything but the app: the base layer's Pi OS and package versions, and image/>
 ```
@@ -54,14 +55,13 @@ code block.
 `/data/the-max-mix/kiosk.env` holds what differs from one Pi to the next, as `KEY=value` lines (a systemd
 `EnvironmentFile`). Every key may be missing.
 
-| Key                    | Read by                                       | Meaning                                                      |
-| ---------------------- | --------------------------------------------- | ------------------------------------------------------------ |
-| `KIOSK_SSH`            | ssh.service (drop-in)                         | `off` keeps sshd from starting                               |
-| `KIOSK_TAILSCALE`      | tailscaled.service (drop-in)                  | `off` keeps Tailscale from starting                          |
-| `KIOSK_ROTATION`       | kiosk.service, `screen-setup.ts --rotation`   | 0, 90, 180 or 270, for a screen it does not know             |
-| `KIOSK_SCALE`          | kiosk.service, `screen-setup.ts --scale`      | Such as 1.5, for a screen it does not know                   |
-| `KIOSK_VIDEO_MODE`     | kiosk.service, `screen-setup.ts --video-mode` | Such as 1280x800@60, for a screen with a wrong EDID          |
-| `KIOSK_UPDATE_CHANNEL` | kiosk-update                                  | `dev` or `branch-<name>`; else the registry's stable or beta |
+| Key                | Read by                                       | Meaning                                             |
+| ------------------ | --------------------------------------------- | --------------------------------------------------- |
+| `KIOSK_SSH`        | ssh.service (drop-in)                         | `off` keeps sshd from starting                      |
+| `KIOSK_TAILSCALE`  | tailscaled.service (drop-in)                  | `off` keeps Tailscale from starting                 |
+| `KIOSK_ROTATION`   | kiosk.service, `screen-setup.ts --rotation`   | 0, 90, 180 or 270, for a screen it does not know    |
+| `KIOSK_SCALE`      | kiosk.service, `screen-setup.ts --scale`      | Such as 1.5, for a screen it does not know          |
+| `KIOSK_VIDEO_MODE` | kiosk.service, `screen-setup.ts --video-mode` | Such as 1280x800@60, for a screen with a wrong EDID |
 
 Every kiosk's name is picked once, by its first boot, from the host name set in Raspberry Pi Imager, and kept in
 `/data/the-max-mix/kiosk-name` (`kioskNameFor` in [shared/src/brand.ts](../shared/src/brand.ts)): `the-max-mix-4` is

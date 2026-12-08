@@ -46,9 +46,10 @@ pre-release). The bundles' signing key comes from OpenBao, which the jobs log
 in to with the runner's GitHub identity (`id-token: write`) as the role `the-max-mix` (`image/secrets-map.json` says
 where the key is). Neither runs on pull requests, so neither is in `all-checks.yml`.
 
-`image.yml` builds the Pis' A/B update bundle (`bundle.yml`, on arm64 runners with a cached base layer) and publishes it
-to the rolling `dev` pre-release on every merge to `main`, or to `branch-<name>` when run on a branch or for a pull
-request labelled `pi-bundle`. On other pull requests it builds an unsigned check bundle only when `image/` changes.
+`image.yml` builds the Pis' A/B update bundle (`bundle.yml`, on arm64 runners with a cached base layer) as a check, on
+every merge to `main`, on pull requests that change `image/` and when run by hand on a branch. It signs the bundle with
+a throwaway key, tries `promote.yml`'s step on it and publishes nothing: bundles reach the Pis only through
+`release.yml` and `promote.yml`. The build on `main` also keeps the base layer's cache, which `release.yml` reads.
 
 `audit.yml` scans the lockfile weekly with `npm audit`. It does not run on pull requests, so it is deliberately not in
 `all-checks.yml`.

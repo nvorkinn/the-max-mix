@@ -186,7 +186,7 @@ THE MAX MIX is not hosted anywhere: each kiosk serves the copy of the web app th
 
 The app reads which countdown-server it uses, and its version, from `config.json` beside `index.html`
 (`web/src/config/runtimeConfig.ts`), so a promotion swaps that file and builds nothing again. A merge to `main` reaches
-only the Pis on the `dev` channel.
+no Pi: the bundle built there is a check, published nowhere ([`image.yml`](.github/workflows/image.yml)).
 
 ## Local development
 
@@ -306,13 +306,11 @@ Pi's own settings in `/data/the-max-mix/kiosk.env` ([image/README.md](image/READ
   (countdown.run) says: it is the registry of every Pi, where only an admin moves one to beta. Every Pi starts on
   stable, and the stable app hands its identity there to kiosk-server, which the updater asks with
   (`server/src/registry.ts`). A Pi moved between the two is a separate device on each server: the app puts the other
-  server's identity and setup away and brings them back when the Pi returns (`matchIdentityToApi`), so a beta Pi is
-  set up once on countdown.build and is its old self again back on stable. For test Pis, `KIOSK_UPDATE_CHANNEL` in `kiosk.env` wins: `dev` is every merge to `main`;
-  `branch-<name>` is a branch built by hand (Actions > Image bundle > Run workflow) or a pull request with the
-  `pi-bundle` label. Every Pi checks at 04:30 (`kiosk-update-nightly.timer`) with one
-  request to the bundle's URL. An update installs in the
-  background, then the screen shows "Restarting to update" with a 20-second countdown; "Not now" leaves it installed
-  until the next night. About > Check for updates does the same on any Pi.
+  server's identity and setup away and brings them back when the Pi returns (`matchIdentityToApi`), so a beta Pi is set
+  up once on countdown.build and is its old self again back on stable. Every Pi checks at 04:30
+  (`kiosk-update-nightly.timer`) with one request to the bundle's URL. An update installs in the background, then the
+  screen shows "Restarting to update" with a 20-second countdown; "Not now" leaves it installed until the next night.
+  About > Check for updates does the same on any Pi.
 - **Releases** are beta first, then stable (see [Releases](#releases)): a beta tag (`v1.12.0-beta`) from `main` reaches
   the Pis on the beta channel, and Actions > Promote makes the stable `v1.12.0` from it for every other Pi. Each bundle
   goes up last, so a Pi installs a release only once it is all there. The version in the kiosk's Settings is the
