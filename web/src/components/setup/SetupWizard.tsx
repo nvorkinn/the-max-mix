@@ -416,6 +416,19 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   const step = registered ? status?.step : undefined;
   // Owned, and the server hasn't yet said where the setup stands: nothing to show but that the kiosk is waiting.
   const isAsking = registered && status === undefined;
+  // The server's first word on the setup. When that is `done`, Done was tapped before, but the kiosk lost the setupDone
+  // it kept: the dashboard's first start sets the Pi's time zone from the new config, which restarts Chromium
+  // (server/src/timezone.ts) before it had written out its storage. There is nothing left to do here, so the wizard
+  // keeps the setup finished and opens the app at once, rather than coming back on Complete. A step that moves on to
+  // `done` while the wizard is up still ends on Complete and Done.
+  const [firstStep, setFirstStep] = useState<SetupStep | undefined>();
+  if (firstStep === undefined && step !== undefined) setFirstStep(step);
+  const wasDone = firstStep === 'done';
+  useEffect(() => {
+    if (!wasDone) return;
+    finishSetup();
+    onFinished();
+  }, [wasDone, onFinished]);
 
   let current: Chapter;
   let done: Record<Chapter, boolean>;
@@ -494,7 +507,7 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
     ) : (
       <WifiSettings wifi={wifi} onJoined={recheckWifi} />
     );
-  } else if (isAsking) {
+  } else if (isAsking || wasDone) {
     page = <Waiting />;
   } else if (current === 'location') {
     page = <OnPhone lead={t('setup.location_on_phone')} address={address} />;
