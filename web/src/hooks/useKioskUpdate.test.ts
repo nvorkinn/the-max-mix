@@ -95,12 +95,12 @@ describe('useKioskUpdate', () => {
     expect(result.current).toMatchObject({ version: null, countdown: false });
   });
 
-  it('names a branch Pi by its commit, and takes the version from the service', async () => {
+  it('names a Pi that runs no release by its commit, and takes the version from the service', async () => {
     kiosk.piVersion.mockReturnValue(null);
-    status({ channel: 'dev', current: 'dev+aaaaaaa111' });
+    status({ channel: 'stable', current: 'check+aaaaaaa111' });
     const { result } = renderHook(() => useKioskUpdate(true));
     await flush();
-    expect(result.current).toMatchObject({ version: { ref: 'dev', commit: 'aaaaaaa' }, release: false });
+    expect(result.current).toMatchObject({ version: { ref: 'check', commit: 'aaaaaaa' }, release: false });
   });
 
   it('says what failed here before', async () => {

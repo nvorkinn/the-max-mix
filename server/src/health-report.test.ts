@@ -21,9 +21,9 @@ function entry(minutes: number, priority: number, message: unknown, unit = 'kios
 describe('parseJournal', () => {
   it('reads each entry at its time and level, and skips what is not a text line', () => {
     const text = [
-      entry(0, 6, 'Checking the dev channel'),
-      entry(1, 7, 'pointer: dev+bbb'),
-      entry(2, 4, 'Going back to the previous version; dev+bbb is not installed again.', 'kiosk-health.service'),
+      entry(0, 6, 'Checking the beta channel'),
+      entry(1, 7, 'pointer: v1.0.1+bbb'),
+      entry(2, 4, 'Going back to the previous version; v1.0.1+bbb is not installed again.', 'kiosk-health.service'),
       entry(3, 3, '  The download broke off.  '),
       entry(4, 2, 'Out of space'),
       entry(5, 6, [104, 105]),
@@ -35,19 +35,19 @@ describe('parseJournal', () => {
       {
         at: '2026-12-05T04:30:00.000Z',
         level: 'info',
-        _msg: 'Checking the dev channel',
+        _msg: 'Checking the beta channel',
         unit: 'kiosk-update-nightly.service'
       },
       {
         at: '2026-12-05T04:31:00.000Z',
         level: 'debug',
-        _msg: 'pointer: dev+bbb',
+        _msg: 'pointer: v1.0.1+bbb',
         unit: 'kiosk-update-nightly.service'
       },
       {
         at: '2026-12-05T04:32:00.000Z',
         level: 'warn',
-        _msg: 'Going back to the previous version; dev+bbb is not installed again.',
+        _msg: 'Going back to the previous version; v1.0.1+bbb is not installed again.',
         unit: 'kiosk-health.service'
       },
       {
@@ -66,10 +66,10 @@ function sources(overrides: Partial<HealthSources> = {}) {
   const asked: [number, number][] = [];
   const all: HealthSources = {
     history: () =>
-      Promise.resolve({ running: 'dev+aaa', nightly: { at: AT, result: 'rolled_back', version: 'dev+bbb' } }),
+      Promise.resolve({ running: 'v1.0.0+aaa', nightly: { at: AT, result: 'rolled_back', version: 'v1.0.1+bbb' } }),
     journal: (since, until) => {
       asked.push([since, until]);
-      return Promise.resolve(entry(9, 4, 'dev+bbb did not start properly', 'kiosk-health.service'));
+      return Promise.resolve(entry(9, 4, 'v1.0.1+bbb did not start properly', 'kiosk-health.service'));
     },
     reported: () => Promise.resolve(null),
     ...overrides
@@ -81,16 +81,16 @@ describe('readHealthReport', () => {
   it('carries a failed update not reported yet, with its run’s journal lines', async () => {
     const { all, asked } = sources();
     await expect(readHealthReport(all)).resolves.toEqual({
-      version: 'dev+aaa',
+      version: 'v1.0.0+aaa',
       update_failure: {
         at: '2026-12-05T04:40:00.000Z',
-        version: 'dev+bbb',
+        version: 'v1.0.1+bbb',
         result: 'rolled_back',
         logs: [
           {
             at: '2026-12-05T04:39:00.000Z',
             level: 'warn',
-            _msg: 'dev+bbb did not start properly',
+            _msg: 'v1.0.1+bbb did not start properly',
             unit: 'kiosk-health.service'
           }
         ]
@@ -102,23 +102,23 @@ describe('readHealthReport', () => {
 
   it('is just the version once the failure was reported, after a run that went well, or before any', async () => {
     const reported = sources({ reported: () => Promise.resolve('2026-12-05T04:40:00.000Z') });
-    await expect(readHealthReport(reported.all)).resolves.toEqual({ version: 'dev+aaa', update_failure: null });
+    await expect(readHealthReport(reported.all)).resolves.toEqual({ version: 'v1.0.0+aaa', update_failure: null });
     expect(reported.asked).toEqual([]);
     const fine = sources({
-      history: () => Promise.resolve({ running: 'dev+bbb', nightly: { at: AT, result: 'installed' } })
+      history: () => Promise.resolve({ running: 'v1.0.1+bbb', nightly: { at: AT, result: 'installed' } })
     });
-    await expect(readHealthReport(fine.all)).resolves.toEqual({ version: 'dev+bbb', update_failure: null });
+    await expect(readHealthReport(fine.all)).resolves.toEqual({ version: 'v1.0.1+bbb', update_failure: null });
     const none = sources({ history: () => Promise.resolve({ running: null, nightly: null }) });
     await expect(readHealthReport(none.all)).resolves.toEqual({ version: 'unknown', update_failure: null });
   });
 
   it('reports a failure with no version and no lines when the journal cannot be read', async () => {
     const { all } = sources({
-      history: () => Promise.resolve({ running: 'dev+aaa', nightly: { at: AT, result: 'failed' } }),
+      history: () => Promise.resolve({ running: 'v1.0.0+aaa', nightly: { at: AT, result: 'failed' } }),
       journal: () => Promise.reject(new Error('journalctl: not found'))
     });
     await expect(readHealthReport(all)).resolves.toEqual({
-      version: 'dev+aaa',
+      version: 'v1.0.0+aaa',
       update_failure: { at: '2026-12-05T04:40:00.000Z', version: null, result: 'failed', logs: [] }
     });
   });

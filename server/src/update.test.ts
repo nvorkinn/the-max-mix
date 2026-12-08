@@ -62,7 +62,7 @@ afterEach(() => {
 describe('runUpdate', () => {
   it('runs kiosk-update.service while its journal streams, and says what waits for a restart', async () => {
     const h = harness();
-    const finished = runUpdate(h.send, new AbortController().signal, () => Promise.resolve('dev+bbb'), h.io);
+    const finished = runUpdate(h.send, new AbortController().signal, () => Promise.resolve('v1.0.1+bbb'), h.io);
     await tick();
     expect(h.order).toEqual([
       'journalctl --unit kiosk-update.service --follow --since=@1700000000 --output short-iso --no-hostname --no-pager',
@@ -74,7 +74,7 @@ describe('runUpdate', () => {
     expect(h.messages).toEqual([
       { type: 'status', state: 'installing' },
       { type: 'log', line: '… kiosk-update[1]: Update progress: 40% Copying image' },
-      { type: 'status', state: 'installed', message: 'dev+bbb' }
+      { type: 'status', state: 'installed', message: 'v1.0.1+bbb' }
     ]);
   });
 
@@ -119,7 +119,7 @@ describe('runUpdate', () => {
   it('stops the follower when the app goes away, and sends nothing more', async () => {
     const h = harness();
     const controller = new AbortController();
-    const finished = runUpdate(h.send, controller.signal, () => Promise.resolve('dev+bbb'), h.io);
+    const finished = runUpdate(h.send, controller.signal, () => Promise.resolve('v1.0.1+bbb'), h.io);
     await tick();
     const journal = h.journalFor('kiosk-update.service')?.child;
     controller.abort();

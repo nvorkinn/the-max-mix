@@ -1,9 +1,9 @@
 name: Build bundle
 
-# Builds THE MAX MIX's A/B update bundle (image/build.sh bundle, the-max-mix.raucb) for image.yml (dev and branch
-# channels, and check builds on pull requests) and release.yml (beta releases, which promote.yml makes stable). A signed
-# build leaves it as the bundle artifact for the caller to publish, with the app on its own beside it
-# (the-max-mix.app.tar.gz, .app.json and .app.json.sig) for Pis that need nothing else; a check build publishes nothing.
+# Builds THE MAX MIX's A/B update bundle (image/build.sh bundle, the-max-mix.raucb) for image.yml (check builds on main
+# and on pull requests) and release.yml (beta releases, which promote.yml makes stable). A signed build leaves it as the
+# bundle artifact for the caller to publish, with the app on its own beside it (the-max-mix.app.tar.gz, .app.json and
+# .app.json.sig) for Pis that need nothing else; a check build uploads no bundle and publishes nothing.
 #
 # Fast on purpose: the slow part, Raspberry Pi OS with image/packages.txt installed, is a cached base layer rebuilt only
 # when its inputs change or once a week, on GitHub's arm64 runners (no QEMU). The web app and kiosk-server are built in
@@ -12,7 +12,7 @@ on:
   workflow_call:
     inputs:
       channel:
-        description: The bundle's channel or tag (dev, branch-<name>, v1.2.3), recorded in its version
+        description: The release tag (v1.2.3-beta), or check for a build that is not published; recorded in its version
         required: true
         type: string
       version:

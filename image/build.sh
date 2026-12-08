@@ -15,9 +15,8 @@
 #                                         in nothing else: the-max-mix.app.tar.gz, and the-max-mix.app.json, which
 #                                         names it, with its signature by the same key (the-max-mix.app.json.sig).
 #                                         <artefacts> holds app/ (the built web app), server/ (package.json,
-#                                         node_modules, src/) and shared/ (src/); <ref> is
-#                                         the tag or the channel
-#                                         (dev, branch-<name>). Nothing is compiled here.
+#                                         node_modules, src/) and shared/ (src/); <ref> is the release's tag, or
+#                                         check for a build that is not published. Nothing is compiled here.
 #   build.sh app-config <countdown> <version>
 #                                         prints the app's config.json: which countdown-server it uses (dev for
 #                                         countdown.build, production for countdown.run) and the release it is
@@ -383,7 +382,7 @@ pack_app() {
   step "Built $app.tar.gz ($(mib "$app.tar.gz")) for OS $os"
 }
 
-# The app's config.json (web/src/config/runtimeConfig.ts): what differs between the dev channels' app and stable's.
+# The app's config.json (web/src/config/runtimeConfig.ts): what differs between the beta channel's app and stable's.
 # The stable app names countdown.run alone, never countdown.build.
 app_config() {
   local countdown=$1 version=$2 domain

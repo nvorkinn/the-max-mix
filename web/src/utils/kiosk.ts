@@ -92,8 +92,8 @@ export function factoryReset(): void {
 }
 
 /**
- * What the Pi runs, at the kiosk's last start: the release tag (v1.2.3) or the channel (dev, branch-<name>) its image
- * was built for, and the commit it was built from (kiosk-session puts both in the app's address).
+ * What the Pi runs, at the kiosk's last start: the release tag (v1.2.3, v1.2.3-beta) its image was built for, or the
+ * name of a build that is no release, and the commit it was built from (kiosk-session puts both in the app's address).
  */
 export interface PiVersion {
   ref: string;
