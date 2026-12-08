@@ -1,8 +1,8 @@
 name: Flash image
 
 # Promotes a bundle to THE MAX MIX's flash image for Raspberry Pi Imager: that bundle's slot images, unchanged, on a
-# six-partition A/B card (image/build.sh card). Every new release runs it (release.yml) once the release is published,
-# so the flash image follows the latest release. Run it by hand with a release tag (or dev, or branch-<name>) when a
+# six-partition A/B card (image/build.sh card). Every new stable release runs it (promote.yml) once the release is
+# published, so the flash image follows the latest release. Run it by hand with a release tag (or dev, or branch-<name>) when a
 # freshly flashed Pi should start from something else. A freshly flashed Pi updates itself to its channel's newest
 # bundle at its first check, so the flash image may lag behind.
 #
@@ -19,7 +19,7 @@ on:
         description: The release tag (v1.2.3) or channel (dev, branch-<name>) whose bundle to promote
         required: true
         type: string
-  # From release.yml, which grants contents: write for the publish job.
+  # From promote.yml, which grants contents: write for the publish job.
   workflow_call:
     inputs:
       from:
