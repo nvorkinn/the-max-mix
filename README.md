@@ -173,13 +173,20 @@ heartbeat, lyrics, other kiosk calls, everything else); untick a kind to mute it
 ## Releases
 
 THE MAX MIX is not hosted anywhere: each kiosk serves the copy of the web app that came in its update bundle (server,
-"The web app"). [`release.yml`](.github/workflows/release.yml) runs when a version tag is pushed (or by hand for an
-existing tag): it checks the tag is on `main`, builds the Pis' signed update bundle from it (`bundle.yml`), which holds
-the web app built with the release's version, and publishes the GitHub release with the bundle on it. Stable Pis
-install the latest release's bundle at their next update, so a release is how a change reaches them; a merge to `main`
-reaches only the Pis on the `dev` channel.
+"The web app"). A release takes two steps:
 
-To release, push a tag: `git tag v1.2.3 && git push origin v1.2.3`.
+1. **Beta:** push a beta tag from `main`: `git tag v1.2.3-beta && git push origin v1.2.3-beta` (a second beta of the
+   same version is `v1.2.3-beta.2`). [`release.yml`](.github/workflows/release.yml) checks the tag is on `main`, builds
+   the Pis' signed update bundle from it (`bundle.yml`), with the app's `config.json` naming countdown.build, publishes
+   it as a pre-release and points the `beta` channel at it. Only Pis on the beta channel install it.
+2. **Stable:** once the beta has been tried, Actions > Promote > Run workflow with the beta tag.
+   [`promote.yml`](.github/workflows/promote.yml) makes `v1.2.3` at the same commit from the beta's bundle, with only
+   the app's `config.json` (now naming countdown.run) and the release's name changed, publishes it as the latest
+   release, which stable Pis install, and makes it the flash image. A plain `v1.2.3` tag push is refused.
+
+The app reads which countdown-server it uses, and its version, from `config.json` beside `index.html`
+(`web/src/config/runtimeConfig.ts`), so a promotion swaps that file and builds nothing again. A merge to `main` reaches
+only the Pis on the `dev` channel.
 
 ## Local development
 
@@ -301,15 +308,15 @@ Pi's own settings in `/data/the-max-mix/kiosk.env` ([image/README.md](image/READ
   request to the bundle's URL. An update installs in the
   background, then the screen shows "Restarting to update" with a 20-second countdown; "Not now" leaves it installed
   until the next night. About > Check for updates does the same on any Pi.
-- **Releases** are what stable Pis follow. Create a release for a new tag on `main` with GitHub's **New release** form,
-  or push a version tag from `main` (`git tag v1.12.0 && git push origin v1.12.0`): the Release workflow builds the bundle,
-  which carries the web app, from the tag and then publishes the GitHub release with the bundle uploaded last. A Pi
-  installs a release only once its bundle is there. The version in the kiosk's Settings is the release's name.
-- **The flash image** follows the releases: once a new release is out, the Release workflow puts its bundle's slots on
+- **Releases** are beta first, then stable (see [Releases](#releases)): a beta tag (`v1.12.0-beta`) from `main` reaches
+  the Pis on the beta channel, and Actions > Promote makes the stable `v1.12.0` from it for every other Pi. Each bundle
+  goes up last, so a Pi installs a release only once it is all there. The version in the kiosk's Settings is the
+  release's name.
+- **The flash image** follows the stable releases: once one is out, the Promote workflow puts its bundle's slots on
   a card image for Imager. To promote something else, Actions > Flash image > Run workflow with a tag (or `dev`). A
   freshly flashed Pi updates itself to its channel's newest bundle, so it may lag.
-- **Roll back:** run the Release workflow by hand with the earlier tag; it marks that release, with the bundle it
-  already has, as the latest again, and the Pis install it as an ordinary update. On a Pi over SSH, `sudo kiosk-rollback`
+- **Roll back:** run the Release workflow by hand with the earlier tag. A stable tag becomes the latest release again,
+  and a beta tag the beta channel's, with the bundle it already has; the Pis install it as an ordinary update. On a Pi over SSH, `sudo kiosk-rollback`
   boots the other slot at once, since it still holds the previous version.
 - **Check an update:** `sudo kiosk-status` on the Pi shows the last nightly update and Check for updates, the health
   check after a boot (and any rollback) and the kiosk's warnings; `journalctl -p warning` lists every warning and

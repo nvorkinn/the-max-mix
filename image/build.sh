@@ -20,6 +20,14 @@
 #                                         node_modules, src/), shared/ (src/) and voice-assistant/ (from the step
 #                                         above); <ref> is the tag or the channel
 #                                         (dev, branch-<name>). Nothing is compiled here.
+#   build.sh app-config <countdown> <version>
+#                                         prints the app's config.json: which countdown-server it uses (dev for
+#                                         countdown.build, production for countdown.run) and the release it is
+#   build.sh promote <beta.raucb> <ref> <countdown> <out>
+#                                         a beta bundle as the stable release <ref>: the same slots, with only the
+#                                         app's config.json (app-config above) and release.env changed, signed again
+#                                         with $RAUC_KEY -> <out>/the-max-mix.raucb and the app on its own, as bundle
+#                                         ($RAUC_KEYRING checks <beta.raucb> instead of rootfs/etc/rauc/keyring.pem)
 #   build.sh card <the-max-mix.raucb> <out>
 #                                         a promotion: that bundle's slot images, unchanged, on a six-partition card
 #                                         -> <out>/the-max-mix.img.zst and the-max-mix.rpi-imager-manifest, plus
@@ -382,7 +390,13 @@ bundle() {
   vfat_image "$work/boot" "$contents/boot.vfat"
   ext4_image "$root" "$contents/rootfs.ext4"
 
-  local version="$ref+$commit"
+  sign_bundle "$contents" "$ref+$commit" "$out"
+  pack_app "$root" "$ref+$commit" "$os" "$out"
+}
+
+# Signs <contents> (boot.vfat and rootfs.ext4) as <out>/the-max-mix.raucb, version <version>.
+sign_bundle() {
+  local contents=$1 version=$2 out=$3
   cat > "$contents/manifest.raucm" << EOF
 [update]
 compatible=the-max-mix-pi
@@ -407,9 +421,12 @@ EOF
   rauc bundle --cert="${RAUC_CERT:-$here/rootfs/etc/rauc/keyring.pem}" --key="$RAUC_KEY" \
     --mksquashfs-args="-comp zstd -Xcompression-level 6" "$contents" "$out/the-max-mix.raucb"
   step "Built $out/the-max-mix.raucb ($(mib "$out/the-max-mix.raucb"))"
+}
 
-  # The app alone, as the bundle has it, with the release.env that names it. The signed the-max-mix.app.json says which
-  # version it is, which OS it goes with and what the archive must hash to.
+# The app alone, as the root file system <root> has it, with the release.env that names it. The signed
+# the-max-mix.app.json says which version it is, which OS it goes with and what the archive must hash to.
+pack_app() {
+  local root=$1 version=$2 os=$3 out=$4
   step "Packing the app on its own"
   local app=$out/the-max-mix.app
   tar --create --gzip --sort=name --numeric-owner --owner=0 --group=0 --mtime="@$SOURCE_DATE_EPOCH" \
@@ -420,6 +437,66 @@ EOF
     '{version: $version, os: $os, sha256: $sha256, size: $size}' > "$app.json"
   openssl dgst -sha256 -sign "$RAUC_KEY" -out "$app.json.sig" "$app.json"
   step "Built $app.tar.gz ($(mib "$app.tar.gz")) for OS $os"
+}
+
+# The app's config.json (web/src/config/runtimeConfig.ts): what differs between the dev channels' app and stable's.
+# The stable app names countdown.run alone, never countdown.build.
+app_config() {
+  local countdown=$1 version=$2 domain
+  case $countdown in
+    dev) domain=countdown.build ;;
+    production) domain=countdown.run ;;
+    *)
+      echo "countdown must be dev or production, got: $countdown" >&2
+      exit 1
+      ;;
+  esac
+  jq --null-input --arg domain "$domain" --arg version "$version" \
+    '{countdownServer: "https://app.\($domain)", countdownApi: "https://api.\($domain)", version: $version}'
+}
+
+# A beta bundle as a stable release: its slots as they are, but for the app's config.json and release.env, so that
+# stable Pis run exactly what beta Pis tested, under the stable release's name and against <countdown>'s server. The
+# commit stays the beta's.
+promote() {
+  local raucb=$1 ref=$2 countdown=$3 out=$4
+  : "${RAUC_KEY:?RAUC_KEY must name the bundle signing key file}"
+  work=$(mktemp -d)
+  step "Checking and unpacking $raucb"
+  # $RAUC_KEYRING stands in for the Pis' keyring when a check build tries this on its throwaway-signed bundle.
+  rauc extract --keyring="${RAUC_KEYRING:-$here/rootfs/etc/rauc/keyring.pem}" "$raucb" "$work/bundle"
+  local old_version build commit
+  old_version=$(sed -n 's/^version=//p' "$work/bundle/manifest.raucm")
+  build=$(sed -n 's/^build=//p' "$work/bundle/manifest.raucm")
+  commit=${old_version#*+}
+  if [[ -z $build || $commit == "$old_version" ]]; then
+    echo "$raucb has no version <ref>+<commit> and build time in its manifest" >&2
+    exit 1
+  fi
+  export SOURCE_DATE_EPOCH=$build
+  local contents=$work/contents root=$work/root
+  mkdir -p "$contents" "$root"
+  mv "$work/bundle/boot.vfat" "$work/bundle/rootfs.ext4" "$contents/"
+
+  step "Making ${old_version%%+*} into $ref"
+  local loop
+  loop=$(losetup --find --show "$contents/rootfs.ext4")
+  loops+=("$loop")
+  mount -o noatime "$loop" "$root"
+  mounts+=("$root")
+  local release=$root/usr/lib/the-max-mix/release.env
+  local os
+  os=$(sed -n 's/^KIOSK_RELEASE_OS=//p' "$release")
+  app_config "$countdown" "$ref" > "$root/opt/the-max-mix/app/config.json"
+  sed -i "s/^KIOSK_RELEASE_REF=.*/KIOSK_RELEASE_REF=$ref/" "$release"
+  touch --date="@$SOURCE_DATE_EPOCH" "$root/opt/the-max-mix/app/config.json" "$release"
+  chmod 0644 "$root/opt/the-max-mix/app/config.json"
+  pack_app "$root" "$ref+$commit" "$os" "$out"
+  umount "$root"
+  mounts=()
+  losetup --detach "$loop"
+  loops=()
+  sign_bundle "$contents" "$ref+$commit" "$out"
 }
 
 # Puts a screen's own config.txt lines on the card file $1, for screens.json's image $2: into slot A's config.txt, so the
@@ -595,6 +672,8 @@ case $command:$# in
   base:2) base "$@" ;;
   voice-assistant:1) voice_assistant "$@" ;;
   bundle:4) bundle "$@" ;;
+  app-config:2) app_config "$@" ;;
+  promote:4) promote "$@" ;;
   card:2) card "$@" ;;
   *) usage ;;
 esac

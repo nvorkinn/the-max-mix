@@ -1,9 +1,9 @@
 name: Build bundle
 
 # Builds THE MAX MIX's A/B update bundle (image/build.sh bundle, the-max-mix.raucb) for image.yml (dev and branch
-# channels, and check builds on pull requests) and release.yml (stable releases). A signed build leaves it as the bundle
-# artifact for the caller to publish, with the app on its own beside it (the-max-mix.app.tar.gz, .app.json and
-# .app.json.sig) for Pis that need nothing else; a check build publishes nothing.
+# channels, and check builds on pull requests) and release.yml (beta releases, which promote.yml makes stable). A signed
+# build leaves it as the bundle artifact for the caller to publish, with the app on its own beside it
+# (the-max-mix.app.tar.gz, .app.json and .app.json.sig) for Pis that need nothing else; a check build publishes nothing.
 #
 # Fast on purpose: the slow part, Raspberry Pi OS with image/packages.txt installed, is a cached base layer rebuilt only
 # when its inputs change or once a week, on GitHub's arm64 runners (no QEMU). The web app and kiosk-server are built in
@@ -21,7 +21,7 @@ on:
         type: string
         default: ''
       countdown:
-        description: Which countdown-server the app's config.json names, dev (countdown.build) or production (countdown.run)
+        description: The app's countdown-server, dev (countdown.build) or production (countdown.run)
         required: false
         type: string
         default: dev
@@ -68,15 +68,8 @@ jobs:
           mkdir -p "$out/server/src" "$out/shared/src"
           cp -r web/dist "$out/app"
           # What differs between channels is config.json beside index.html (web/src/config/runtimeConfig.ts): which
-          # countdown-server the app uses, and the release it is. The stable app never names countdown.build.
-          case $COUNTDOWN in
-            dev) domain=countdown.build ;;
-            production) domain=countdown.run ;;
-            *) echo "::error::countdown must be dev or production, got: $COUNTDOWN"; exit 1 ;;
-          esac
-          jq --null-input --arg domain "$domain" --arg version "${VERSION:-dev}" \
-            '{countdownServer: "https://app.\($domain)", countdownApi: "https://api.\($domain)", version: $version}' \
-            > "$out/app/config.json"
+          # countdown-server the app uses, and the release it is. promote.yml swaps it for a stable release.
+          image/build.sh app-config "$COUNTDOWN" "${VERSION:-dev}" > "$out/app/config.json"
           git ls-files -z server/src | grep -zv -e '\.test\.ts$' -e '/imager-fixtures/' -e '/fixtures\.ts$' \
             | xargs -0 cp --target-directory="$out/server/src"
           cp server/package.json server/package-lock.json "$out/server/"
@@ -176,7 +169,34 @@ jobs:
           fi
           sudo env RAUC_KEY="$key" RAUC_CERT="${RAUC_CERT:-}" image/build.sh bundle "$RUNNER_TEMP/base/base.tar.zst" \
             "$RUNNER_TEMP/artefacts" "$CHANNEL" "$RUNNER_TEMP/out"
+          # A check build also tries promote.yml's step on its bundle, which otherwise first runs on a stable release.
+          if [[ $PUBLISH != true ]]; then
+            sudo env RAUC_KEY="$key" RAUC_CERT="$RAUC_CERT" RAUC_KEYRING="$RAUC_CERT" image/build.sh promote \
+              "$RUNNER_TEMP/out/the-max-mix.raucb" v0.0.0 production "$RUNNER_TEMP/promoted"
+          fi
           sudo rm -f "$key"
+      # What promote must change, and only that: the app's config.json and release.env, in the bundle and the app alone.
+      - name: Check the promoted bundle
+        if: ${{ !inputs.sign }}
+        run: |
+          check=$RUNNER_TEMP/promote-check
+          sudo rauc extract --keyring="$RUNNER_TEMP/check.cert.pem" "$RUNNER_TEMP/promoted/the-max-mix.raucb" "$check"
+          version=$(sudo sed -n 's/^version=//p' "$check/manifest.raucm")
+          config=$(sudo debugfs -R 'cat /opt/the-max-mix/app/config.json' "$check/rootfs.ext4" 2> /dev/null)
+          release=$(sudo debugfs -R 'cat /usr/lib/the-max-mix/release.env' "$check/rootfs.ext4" 2> /dev/null)
+          app=$(jq -r .version "$RUNNER_TEMP/promoted/the-max-mix.app.json")
+          app_config=$(tar --extract --gzip --to-stdout --file="$RUNNER_TEMP/promoted/the-max-mix.app.tar.gz" app/config.json)
+          expected=$(image/build.sh app-config production v0.0.0)
+          fail() {
+            echo "::error::Promote: $*"
+            exit 1
+          }
+          [[ $version == v0.0.0+* ]] || fail "the manifest's version is $version"
+          [[ $app == "$version" ]] || fail "app.json says $app, the manifest $version"
+          [[ $(jq -S . <<< "$config") == $(jq -S . <<< "$expected") ]] || fail "the bundle's config.json is $config"
+          [[ $(jq -S . <<< "$app_config") == $(jq -S . <<< "$expected") ]] || fail "the app's config.json is $app_config"
+          grep -qx 'KIOSK_RELEASE_REF=v0.0.0' <<< "$release" || fail "release.env is: $release"
+          echo "Promoted $version: config.json and release.env as expected"
       - if: inputs.sign
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

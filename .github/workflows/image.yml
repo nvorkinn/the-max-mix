@@ -5,7 +5,8 @@ name: Image bundle
 #   dev             every push to main
 #   branch-<name>   by hand on a branch (Run workflow), or a pull request with the pi-bundle label; the pre-release goes
 #                   when the branch is deleted
-# Stable releases (v* tags) are built by release.yml. Pre-releases never become releases/latest, which stable Pis follow.
+# Beta releases (v*-beta tags) are built by release.yml and stable ones promoted from those by promote.yml. Pre-releases
+# never become releases/latest, which stable Pis follow.
 # The build itself is bundle.yml. A pull request that changes image/ builds a bundle with a throwaway key to check it,
 # and publishes nothing.
 on:
