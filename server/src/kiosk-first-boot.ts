@@ -19,8 +19,10 @@
 // 4. The Pi's identity: a machine ID the first time, and the host name from /data, which the kernel gets here because
 //    systemd set it from the image's /etc/hostname before /data was there. A Pi flashed without Imager's settings names
 //    itself the-max-mix-<the last 4 hex digits of its serial number>, so every Pi has its own name with nothing set up.
-// 5. A friend's kiosk, flashed with a host name such as the-max-mix-101, gets its name from shared/src/brand.ts
-//    (FRIEND_NAMES) the first time, kept on /data, so neither an update nor a later change to the list renames it.
+// 5. The kiosk's name, picked the first time and kept on /data, so neither an update nor a later change renames it: a
+//    friend's kiosk, flashed with a host name such as the-max-mix-101, gets its own (shared/src/brand.ts FRIEND_NAMES);
+//    every other kiosk is named after its host name, such as The Max Mix 4. Soloist, the app and everything else go by
+//    the one kept name.
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Stats } from 'node:fs';
 import { chown, mkdir, mkdtemp, readFile, realpath, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
@@ -28,9 +30,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse } from 'yaml';
-import { cleanBrandName, friendName } from '../../shared/src/brand.ts';
-import { runCommand } from './nmcli.ts';
-import type { Run } from './nmcli.ts';
+import { cleanBrandName, kioskNameFor } from '../../shared/src/brand.ts';
+import { runCommand } from './run-command.ts';
+import type { Run } from './run-command.ts';
 
 /** What the Pi keeps on /data, relative to it. persist.list binds each one over the path in its comment. */
 export const DATA_PATHS = {
@@ -42,11 +44,11 @@ export const DATA_PATHS = {
   connections: 'network/system-connections',
   /** /home/admin */
   adminHome: 'home/admin',
-  /** /data/the-max-mix/kiosk.env, the Pi's own settings (KIOSK_NAME, KIOSK_VIDEO_MODE and so on) */
+  /** /data/the-max-mix/kiosk.env, the Pi's own settings (KIOSK_VIDEO_MODE and so on) */
   kioskEnv: 'the-max-mix/kiosk.env',
   /** /data/the-max-mix/config.txt, the Pi's own lines for the boot firmware's config.txt (image-update.ts OWN_CONFIG) */
   ownConfig: 'the-max-mix/config.txt',
-  /** /data/the-max-mix/kiosk-name, the name of a friend's kiosk (shared/src/brand.ts FRIEND_NAMES), kiosk-name.ts */
+  /** /data/the-max-mix/kiosk-name, the kiosk's name (shared/src/brand.ts kioskNameFor), kiosk-name.ts */
   kioskName: 'the-max-mix/kiosk-name'
 } as const;
 
@@ -312,16 +314,12 @@ export async function ensureIdentity(data: string, current?: string, serial?: st
   return made;
 }
 
-/**
- * The name of a friend's kiosk, kept on /data once it is given: from FRIEND_NAMES by `hostname` when /data has none.
- * Undefined for a kiosk that has no name of its own (it is The Max Mix).
- */
-export async function ensureKioskName(data: string, hostname: string): Promise<string | undefined> {
+/** The kiosk's name, kept on /data once it is given: by `hostname` (kioskNameFor) when /data has none. */
+export async function ensureKioskName(data: string, hostname: string): Promise<string> {
   const file = path.join(data, DATA_PATHS.kioskName);
   const kept = cleanBrandName((await readOptional(file)) ?? '');
   if (kept) return kept;
-  const given = friendName(hostname);
-  if (given === undefined) return undefined;
+  const given = kioskNameFor(hostname);
   await writeAtomic(file, `${given}\n`, 0o644);
   return given;
 }
@@ -461,13 +459,12 @@ export async function prepareData(
   return { isGrown, isFormatted, isReset };
 }
 
-/** Gives the Pi its identity and, for a friend's kiosk, its name, from the data partition mounted at `data`. */
+/** Gives the Pi its identity and its name, from the data partition mounted at `data`. */
 async function nameThePi(data: string): Promise<void> {
   const hostname = await ensureIdentity(data, await readOptional('/etc/machine-id'), await readOptional(SERIAL_NUMBER));
   await writeFile('/proc/sys/kernel/hostname', hostname);
   console.log(`Host name ${hostname}`);
-  const kioskName = await ensureKioskName(data, hostname);
-  if (kioskName !== undefined) console.log(`Kiosk name ${kioskName}`);
+  console.log(`Kiosk name ${await ensureKioskName(data, hostname)}`);
 }
 
 /** A card folder, or a FAT partition (mounted here for the import, `mounted` collects it to unmount). */

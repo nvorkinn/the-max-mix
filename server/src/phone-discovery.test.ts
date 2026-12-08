@@ -120,7 +120,7 @@ describe('server/phone-discovery', () => {
     await fakeBluez();
     const discovery = await discoverPhones(() => null, await client());
     expect(bus.calls).toEqual([
-      'alias THE MAX MIX',
+      'alias THE MAX MIX 4',
       `agent ${AGENT} KeyboardDisplay`,
       'default agent',
       'filter auto',
@@ -168,10 +168,10 @@ describe('server/phone-discovery', () => {
     await discovery.stop();
   });
 
-  it('names the kiosk THE MAX MIX on its own', async () => {
+  it('names the kiosk THE MAX MIX 4 on its own', async () => {
     await fakeBluez();
     await nameKiosk(await client());
-    expect(bus.calls).toEqual(['alias THE MAX MIX']);
+    expect(bus.calls).toEqual(['alias THE MAX MIX 4']);
   });
 
   it('rejects naming the kiosk when there is no adapter', async () => {

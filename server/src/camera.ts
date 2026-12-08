@@ -4,8 +4,8 @@
 // libcamera only, which Chromium under Cage cannot open, so rpicam-vid reads it here and the app decodes the frames.
 // It runs only while someone is watching, and never longer than MAX_WATCH_MS.
 import { spawn } from 'node:child_process';
-import { runCommand } from './nmcli.ts';
-import type { Run } from './nmcli.ts';
+import { runCommand } from './run-command.ts';
+import type { Run } from './run-command.ts';
 
 const LIST_TIMEOUT_MS = 10_000;
 /** The camera goes off after this long however many are watching, so it is never left on. */

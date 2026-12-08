@@ -2,16 +2,15 @@
 //   node kiosk-server.ts watch   the background unit. It answers the app on 127.0.0.1 (server.ts: the speakers, routing,
 //                               the kiosk buttons, and the update stream), and every few seconds routes any stream Soloist opened again and
 //                               any chosen speaker that came back.
-import { homedir, hostname, networkInterfaces } from 'node:os';
+import { homedir, networkInterfaces } from 'node:os';
 import path from 'node:path';
 import { lanAddress } from './address.ts';
 import { useJournalPriorities } from './journal.ts';
-import { OWN_NAME } from './kiosk-name.ts';
+import { KIOSK_NAME } from './kiosk-name.ts';
 import { Nmcli } from './nmcli.ts';
 import type { ConnectRequest } from './nmcli.ts';
 import { PipeWire } from './pipewire.ts';
 import { serveSpeakers } from './server.ts';
-import { soloistDeviceName } from './soloist.ts';
 import { loadSpeakers, route, saveSpeakers, setSpeakerVolume, withNames } from './speakers.ts';
 import { stopFollowers } from './update.ts';
 
@@ -65,10 +64,7 @@ if (process.argv[2] === 'watch') {
     soloistStateDir: path.join(stateHome, 'soloist'),
     lightsSessionFile: path.join(stateHome, 'the-max-mix', 'home-assistant.json'),
     healthReportedFile: path.join(stateHome, 'the-max-mix', 'health-reported'),
-    // The name set in kiosk.env (KIOSK_NAME), else a friend's kiosk's own name, else one from its host name, so two
-    // kiosks on one account differ in Spotify.
-    soloistDeviceName: soloistDeviceName(process.env['KIOSK_NAME'] || OWN_NAME, hostname()),
-    kioskName: OWN_NAME
+    kioskName: KIOSK_NAME
   });
 } else {
   console.error('Usage: kiosk-server.ts watch');

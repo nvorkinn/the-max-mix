@@ -4,14 +4,13 @@
 // Every command is an argument list, never a shell. The password reaches nmcli on stdin (`--ask`), never in argv, so
 // `ps` does not show it, and it is never logged. The service runs as the kiosk user, which polkit lets manage
 // NetworkManager (50-kiosk-networkmanager.rules).
-import { spawn } from 'node:child_process';
 import { KIOSK_LABEL } from './kiosk-name.ts';
+import { runCommand } from './run-command.ts';
+import type { Result, Run } from './run-command.ts';
 
-const COMMAND_ENV = { LC_ALL: 'C', PATH: '/usr/sbin:/usr/bin:/sbin:/bin' };
 const WIFI_TYPE = '802-11-wireless';
 const CONNECT_WAIT_SECONDS = 45;
 const SCAN_TIMEOUT_MS = 30_000;
-const COMMAND_TIMEOUT_MS = 20_000;
 
 export type Security = 'open' | 'psk' | 'unsupported';
 
@@ -37,45 +36,6 @@ export const ERRORS = {
   scan: 'Could not scan for networks.',
   forget: 'Could not forget the network.'
 } as const;
-
-/** How a command ended: 124 means it timed out, 127 that it could not start. */
-export interface Result {
-  code: number;
-  stdout: string;
-  stderr: string;
-}
-
-export type Run = (argv: string[], stdin?: string, timeoutMs?: number) => Promise<Result>;
-
-/** Runs a command without a shell, writing `stdin` to it. Never rejects. */
-export const runCommand: Run = ([file = '', ...args], stdin = '', timeoutMs = COMMAND_TIMEOUT_MS) =>
-  new Promise(resolve => {
-    // The commands are fixed nmcli calls, found on COMMAND_ENV's PATH.
-    // eslint-disable-next-line sonarjs/no-os-command-from-path -- see above
-    const child = spawn(file, args, { env: COMMAND_ENV, timeout: timeoutMs, stdio: ['pipe', 'pipe', 'pipe'] });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
-      stderr += chunk;
-    });
-    child.on('error', error => {
-      resolve({ code: 127, stdout, stderr: error.message });
-    });
-    child.on('close', (code, signal) => {
-      resolve(
-        signal === 'SIGTERM' && code === null
-          ? { code: 124, stdout, stderr: 'timed out' }
-          : { code: code ?? 1, stdout, stderr }
-      );
-    });
-    child.stdin.on('error', () => {
-      // nmcli did not read its input (it failed first); the exit code says why.
-    });
-    child.stdin.end(stdin);
-  });
 
 /** Splits one line of `nmcli -t` output on unescaped colons; `\:` and `\\` are unescaped. */
 export function splitTerse(line: string): string[] {

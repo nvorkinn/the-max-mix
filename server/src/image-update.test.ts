@@ -50,7 +50,7 @@ function pi(options: { channel?: string; state?: Partial<UpdateState>; trial?: b
   };
   const world = {
     files: {
-      [KIOSK_ENV]: `# This Pi\nKIOSK_NAME=Kitchen\nKIOSK_UPDATE_CHANNEL="${options.channel ?? 'dev'}"\n`,
+      [KIOSK_ENV]: `# This Pi\nKIOSK_SSH=off\nKIOSK_UPDATE_CHANNEL="${options.channel ?? 'dev'}"\n`,
       [RELEASE_ENV]: 'KIOSK_RELEASE_REF=dev\nKIOSK_RELEASE_COMMIT=aaa\n'
     } as Record<string, string>,
     state,

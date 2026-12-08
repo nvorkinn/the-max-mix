@@ -4,7 +4,7 @@ import { exchange } from './fixtures.ts';
 import { activeWifiUuid, addressOf, Hotspot, HotspotError, makePassword, wifiDevice } from './hotspot.ts';
 import type { HotspotOptions } from './hotspot.ts';
 import { HOTSPOT_SSID } from './nmcli.ts';
-import type { Run } from './nmcli.ts';
+import type { Run } from './run-command.ts';
 
 const DEVICES = 'lo:loopback\nwlan0:wifi\neth0:ethernet\n';
 const ACTIVE = 'aaaa-1111:802-11-wireless:Home\nbbbb-2222:802-3-ethernet:Wired\n';

@@ -30,6 +30,8 @@ export default defineConfig({
           // still in a context of its own.
           pool: 'vmThreads',
           setupFiles: ['./web/src/test/setup.ts'],
+          // The kiosk's name, which a Pi's first boot keeps on /data (server/src/kiosk-name.ts).
+          env: { KIOSK_NAME_FILE: 'server/src/test-fixtures/kiosk-name' },
           include: ['web/src/**/*.test.{ts,tsx}', 'server/**/*.test.ts', 'shared/**/*.test.ts', 'scripts/**/*.test.ts'],
           exclude: [...configDefaults.exclude, VISUAL_TESTS],
           restoreMocks: true

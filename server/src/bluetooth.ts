@@ -2,8 +2,8 @@
 // forget one. Every command is an argument list, never a shell, and an address is checked before it is used. Once a
 // speaker is connected, PipeWire (libspa-0.2-bluetooth) makes an output for it, which speakers.ts lists and routes to
 // like an AirPlay speaker. The service runs as the kiosk user, which is in the bluetooth group (BlueZ's D-Bus policy).
-import { runCommand } from './nmcli.ts';
-import type { Run } from './nmcli.ts';
+import { runCommand } from './run-command.ts';
+import type { Run } from './run-command.ts';
 
 const ADDRESS_BYTE = /^[\dA-F]{2}$/;
 const SCAN_SECONDS = 8;
