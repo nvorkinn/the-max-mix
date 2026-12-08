@@ -305,7 +305,9 @@ Pi's own settings in `/data/the-max-mix/kiosk.env` ([image/README.md](image/READ
 - **Channels:** `stable` (the latest release) or `beta` (the current beta release), as the production countdown-server
   (countdown.run) says: it is the registry of every Pi, where only an admin moves one to beta. Every Pi starts on
   stable, and the stable app hands its identity there to kiosk-server, which the updater asks with
-  (`server/src/registry.ts`). For test Pis, `KIOSK_UPDATE_CHANNEL` in `kiosk.env` wins: `dev` is every merge to `main`;
+  (`server/src/registry.ts`). A Pi moved between the two is a separate device on each server: the app puts the other
+  server's identity and setup away and brings them back when the Pi returns (`matchIdentityToApi`), so a beta Pi is
+  set up once on countdown.build and is its old self again back on stable. For test Pis, `KIOSK_UPDATE_CHANNEL` in `kiosk.env` wins: `dev` is every merge to `main`;
   `branch-<name>` is a branch built by hand (Actions > Image bundle > Run workflow) or a pull request with the
   `pi-bundle` label. Every Pi checks at 04:30 (`kiosk-update-nightly.timer`) with one
   request to the bundle's URL. An update installs in the

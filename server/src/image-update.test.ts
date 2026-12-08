@@ -270,6 +270,17 @@ describe('the channel', () => {
     expect(world.state.channel).toBe('stable');
   });
 
+  it('keeps the answer through a nightly run', async () => {
+    const { io, world } = pi({ channel: '' });
+    world.registry.channel = 'beta';
+    world.remote.pointer = `${RELEASES}/download/v1.1.0-beta/the-max-mix-v1.1.0-beta.raucb`;
+    world.remote.version = 'v1.1.0-beta+bbb';
+    await run(io, 'nightly');
+    expect(world.fetched[0]).toBe(BETA_POINTER);
+    expect(world.state.channel).toBe('beta');
+    await expect(status(io)).resolves.toMatchObject({ channel: 'beta' });
+  });
+
   it("takes kiosk.env's dev or branch channel without asking the registry", async () => {
     const { io, world } = pi({ channel: 'branch-x' });
     world.registry.channel = 'beta';

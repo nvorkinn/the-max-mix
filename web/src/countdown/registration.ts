@@ -36,6 +36,11 @@ const SETUP_DONE_KEY = 'maxmix.setupDone';
 // The PKCE verifier of the first person's Spotify sign-in, from the kiosk's first setup report until they are signed
 // in: pairing reloads the page in between.
 const SETUP_VERIFIER_KEY = 'maxmix.setupVerifier';
+// The screens' API the items below belong to, and where another API's are put away (matchIdentityToApi).
+const IDENTITY_API_KEY = 'maxmix.deviceApi';
+const PUT_AWAY_PREFIX = 'maxmix.identityFor:';
+/** What is the kiosk's on one countdown-server: its identity, its setup there and the config it last read. */
+const PER_SERVER_KEYS = [SECRET_KEY, DEVICE_ID_KEY, SETUP_DONE_KEY, SETUP_VERIFIER_KEY, 'maxmix.deviceConfig'];
 
 /** The kiosk's secret and the device ID the server gave it, once it is registered. */
 export interface DeviceCredentials {
@@ -74,12 +79,49 @@ export function deviceCredentials(): DeviceCredentials | null {
  */
 export function forgetRegistration(): void {
   try {
+    localStorage.removeItem(IDENTITY_API_KEY);
     localStorage.removeItem(DEVICE_ID_KEY);
     localStorage.removeItem(SECRET_KEY);
     localStorage.removeItem(SETUP_DONE_KEY);
     localStorage.removeItem(SETUP_VERIFIER_KEY);
   } catch {
     // Storage is unavailable, so there was nothing kept to forget.
+  }
+}
+
+/**
+ * Makes the kiosk's identity the one for the screens' API its config.json names, before anything reads it. A Pi moved
+ * between stable (countdown.run) and beta (countdown.build) keeps the same storage, since the Pi serves both from one
+ * origin, but is a different device on each server: the other server's secret, device ID, setup and config are put
+ * away, and this server's come back when it had some, so a Pi back on stable is its old device there again. A kiosk
+ * whose identity names no server yet (from before this) keeps it for this one.
+ */
+export function matchIdentityToApi(): void {
+  const api = countdownApi();
+  if (!api) return;
+  try {
+    const owner = localStorage.getItem(IDENTITY_API_KEY);
+    if (owner !== null && owner !== api) {
+      const items = Object.fromEntries(
+        PER_SERVER_KEYS.flatMap(key => {
+          const value = localStorage.getItem(key);
+          return value === null ? [] : [[key, value]];
+        })
+      );
+      localStorage.setItem(`${PUT_AWAY_PREFIX}${owner}`, JSON.stringify(items));
+      for (const key of PER_SERVER_KEYS) localStorage.removeItem(key);
+      const kept = localStorage.getItem(`${PUT_AWAY_PREFIX}${api}`);
+      if (kept !== null) {
+        const keptItems = Object.entries(JSON.parse(kept) as Record<string, unknown>);
+        for (const [key, value] of keptItems) {
+          if (typeof value === 'string' && PER_SERVER_KEYS.includes(key)) localStorage.setItem(key, value);
+        }
+        localStorage.removeItem(`${PUT_AWAY_PREFIX}${api}`);
+      }
+    }
+    localStorage.setItem(IDENTITY_API_KEY, api);
+  } catch {
+    // Storage is unavailable, so there is no identity to match.
   }
 }
 

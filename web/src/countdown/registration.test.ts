@@ -11,6 +11,7 @@ import {
   forgetSetupVerifier,
   keepDeviceId,
   kioskScreen,
+  matchIdentityToApi,
   needsSetup,
   pairingPageUrl,
   pairingState,
@@ -186,6 +187,64 @@ describe('kioskScreen', () => {
       // eslint-disable-next-line no-await-in-loop
       expect(await kioskScreen()).toBeNull();
     }
+  });
+});
+
+describe('matchIdentityToApi', () => {
+  const RUN = 'https://api.countdown.run';
+  const BUILD = 'https://api.countdown.build';
+  const identity = () => ({
+    secret: localStorage.getItem('maxmix.deviceSecret'),
+    deviceId: localStorage.getItem('maxmix.deviceId'),
+    setupDone: localStorage.getItem('maxmix.setupDone'),
+    config: localStorage.getItem('maxmix.deviceConfig')
+  });
+
+  it('keeps an identity that names no server yet for this one', () => {
+    localStorage.setItem('maxmix.deviceSecret', 'kept-secret');
+    matchIdentityToApi();
+    expect(localStorage.getItem('maxmix.deviceSecret')).toBe('kept-secret');
+    expect(localStorage.getItem('maxmix.deviceApi')).toBe(BUILD);
+  });
+
+  it("puts another server's identity away, and brings it back when the kiosk returns to that server", () => {
+    stubRuntimeConfig('countdownApi', RUN);
+    matchIdentityToApi();
+    localStorage.setItem('maxmix.deviceSecret', 'stable-secret');
+    localStorage.setItem('maxmix.deviceId', 'stable-device');
+    localStorage.setItem('maxmix.setupDone', '1');
+    localStorage.setItem('maxmix.deviceConfig', '{"type":"touchscreen"}');
+    localStorage.setItem('maxmix.people', 'stays');
+
+    // Moved to beta: a new kiosk on the dev server, which goes through its setup there.
+    stubRuntimeConfig('countdownApi', BUILD);
+    matchIdentityToApi();
+    expect(identity()).toEqual({ secret: null, deviceId: null, setupDone: null, config: null });
+    expect(localStorage.getItem('maxmix.people')).toBe('stays');
+    localStorage.setItem('maxmix.deviceSecret', 'beta-secret');
+    localStorage.setItem('maxmix.deviceId', 'beta-device');
+
+    // Back on stable: its old device there again.
+    stubRuntimeConfig('countdownApi', RUN);
+    matchIdentityToApi();
+    expect(identity()).toEqual({
+      secret: 'stable-secret',
+      deviceId: 'stable-device',
+      setupDone: '1',
+      config: '{"type":"touchscreen"}'
+    });
+    expect(localStorage.getItem(`maxmix.identityFor:${RUN}`)).toBeNull();
+    expect(JSON.parse(localStorage.getItem(`maxmix.identityFor:${BUILD}`) ?? '{}')).toEqual({
+      'maxmix.deviceSecret': 'beta-secret',
+      'maxmix.deviceId': 'beta-device'
+    });
+  });
+
+  it('does nothing without an API', () => {
+    stubRuntimeConfig('countdownApi', '');
+    localStorage.setItem('maxmix.deviceSecret', 'kept-secret');
+    matchIdentityToApi();
+    expect(localStorage.getItem('maxmix.deviceApi')).toBeNull();
   });
 });
 

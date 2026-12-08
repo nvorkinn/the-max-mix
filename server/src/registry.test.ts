@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import touchscreen from '../../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json' with { type: 'json' };
 import { registryChannel } from './image-update-io.ts';
 import { parseHandedIdentity, parseIdentity, parseRegistryChannel, REGISTRY_API, registryFile } from './registry.ts';
 
@@ -36,6 +37,10 @@ describe('parseIdentity', () => {
 });
 
 describe('parseRegistryChannel', () => {
+  it("reads the channel in countdown-api's example touchscreen config", () => {
+    expect(parseRegistryChannel(touchscreen.config)).toBe('stable');
+  });
+
   it("reads a touchscreen's update channel", () => {
     expect(parseRegistryChannel({ type: 'touchscreen', update_channel: 'beta' })).toBe('beta');
     expect(parseRegistryChannel({ type: 'touchscreen', update_channel: 'stable' })).toBe('stable');
