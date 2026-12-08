@@ -394,8 +394,13 @@ Every Pi updates as a whole: the OS, this service and the web app
 are one signed RAUC bundle on GitHub, installed into the slot the Pi does not run from. `image-update.ts` holds the one
 code path the timer, the screen and `kiosk-rollback` share:
 
-- **Channels.** `KIOSK_UPDATE_CHANNEL` in `/data/the-max-mix/kiosk.env`: `stable` (the default; the latest release),
-  `dev` (the rolling `dev` pre-release) or `branch-<name>` (that pre-release). Every Pi checks at 04:30
+- **Channels.** `stable` (the latest release) or `beta` (the rolling `beta` pre-release, which names the current beta
+  release), as the production countdown-server's registry says (`registry.ts`). The stable app hands its device ID and
+  secret there to kiosk-server (`POST /registry`), which keeps them in `~kiosk/.local/state/the-max-mix/registry.json`;
+  each check asks `GET /api/devices/config` on api.countdown.run with them for `update_channel`, and keeps the answer
+  in the state for when it can't ask (stable until it has answered once). `KIOSK_UPDATE_CHANNEL` in
+  `/data/the-max-mix/kiosk.env` wins for test Pis: `dev` (the rolling `dev` pre-release) or `branch-<name>` (that
+  pre-release). Every Pi checks at 04:30
   (`kiosk-update-nightly.timer`, `run --nightly`), and whenever someone taps Check for updates. Each release has `bundle.txt`, which names its bundle: each build's has a name of
   its own (`the-max-mix-<tag or commit>.raucb`) and is never replaced, so a Pi in the middle of an install keeps
   streaming the file it started on.

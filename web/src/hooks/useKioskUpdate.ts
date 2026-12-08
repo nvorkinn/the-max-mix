@@ -58,6 +58,8 @@ type UpdateProgress =
 export interface KioskUpdate {
   version: PiVersion | null;
   release: boolean;
+  /** The channel the Pi follows (stable, beta, dev or branch-<name>), or null until it says. */
+  channel: string | null;
   /** A version installed and waiting for a restart (`<ref>+<commit>`), or null. */
   installed: string | null;
   /** The newest version on the channel, when it failed to start here before and so is not installed. */
@@ -240,6 +242,7 @@ export function useKioskUpdate(enabled: boolean): KioskUpdate {
   return {
     version: shown,
     release,
+    channel: status?.channel ?? null,
     installed,
     failed: status?.failed ?? null,
     busy: status?.busy ?? false,

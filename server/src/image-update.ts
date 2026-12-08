@@ -16,9 +16,14 @@
 // running slot's, install only downloads and unpacks the app onto /data (app-store.ts), and apply changes over to it
 // and restarts the kiosk, with no reboot: the health check runs at once, and a failed one changes back.
 //
+// The channel: dev or branch-<name> when kiosk.env says so (KIOSK_UPDATE_CHANNEL, for test Pis), else stable or beta,
+// as the production countdown-server's registry says (registry.ts). A check asks it; the last answer is kept in the
+// state for when it can't be asked, and until it has answered once the Pi is on stable.
+//
 // Versions are `<ref>+<commit>` (v2.53.0+1ada1d2…, dev+1ada1d2…): the bundle manifest's version, and the booted one
 // from the build's release.env.
 import type { Rauc } from './rauc.ts';
+import type { RegistryChannel } from './registry.ts';
 
 const REPO = 'nvorkinn/the-max-mix';
 /**
@@ -48,7 +53,7 @@ const NODE = '/usr/bin/node';
 /** Logged just before the reboot into a newly installed slot. */
 const RESTART_LINE = 'Restarting into the update.';
 
-type Channel = 'stable' | 'dev' | `branch-${string}`;
+export type Channel = RegistryChannel | 'dev' | `branch-${string}`;
 
 /** KEY=value lines, as systemd's EnvironmentFile reads them: # comments, values optionally in quotes. */
 export function parseEnv(content: string): Record<string, string> {
@@ -65,14 +70,17 @@ export function parseEnv(content: string): Record<string, string> {
   return values;
 }
 
-/** KIOSK_UPDATE_CHANNEL: stable, dev or branch-<name>; anything else (or nothing) is stable. */
-export function parseChannel(value: string | undefined): Channel {
+/** KIOSK_UPDATE_CHANNEL: dev or branch-<name>, which win over the registry; null for anything else (or nothing). */
+export function parseChannel(value: string | undefined): Channel | null {
   if (value === 'dev') return 'dev';
   if (value && /^branch-[\w.-]+$/.test(value)) return value as Channel;
-  return 'stable';
+  return null;
 }
 
-/** Where the channel's bundle.txt is: on the latest release, or the rolling pre-release named after the channel. */
+/**
+ * Where the channel's bundle.txt is: on the latest release for stable, else on the rolling pre-release named after the
+ * channel (beta: the current beta release's, release.yml).
+ */
 export function pointerUrl(channel: Channel): string {
   return channel === 'stable'
     ? `https://github.com/${REPO}/releases/latest/download/${POINTER}`
@@ -135,6 +143,8 @@ export interface UpdateState {
   offeredAt: number | null;
   /** The last nightly run and what came of it, for the kiosk's health report (health-report.ts). */
   nightly: NightlyRun | null;
+  /** The registry's last answer (registry.ts), for when it can't be asked; null until it has answered. */
+  channel: RegistryChannel | null;
 }
 
 /**
@@ -151,7 +161,7 @@ interface NightlyRun {
   version?: string;
 }
 
-const EMPTY: UpdateState = { pending: null, failed: [], seen: null, offeredAt: null, nightly: null };
+const EMPTY: UpdateState = { pending: null, failed: [], seen: null, offeredAt: null, nightly: null, channel: null };
 const NIGHTLY_RESULTS = new Set<string>(['up_to_date', 'installed', 'offered', 'failed', 'rolled_back']);
 
 /** The state's nightly run, or null for anything that is not one. */
@@ -171,6 +181,11 @@ export interface UpdateIO {
   readText: (file: string) => Promise<string | null>;
   /** Saves the state (root only: kiosk-server never calls it). */
   writeState: (state: UpdateState) => Promise<void>;
+  /**
+   * The Pi's channel on the production registry (registry.ts): null when the Pi has no identity there yet, or the
+   * registry doesn't know it or says nothing of a channel. Rejects offline.
+   */
+  registry: () => Promise<RegistryChannel | null>;
   /** The text of a small file at `url`; null for none (404). Rejects offline. */
   fetchText: (url: string) => Promise<string | null>;
   /** The same for a small binary file. */
@@ -198,7 +213,8 @@ export async function readState(io: Pick<UpdateIO, 'readText'>): Promise<UpdateS
       failed: Array.isArray(parsed.failed) ? parsed.failed : [],
       seen: parsed.seen ?? null,
       offeredAt: parsed.offeredAt ?? null,
-      nightly: parseNightly(parsed.nightly)
+      nightly: parseNightly(parsed.nightly),
+      channel: parsed.channel === 'stable' || parsed.channel === 'beta' ? parsed.channel : null
     };
   } catch {
     return { ...EMPTY };
@@ -217,8 +233,36 @@ function withFailed(state: UpdateState, version: string, now: number): UpdateSta
   return { ...state, failed, nightly: isTheNightRuns ? { at: now, result: 'rolled_back', version } : nightly };
 }
 
-async function readChannel(io: Pick<UpdateIO, 'readText'>): Promise<Channel> {
+/** kiosk.env's channel, when it names one. */
+async function overrideChannel(io: Pick<UpdateIO, 'readText'>): Promise<Channel | null> {
   return parseChannel(parseEnv((await io.readText(KIOSK_ENV)) ?? '')['KIOSK_UPDATE_CHANNEL']);
+}
+
+/** The channel with no look at the registry: kiosk.env's, else the registry's last answer, else stable. */
+async function knownChannel(io: Pick<UpdateIO, 'readText'>): Promise<Channel> {
+  return (await overrideChannel(io)) ?? (await readState(io)).channel ?? 'stable';
+}
+
+/**
+ * The channel, asking the registry unless kiosk.env names one. Its answer is kept when `shouldRemember` (root only);
+ * when it can't be asked, or doesn't say, the last answer stands.
+ */
+async function currentChannel(io: UpdateIO, shouldRemember: boolean): Promise<Channel> {
+  const override = await overrideChannel(io);
+  if (override) return override;
+  const state = await readState(io);
+  let answer: RegistryChannel | null;
+  try {
+    answer = await io.registry();
+  } catch {
+    answer = null;
+  }
+  if (answer === null) return state.channel ?? 'stable';
+  if (shouldRemember && answer !== state.channel) {
+    io.log(`The registry has this Pi on ${answer}.`);
+    await io.writeState({ ...state, channel: answer });
+  }
+  return answer;
 }
 
 /** What a release.env says: the version it names (null when it does not say) and the OS it goes with. */
@@ -271,7 +315,7 @@ export interface UpdateStatus {
 export async function status(io: Pick<UpdateIO, 'readText' | 'rauc'>): Promise<UpdateStatus> {
   const state = await readState(io);
   return {
-    channel: await readChannel(io),
+    channel: await knownChannel(io),
     current: await bootedVersion(io),
     installed: state.pending && !state.pending.tried ? state.pending.version : null,
     failed: state.failed.at(-1) ?? null,
@@ -309,7 +353,7 @@ export async function check(io: UpdateIO, shouldRemember = false): Promise<Check
 }
 
 async function look(io: UpdateIO, shouldRemember: boolean): Promise<{ checked: Checked; url: string | null }> {
-  const now = await status(io);
+  const now = { ...(await status(io)), channel: await currentChannel(io, shouldRemember) };
   let url: string | null;
   try {
     const pointer = await io.fetchText(pointerUrl(now.channel));

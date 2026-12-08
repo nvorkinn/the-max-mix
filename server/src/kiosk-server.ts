@@ -61,6 +61,7 @@ if (process.argv[2] === 'watch') {
     phonesFile,
     appFolder: process.env['KIOSK_APP_DIR'] ?? '',
     handoverFile: path.join(stateHome, 'the-max-mix', 'handover.json'),
+    registryFile: path.join(stateHome, 'the-max-mix', 'registry.json'),
     soloistStateDir: path.join(stateHome, 'soloist'),
     lightsSessionFile: path.join(stateHome, 'the-max-mix', 'home-assistant.json'),
     healthReportedFile: path.join(stateHome, 'the-max-mix', 'health-reported'),

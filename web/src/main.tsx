@@ -4,7 +4,7 @@ import { BRAND_LABEL } from './brand';
 import App from './App';
 import { loadRuntimeConfig } from './config/runtimeConfig';
 import { startHealthReports } from './countdown/health';
-import { needsSetup } from './countdown/registration';
+import { matchIdentityToApi, needsSetup, shareIdentity } from './countdown/registration';
 import { startSoloistPerson } from './countdown/soloist';
 import { captureBrowserErrors } from './utils/debugLog';
 import { installHttpLog } from './utils/httpLog';
@@ -23,16 +23,16 @@ installHttpLog();
 piVersion();
 if (isKiosk()) document.documentElement.classList.add('hide-cursor');
 
-/** What runs beside the app on a kiosk, once config.json says where countdown-server is. */
+/** What runs beside the app on a kiosk, once config.json says where countdown-server is and as whom. */
 function startKioskServices(): void {
-  // The Pi restarts Chromium when these heartbeats stop, and keeps the app's errors in its journal.
-  startKioskWatch();
   // The hosted app hands its saved data to the Pi, for the copy the Pi serves itself (utils/handover.ts).
   startHandover();
   // The Pi runs Spotify Soloist for whoever is active, with their own key from countdown-server (countdown/soloist.ts).
   startSoloistPerson();
   // The kiosk pings countdown-server, with a failed update's logs when there is one (countdown/health.ts).
   startHealthReports();
+  // The Pi's updater asks the production countdown-server for its channel as this kiosk (countdown/registration.ts).
+  void shareIdentity();
 }
 
 /** Starts the app, or the first-time setup wizard on a kiosk that hasn't been through it. */
@@ -47,11 +47,15 @@ function startApp(): void {
 }
 
 // config.json first (config/runtimeConfig.ts). Then the copy the Pi serves takes the hosted app's saved data, so it
-// starts signed in and registered as before.
+// starts signed in and registered as before, and the kiosk takes its identity on the server config.json names.
 void loadRuntimeConfig().then(async () => {
   if (isKiosk()) {
-    startKioskServices();
+    // The Pi restarts Chromium when these heartbeats stop, and keeps the app's errors in its journal.
+    startKioskWatch();
     await takeHandover();
+    // The identity for the server config.json names, before the kiosk's services or the app read it.
+    matchIdentityToApi();
+    startKioskServices();
   }
   startApp();
 });

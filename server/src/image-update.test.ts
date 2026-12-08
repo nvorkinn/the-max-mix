@@ -28,6 +28,7 @@ import {
 } from './image-update.ts';
 import type { UpdateIO, UpdateState } from './image-update.ts';
 import type { Progress, Rauc, Slot } from './rauc.ts';
+import type { RegistryChannel } from './registry.ts';
 
 const RELEASES = 'https://github.com/nvorkinn/the-max-mix/releases';
 const DEV = `${RELEASES}/download/dev/the-max-mix-bbb.raucb`;
@@ -42,6 +43,7 @@ function pi(options: { channel?: string; state?: Partial<UpdateState>; trial?: b
     seen: null,
     offeredAt: null,
     nightly: null,
+    channel: null,
     ...options.state
   };
   const world = {
@@ -57,6 +59,8 @@ function pi(options: { channel?: string; state?: Partial<UpdateState>; trial?: b
       /** The app on its own beside the bundle: its manifest, when the release has one. */
       manifest: null as string | null
     },
+    /** The production registry (registry.ts): the Pi's channel there, and how often it was asked. */
+    registry: { channel: null as RegistryChannel | null, isOffline: false, asked: 0 },
     /** The apps on /data: each one's `over`, the links, and what was asked of the store. */
     apps: {
       over: {} as Record<string, string>,
@@ -117,6 +121,10 @@ function pi(options: { channel?: string; state?: Partial<UpdateState>; trial?: b
     writeState: next => {
       world.state = next;
       return Promise.resolve();
+    },
+    registry: () => {
+      world.registry.asked += 1;
+      return world.registry.isOffline ? Promise.reject(new Error('offline')) : Promise.resolve(world.registry.channel);
     },
     fetchText: url => {
       world.fetched.push(url);
@@ -189,17 +197,20 @@ describe('settings', () => {
     });
   });
 
-  it('takes stable, dev and branch channels, and stable for anything else', () => {
+  it('takes dev and branch channels from kiosk.env, and leaves anything else to the registry', () => {
     expect(parseChannel('dev')).toBe('dev');
     expect(parseChannel('branch-feature-x')).toBe('branch-feature-x');
-    expect(parseChannel(undefined)).toBe('stable');
-    expect(parseChannel('')).toBe('stable');
-    expect(parseChannel('branch-../x')).toBe('stable');
-    expect(parseChannel('nightly')).toBe('stable');
+    expect(parseChannel(undefined)).toBeNull();
+    expect(parseChannel('')).toBeNull();
+    expect(parseChannel('stable')).toBeNull();
+    expect(parseChannel('beta')).toBeNull();
+    expect(parseChannel('branch-../x')).toBeNull();
+    expect(parseChannel('nightly')).toBeNull();
   });
 
   it('reads the latest release’s bundle.txt, or the channel’s pre-release’s', () => {
     expect(pointerUrl('stable')).toBe(`${RELEASES}/latest/download/bundle.txt`);
+    expect(pointerUrl('beta')).toBe(`${RELEASES}/download/beta/bundle.txt`);
     expect(pointerUrl('dev')).toBe(`${RELEASES}/download/dev/bundle.txt`);
     expect(pointerUrl('branch-x')).toBe(`${RELEASES}/download/branch-x/bundle.txt`);
   });
@@ -214,6 +225,67 @@ describe('settings', () => {
     expect(parsePointer(`${RELEASES}/download/../the-max-mix.raucb`)).toBeNull();
     expect(parsePointer(`${RELEASES}/download/dev/notes.txt`)).toBeNull();
     expect(parsePointer('')).toBeNull();
+  });
+});
+
+describe('the channel', () => {
+  const BETA_POINTER = `${RELEASES}/download/beta/bundle.txt`;
+  const STABLE_POINTER = `${RELEASES}/latest/download/bundle.txt`;
+
+  it('follows the registry, and keeps its answer for the status', async () => {
+    const { io, world } = pi({ channel: '' });
+    world.registry.channel = 'beta';
+    await expect(check(io, true)).resolves.toMatchObject({ channel: 'beta' });
+    expect(world.fetched).toEqual([BETA_POINTER]);
+    expect(world.state.channel).toBe('beta');
+    await expect(status(io)).resolves.toMatchObject({ channel: 'beta' });
+    expect(world.registry.asked).toBe(1);
+  });
+
+  it('keeps nothing when it may not write (kiosk-server)', async () => {
+    const { io, world } = pi({ channel: '' });
+    world.registry.channel = 'beta';
+    await expect(check(io)).resolves.toMatchObject({ channel: 'beta' });
+    expect(world.state.channel).toBeNull();
+  });
+
+  it('stays on the last answer when the registry is out of reach or says nothing, and is stable before any', async () => {
+    const { io, world } = pi({ channel: '', state: { channel: 'beta' } });
+    world.registry.isOffline = true;
+    await expect(check(io, true)).resolves.toMatchObject({ channel: 'beta' });
+    world.registry.isOffline = false;
+    await expect(check(io, true)).resolves.toMatchObject({ channel: 'beta' });
+    expect(world.state.channel).toBe('beta');
+
+    const fresh = pi({ channel: '' });
+    fresh.world.registry.isOffline = true;
+    await expect(check(fresh.io, true)).resolves.toMatchObject({ channel: 'stable' });
+    expect(fresh.world.fetched).toEqual([STABLE_POINTER]);
+  });
+
+  it('moves back to stable when the registry says so', async () => {
+    const { io, world } = pi({ channel: '', state: { channel: 'beta' } });
+    world.registry.channel = 'stable';
+    await expect(check(io, true)).resolves.toMatchObject({ channel: 'stable' });
+    expect(world.state.channel).toBe('stable');
+  });
+
+  it('keeps the answer through a nightly run', async () => {
+    const { io, world } = pi({ channel: '' });
+    world.registry.channel = 'beta';
+    world.remote.pointer = `${RELEASES}/download/v1.1.0-beta/the-max-mix-v1.1.0-beta.raucb`;
+    world.remote.version = 'v1.1.0-beta+bbb';
+    await run(io, 'nightly');
+    expect(world.fetched[0]).toBe(BETA_POINTER);
+    expect(world.state.channel).toBe('beta');
+    await expect(status(io)).resolves.toMatchObject({ channel: 'beta' });
+  });
+
+  it("takes kiosk.env's dev or branch channel without asking the registry", async () => {
+    const { io, world } = pi({ channel: 'branch-x' });
+    world.registry.channel = 'beta';
+    await expect(check(io, true)).resolves.toMatchObject({ channel: 'branch-x' });
+    expect(world.registry.asked).toBe(0);
   });
 });
 

@@ -449,6 +449,7 @@ export const STRINGS = {
   'about.software': { en: 'Software', nb: 'Programvare' },
   'about.debug': { en: 'Debug console', nb: 'Feilsøkingskonsoll' },
   'about.pi_software': { en: 'Pi software', nb: 'Pi-programvare' },
+  'about.beta_channel': { en: 'Beta channel', nb: 'Betakanal' },
   'about.no_version': {
     en: 'The Pi did not say which version it runs.',
     nb: 'Pi-en sa ikke hvilken versjon den kjører.'

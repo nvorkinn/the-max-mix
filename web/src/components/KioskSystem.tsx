@@ -6,12 +6,13 @@ import ConfirmButton from './ConfirmButton';
 import { SOFTWARE_LOOK, softwareStatus } from './settings/softwareStatus';
 
 /**
- * The kiosk's own section of the settings: which release (or channel and commit) the Pi runs, what its updates are
+ * The kiosk's own section of the settings: which release (or channel and commit) the Pi runs, on the beta channel or
+ * not, what its updates are
  * doing, restart and reboot. The button beside the version checks the channel and installs anything newer in the
  * background, while the tablet stays usable; the "Restarting to update" countdown (RestartCountdown) follows.
  */
 export default function KioskSystem({ update }: Readonly<{ update: KioskUpdate }>) {
-  const { version, release, isUpdating, busy, progress, percent, isStalled, start } = update;
+  const { version, release, channel, isUpdating, busy, progress, percent, isStalled, start } = update;
   const t = useT();
   const status = softwareStatus(update, t);
   const look = status && SOFTWARE_LOOK[status.state];
@@ -29,6 +30,8 @@ export default function KioskSystem({ update }: Readonly<{ update: KioskUpdate }
             {version && (
               <span className="font-mono text-muted">{release ? version.ref : `${version.ref} ${version.commit}`}</span>
             )}
+            {/* A beta release's name says beta too, but the channel stays beta on the stable release it becomes. */}
+            {channel === 'beta' && <span className="text-muted"> · {t('about.beta_channel')}</span>}
           </div>
           {/* Always in the page, so a screen reader hears what it comes to say. */}
           <div role="status">
