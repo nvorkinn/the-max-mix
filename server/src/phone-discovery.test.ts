@@ -2,7 +2,6 @@
 import { createBroker, createClient, defineInterface } from 'dbus-native';
 import type { DBusBroker, MessageBus } from 'dbus-native';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { KIOSK_LABEL } from './kiosk-name.ts';
 import { discoverPhones, nameKiosk } from './phone-discovery.ts';
 
 const AGENT = '/org/themaxmix/pairing_agent';
@@ -121,7 +120,7 @@ describe('server/phone-discovery', () => {
     await fakeBluez();
     const discovery = await discoverPhones(() => null, await client());
     expect(bus.calls).toEqual([
-      `alias ${KIOSK_LABEL}`,
+      'alias THE MAX MIX',
       `agent ${AGENT} KeyboardDisplay`,
       'default agent',
       'filter auto',
@@ -169,10 +168,10 @@ describe('server/phone-discovery', () => {
     await discovery.stop();
   });
 
-  it('names the kiosk by its name, in capitals, on its own', async () => {
+  it('names the kiosk THE MAX MIX on its own', async () => {
     await fakeBluez();
     await nameKiosk(await client());
-    expect(bus.calls).toEqual([`alias ${KIOSK_LABEL}`]);
+    expect(bus.calls).toEqual(['alias THE MAX MIX']);
   });
 
   it('rejects naming the kiosk when there is no adapter', async () => {
