@@ -414,11 +414,12 @@ describe('SetupWizard, following the setup on the server', () => {
     expect(chapter('Soloist')).toHaveTextContent('pick The Max Mix in the device list.');
   });
 
-  it('leaves Location to the phone, and gets the config again once it is saved or skipped there', async () => {
+  it('sends them back to the wizard on the phone for Location, and gets the config again once it is done there', async () => {
     onServer({ step: 'location' });
     const { rerender } = render(<SetupWizard />);
-    expect(chapter('Location')).toHaveTextContent('Tell us where the tablet is on your phone');
-    expect(chapter('Location')).toHaveTextContent('You can skip this for now.');
+    expect(current()).toBe('Location');
+    expect(chapter('Location')).toHaveTextContent('Please return to the wizard on your phone.');
+    expect(chapter('Location')).not.toHaveTextContent('postcode');
     expect(screen.queryByRole('button', { name: 'Skip for now' })).not.toBeInTheDocument();
     expect(screen.queryByRole('img', { name: CODE })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Lost the page on your phone? Show the code again' }));

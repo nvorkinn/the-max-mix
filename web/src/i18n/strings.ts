@@ -138,6 +138,7 @@ export const STRINGS = {
     nb: 'Bestemmer værmeldingen og bakgrunnen.'
   },
   'general.postcode': { en: 'Postcode', nb: 'Postnummer' },
+  'general.zip_code': { en: 'ZIP code', nb: 'ZIP-nummer' },
   'general.postcode_caption': {
     en: 'Determines the local notices on the notice board.',
     nb: 'Bestemmer de lokale oppslagene på oppslagstavlen.'
@@ -728,9 +729,9 @@ export const STRINGS = {
     en: 'Select your phone when it appears.',
     nb: 'Velg telefonen din når den dukker opp.'
   },
-  'setup.location_on_phone': {
-    en: 'Tell us where the tablet is on your phone: your postcode, and the stops you use most. You can skip this for now.',
-    nb: 'Fortell oss hvor nettbrettet står, på telefonen: postnummeret ditt og stoppene du bruker mest. Du kan hoppe over dette for nå.'
+  'setup.return_to_phone': {
+    en: 'Please return to the wizard on your phone.',
+    nb: 'Gå tilbake til veiviseren på telefonen.'
   },
   'setup.start': { en: 'Start', nb: 'Start' },
   'setup.complete': { en: 'Setup complete', nb: 'Oppsettet er ferdig' }

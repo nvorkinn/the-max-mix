@@ -9,7 +9,7 @@ import userEvent from '../../test/user';
 import { LanguageContext } from '../../i18n/language';
 import { translate } from '../../i18n/translate';
 import GeneralSettings from './GeneralSettings';
-import { noticeBoardFor, savedBoard } from './NoticeBoardDialog';
+import { noticeBoardFor, postcodeLabel, savedBoard } from './NoticeBoardDialog';
 
 const OWNED = fixture.config as TouchscreenConfig;
 
@@ -167,6 +167,16 @@ describe('GeneralSettings', () => {
     expect(onSave).toHaveBeenLastCalledWith('notice_board', { postcode: null, country: null, address: null });
   });
 
+  it('calls the postcode a ZIP code on a kiosk in the US', async () => {
+    setup({ ...OWNED, notice_board: { postcode: '10036', country: 'US', address: null } });
+    expect(screen.queryByRole('region', { name: 'Postcode' })).not.toBeInTheDocument();
+    const notices = screen.getByRole('region', { name: 'ZIP code' });
+    expect(notices).toHaveTextContent('10036');
+    await userEvent.click(within(notices).getByRole('button', { name: 'Change' }));
+    const dialog = screen.getByRole('dialog', { name: 'ZIP code' });
+    expect(within(dialog).getByRole('textbox', { name: 'ZIP code' })).toHaveValue('10036');
+  });
+
   it('shows no place and no notice board when none is set, and a search that finds nothing', async () => {
     const onSave = setup({
       ...OWNED,
@@ -212,6 +222,23 @@ describe('noticeBoardFor', () => {
     expect(noticeBoardFor('100361234')).toEqual({ postcode: '10036', country: 'US', address: null });
     expect(noticeBoardFor('1003612')).toBeNull();
     expect(noticeBoardFor('10036-12')).toBeNull();
+  });
+});
+
+describe('postcodeLabel', () => {
+  const board = (country: 'GB' | 'NO' | 'US' | null) => ({ postcode: country && '1', country, address: null });
+
+  it("goes by the notice board's country, and by the time zone without one", () => {
+    expect(postcodeLabel({ notice_board: board('US'), timezone: 'Europe/Oslo' })).toBe('general.zip_code');
+    expect(postcodeLabel({ notice_board: board('GB'), timezone: 'America/New_York' })).toBe('general.postcode');
+    expect(postcodeLabel({ notice_board: board(null), timezone: 'America/Los_Angeles' })).toBe('general.zip_code');
+    expect(postcodeLabel({ notice_board: board(null), timezone: 'America/Indiana/Indianapolis' })).toBe(
+      'general.zip_code'
+    );
+    expect(postcodeLabel({ notice_board: board(null), timezone: 'Pacific/Honolulu' })).toBe('general.zip_code');
+    expect(postcodeLabel({ notice_board: board(null), timezone: 'America/Toronto' })).toBe('general.postcode');
+    expect(postcodeLabel({ notice_board: board(null), timezone: 'Europe/London' })).toBe('general.postcode');
+    expect(postcodeLabel({ notice_board: board(null), timezone: null })).toBe('general.postcode');
   });
 });
 

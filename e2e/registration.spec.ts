@@ -276,10 +276,11 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     await shot('4b-spotify-pick');
     soloist.signIn();
 
-    // Soloist is signed in, which the kiosk tells the server: both go on to Location, with nothing to tap here.
+    // Soloist is signed in, which the kiosk tells the server: both go on to Location, with nothing to tap here. They
+    // are in Spotify on their phone, so the kiosk only sends them back to the wizard there.
     await expect(page.getByRole('region', { name: 'Location' })).toBeVisible();
     expect(setup.reports.some(report => report.soloist_signed_in === true)).toBe(true);
-    const lead = page.getByText('Tell us where the tablet is on your phone');
+    const lead = page.getByText('Please return to the wizard on your phone.');
     const lost = page.getByRole('button', { name: 'Lost the page on your phone? Show the code again' });
     await expect(lead).toBeVisible();
     await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0);

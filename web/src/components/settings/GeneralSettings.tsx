@@ -8,7 +8,7 @@ import { formatClockTime } from '../../utils/clockFormat';
 import { useT } from '../../i18n/translate';
 import type { StringId } from '../../i18n/strings';
 import CountryFlag from './CountryFlag';
-import NoticeBoardDialog, { noticeBoardPlace } from './NoticeBoardDialog';
+import NoticeBoardDialog, { noticeBoardPlace, postcodeLabel } from './NoticeBoardDialog';
 import SearchDialog from './SearchDialog';
 import SettingsSection from './SettingsSection';
 
@@ -66,6 +66,8 @@ export default function GeneralSettings({
   const t = useT();
   const [dialog, setDialog] = useState<'place' | 'notices' | null>(null);
   const notices = noticeBoardPlace(config.notice_board);
+  // A ZIP code in the US, a postcode elsewhere.
+  const postcode = postcodeLabel(config);
   const now = useClock();
 
   return (
@@ -122,7 +124,7 @@ export default function GeneralSettings({
 
         <ValueSection
           id="postcode-label"
-          title={t('general.postcode')}
+          title={t(postcode)}
           caption={t('general.postcode_caption')}
           value={
             notices ? (
@@ -155,6 +157,7 @@ export default function GeneralSettings({
       {dialog === 'notices' && (
         <NoticeBoardDialog
           board={config.notice_board}
+          label={postcode}
           onClose={() => setDialog(null)}
           onSave={board => {
             onSave('notice_board', board);
