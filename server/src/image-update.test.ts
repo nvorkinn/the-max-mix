@@ -12,6 +12,7 @@ import {
   configWithOwn,
   installedBootDevice,
   installedRootLabel,
+  isNewerRelease,
   KIOSK_ENV,
   keep,
   parseChannel,
@@ -19,6 +20,7 @@ import {
   parseManifest,
   parsePointer,
   pointerUrl,
+  releaseOrder,
   RELEASE_ENV,
   restart,
   rollback,
@@ -336,6 +338,68 @@ describe('check', () => {
     expect((await check(io)).result).toBe('none');
     world.remote.isOffline = true;
     expect(await check(io)).toMatchObject({ result: 'unreachable', latest: null });
+  });
+});
+
+describe('release order', () => {
+  it('puts a stable release after its own betas, and betas in their number order', () => {
+    expect(releaseOrder('v1.4.0+abc')).toEqual([1, 4, 0, Infinity]);
+    expect(releaseOrder('v1.4.0-beta+abc')).toEqual([1, 4, 0, 1]);
+    expect(releaseOrder('v1.4.0-beta.3')).toEqual([1, 4, 0, 3]);
+    expect(releaseOrder('dev+abc')).toBeNull();
+    expect(releaseOrder('branch-x+abc')).toBeNull();
+    expect(releaseOrder('v1.4-beta')).toBeNull();
+    expect(releaseOrder('v1.4.0.2')).toBeNull();
+  });
+
+  it('tells which of two releases is newer', () => {
+    expect(isNewerRelease('v1.4.0+a', 'v1.4.0-beta.9+b')).toBe(true);
+    expect(isNewerRelease('v1.4.0-beta.2+a', 'v1.4.0+b')).toBe(false);
+    expect(isNewerRelease('v1.4.0-beta+a', 'v1.4.0+b')).toBe(false);
+    expect(isNewerRelease('v1.4.0+a', 'v1.4.0+b')).toBe(false);
+    expect(isNewerRelease('v1.3.9-beta.2+a', 'v1.4.0+b')).toBe(false);
+    expect(isNewerRelease('v1.5.0-beta+a', 'v1.4.0+b')).toBe(true);
+    expect(isNewerRelease('v1.4.1-beta.1+a', 'v1.4.0+b')).toBe(true);
+    expect(isNewerRelease('v2.0.0-beta+a', 'v1.10.0+b')).toBe(true);
+    expect(isNewerRelease('v1.10.0+a', 'v1.9.0+b')).toBe(true);
+    expect(isNewerRelease('v1.4.0-beta.2+a', 'v1.4.0-beta+b')).toBe(true);
+    expect(isNewerRelease('v1.4.0-beta.10+a', 'v1.4.0-beta.9+b')).toBe(true);
+    expect(isNewerRelease('dev+a', 'v1.4.0+b')).toBeNull();
+  });
+});
+
+/** A Pi running stable `running`, which the registry has moved to beta, where the beta channel has `beta`. */
+function stableOnBeta(running: string, beta: string) {
+  const { io, world } = pi({ channel: '' });
+  const [ref = '', commit = ''] = running.split('+', 2);
+  world.files[RELEASE_ENV] = `KIOSK_RELEASE_REF=${ref}\nKIOSK_RELEASE_COMMIT=${commit}\n`;
+  world.registry.channel = 'beta';
+  world.remote.pointer = `${RELEASES}/download/${beta.split('+', 1)[0] ?? ''}/the-max-mix-${commit}.raucb\n`;
+  world.remote.version = beta;
+  return { io, world };
+}
+
+describe('a stable Pi moved to beta', () => {
+  it.each(['v1.4.0-beta+aaa', 'v1.4.0-beta.2+aaa', 'v1.3.0-beta.4+bbb'])(
+    'stays on stable v1.4.0 while the beta is %s, and installs nothing',
+    async beta => {
+      const { io, world } = stableOnBeta('v1.4.0+aaa', beta);
+      await expect(check(io)).resolves.toMatchObject({ channel: 'beta', result: 'up-to-date', latest: beta });
+      await expect(run(io, 'manual')).resolves.toMatchObject({ result: 'up-to-date' });
+      expect(world.installed).toEqual([]);
+    }
+  );
+
+  it('moves to a beta that is newer than the stable release', async () => {
+    const { io, world } = stableOnBeta('v1.4.0+aaa', 'v1.5.0-beta+ccc');
+    await expect(check(io)).resolves.toMatchObject({ result: 'available', latest: 'v1.5.0-beta+ccc' });
+    await run(io, 'manual');
+    expect(world.installed).toHaveLength(1);
+  });
+
+  it('still follows the beta channel back to an older beta when it runs a beta', async () => {
+    const { io } = stableOnBeta('v1.5.0-beta.2+ccc', 'v1.5.0-beta+ddd');
+    await expect(check(io)).resolves.toMatchObject({ result: 'available' });
   });
 });
 
