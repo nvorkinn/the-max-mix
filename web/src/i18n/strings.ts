@@ -734,7 +734,11 @@ export const STRINGS = {
     nb: 'Gå tilbake til veiviseren på telefonen.'
   },
   'setup.start': { en: 'Start', nb: 'Start' },
-  'setup.complete': { en: 'Setup complete', nb: 'Oppsettet er ferdig' }
+  'setup.complete': { en: 'Setup complete', nb: 'Oppsettet er ferdig' },
+  'setup.restart': {
+    en: 'The app will restart when you tap Done.',
+    nb: 'Appen starter på nytt når du trykker på Ferdig.'
+  }
 } as const satisfies Record<string, Readonly<Record<Language, string>>>;
 
 /** An id STRINGS has: any other is a compile error. */

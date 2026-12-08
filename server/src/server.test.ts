@@ -123,6 +123,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
   const performed: Action[] = [];
   const brightnesses: (number | { percent: number; fade: boolean })[] = [];
   const zones: string[] = [];
+  const finishes: (string | null)[] = [];
   const soloistRequests: SoloistRequest[] = [];
   const soloistStops: true[] = [];
   const lightCalls: unknown[] = [];
@@ -243,8 +244,12 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
     },
     setTimezone: zone => {
       zones.push(zone);
-      if (zone === 'Mars/Olympus_Mons') return Promise.resolve('unknown');
-      return Promise.resolve(zone === 'Europe/London' ? 'same' : 'changed');
+      return Promise.resolve(zone === 'Mars/Olympus_Mons' ? 'unknown' : 'changed');
+    },
+    finishSetup: zone => {
+      finishes.push(zone);
+      if (zone === null) return Promise.resolve('none');
+      return Promise.resolve(zone === 'Mars/Olympus_Mons' ? 'unknown' : 'changed');
     },
     soloist: request => {
       soloistRequests.push(request);
@@ -342,6 +347,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
     performed,
     brightnesses,
     zones,
+    finishes,
     soloistRequests,
     soloistStops,
     lightCalls,
@@ -613,14 +619,11 @@ describe('POST /display/brightness', () => {
 });
 
 describe('POST /clock/timezone', () => {
-  it("sets the Pi's time zone to the one asked for, saying whether the session restarts for it", async () => {
+  it("sets the Pi's time zone to the one asked for", async () => {
     const { deps, zones } = fakes();
     const base = await start(deps);
-    // A new zone: the session restarts a moment later, which the setup wizard waits for.
-    expect((await post(base, '/clock/timezone', { body: { timezone: 'America/New_York' } })).status).toBe(202);
-    // The zone the Pi is on already: nothing restarts.
-    expect((await post(base, '/clock/timezone', { body: { timezone: 'Europe/London' } })).status).toBe(204);
-    expect(zones).toEqual(['America/New_York', 'Europe/London']);
+    expect((await post(base, '/clock/timezone', { body: { timezone: 'America/New_York' } })).status).toBe(204);
+    expect(zones).toEqual(['America/New_York']);
   });
 
   it("refuses a body that names no zone, one tzdata doesn't have, and another origin", async () => {
@@ -635,6 +638,29 @@ describe('POST /clock/timezone', () => {
     });
     expect(elsewhere.status).toBe(403);
     expect(zones).toEqual(['Mars/Olympus_Mons']);
+  });
+});
+
+describe('POST /setup/finish', () => {
+  it('finishes the setup with the time zone asked for, or none', async () => {
+    const { deps, finishes } = fakes();
+    const base = await start(deps);
+    expect((await post(base, '/setup/finish', { body: { timezone: 'America/New_York' } })).status).toBe(204);
+    expect((await post(base, '/setup/finish', { body: {} })).status).toBe(204);
+    expect(finishes).toEqual(['America/New_York', null]);
+  });
+
+  it("refuses a zone that is no zone's name, one tzdata doesn't have, and another origin", async () => {
+    const { deps, finishes } = fakes();
+    const base = await start(deps);
+    expect((await post(base, '/setup/finish', { body: { timezone: '../../etc/passwd' } })).status).toBe(400);
+    expect((await post(base, '/setup/finish', { body: { timezone: 'Mars/Olympus_Mons' } })).status).toBe(422);
+    const elsewhere = await post(base, '/setup/finish', {
+      origin: 'https://evil.example',
+      body: { timezone: 'America/New_York' }
+    });
+    expect(elsewhere.status).toBe(403);
+    expect(finishes).toEqual(['Mars/Olympus_Mons']);
   });
 });
 

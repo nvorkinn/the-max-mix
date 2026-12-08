@@ -3,6 +3,7 @@ import { getPlaybackMode } from '../spotify/settings';
 import {
   currentWifi,
   factoryReset,
+  finishKioskSetup,
   getDismissedOffer,
   isKiosk,
   isRelease,
@@ -152,6 +153,29 @@ describe('restart and reboot', () => {
       ['http://127.0.0.1:7341/power/reboot', { method: 'POST' }],
       ['http://127.0.0.1:7341/power/reset', { method: 'POST' }]
     ]);
+  });
+});
+
+describe('finishKioskSetup', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks the kiosk to finish the setup with the time zone, or none', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await finishKioskSetup('America/New_York')).toBe(true);
+    expect(await finishKioskSetup(null)).toBe(true);
+    const calls = fetchMock.mock.calls as [string, RequestInit][];
+    expect(calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
+      ['http://127.0.0.1:7341/setup/finish', 'POST', JSON.stringify({ timezone: 'America/New_York' })],
+      ['http://127.0.0.1:7341/setup/finish', 'POST', '{}']
+    ]);
+  });
+
+  it('says no when the kiosk refuses or does not answer, as off the Pi', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 422 })));
+    expect(await finishKioskSetup('Mars/Olympus_Mons')).toBe(false);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    expect(await finishKioskSetup(null)).toBe(false);
   });
 });
 
