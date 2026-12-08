@@ -35,7 +35,7 @@ export const AREAS: Area[] = [
       /^web\/src\/countdown\//,
       /^web\/src\/hooks\/useDeviceConfig/,
       /^web\/src\/components\/setup\//,
-      /^web\/src\/hooks\/useSoloistSignIn/,
+      /^web\/src\/hooks\/useSoloist(SignIn|Device)/,
       /^web\/src\/hooks\/(useSetupStatus|usePhoneSignIn)/,
       /^web\/src\/spotify\/soloistSignIn/,
       /^\.env\.(production|development)$/
