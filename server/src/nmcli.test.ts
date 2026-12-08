@@ -12,12 +12,11 @@ import {
   parseConnectRequest,
   parseForgetRequest,
   parseScan,
-  runCommand,
   ScanError,
   signalBars,
   splitTerse
 } from './nmcli.ts';
-import type { Result, Run } from './nmcli.ts';
+import type { Result, Run } from './run-command.ts';
 
 const SCAN = [
   String.raw`Home\:Net:80:WPA2`,
@@ -430,15 +429,5 @@ describe('parseConnectRequest', () => {
     { ssid: 'Home', password: '', security: 'unsupported' }
   ])('refuses %j', body => {
     expect(parseConnectRequest(body)).toBeNull();
-  });
-});
-
-describe('runCommand', () => {
-  it('passes stdin and collects the output', async () => {
-    await expect(runCommand(['cat'], 'hello')).resolves.toEqual({ code: 0, stdout: 'hello', stderr: '' });
-  });
-
-  it('reports a program that is not there', async () => {
-    expect((await runCommand(['no-such-program-here'])).code).toBe(127);
   });
 });

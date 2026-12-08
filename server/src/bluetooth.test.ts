@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Bluetooth, BluetoothError, ERRORS, parseAddress, parseDeviceList, parseInfo } from './bluetooth.ts';
-import type { Run } from './nmcli.ts';
+import type { Run } from './run-command.ts';
 
 const SPEAKER = 'AA:BB:CC:DD:EE:FF';
 const info = (fields: Record<string, string>, uuid = 'Audio Sink (0000110b-0000-1000-8000-00805f9b34fb)') =>

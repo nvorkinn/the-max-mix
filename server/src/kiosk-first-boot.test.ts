@@ -24,7 +24,7 @@ import {
   RESET_FLAG,
   wasJustFlashed
 } from './kiosk-first-boot.ts';
-import type { Result } from './nmcli.ts';
+import type { Result } from './run-command.ts';
 
 const FIXTURES = fileURLToPath(new URL('imager-fixtures', import.meta.url));
 const fixture = (name: string, file: string) => readFile(path.join(FIXTURES, name, file), 'utf8');

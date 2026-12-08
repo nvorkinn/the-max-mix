@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Camera, CLIP_STREAM_COMMAND, FrameSplitter, hasCamera, STREAM_COMMAND } from './camera.ts';
 import type { CameraProcess, Viewer } from './camera.ts';
-import type { Result, Run } from './nmcli.ts';
+import type { Result, Run } from './run-command.ts';
 
 // rpicam-hello --list-cameras on the-max-mix-max (Pi 5, Waveshare RPI-HMI-101D) on 2026-11-26.
 const LISTED = `Available cameras

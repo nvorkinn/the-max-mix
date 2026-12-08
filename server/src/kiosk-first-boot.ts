@@ -31,8 +31,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse } from 'yaml';
 import { cleanBrandName, kioskNameFor } from '../../shared/src/brand.ts';
-import { runCommand } from './nmcli.ts';
-import type { Run } from './nmcli.ts';
+import { runCommand } from './run-command.ts';
+import type { Run } from './run-command.ts';
 
 /** What the Pi keeps on /data, relative to it. persist.list binds each one over the path in its comment. */
 export const DATA_PATHS = {

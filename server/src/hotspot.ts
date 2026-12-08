@@ -8,9 +8,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { wifiQrText } from '../../shared/src/wifi-qr.ts';
 import { handlePortalRequest, refusePortalRequest } from './hotspot-portal.ts';
 import type { Portal } from './hotspot-portal.ts';
-import { HOTSPOT_SSID, runCommand } from './nmcli.ts';
-import type { ConnectRequest, ConnectResult, Network, Run } from './nmcli.ts';
+import { HOTSPOT_SSID } from './nmcli.ts';
+import type { ConnectRequest, ConnectResult, Network } from './nmcli.ts';
 import { qrRows } from './qr.ts';
+import { runCommand } from './run-command.ts';
+import type { Run } from './run-command.ts';
 
 const CONNECTION = 'kiosk-setup';
 // What NetworkManager gives a hotspot's own address, unless it says otherwise.
