@@ -26,8 +26,8 @@ KIOSK_RELEASE_OS=<names everything but the app: the base layer's Pi OS and packa
 It drops in the built artefacts: the web app at `/opt/the-max-mix/app`, `server/src` (without its tests) with its
 `node_modules` (installed from [server/package-lock.json](../server/package-lock.json)) at
 `/opt/the-max-mix/server`, and `shared/src` beside it at `/opt/the-max-mix/shared`, so the server's imports of it
-resolve as they do in the repository, and Linux Voice Assistant at `/opt/linux-voice-assistant` (below). Spotify Soloist is not in the image: its terms do not allow passing it
-on, and each build expires after 90 days, so `kiosk-soloist-update.timer` fetches it onto `/data/soloist`, where
+resolve as they do in the repository. Spotify Soloist is not in the image: its terms do not allow passing it on, and
+each build expires after 90 days, so `kiosk-soloist-update.timer` fetches it onto `/data/soloist`, where
 `/usr/local/bin/soloist` links (the build makes the link).
 
 Beside the bundle, the build packs the app on its own: `the-max-mix.app.tar.gz` (`app`, `server`, `shared` and that
@@ -48,34 +48,6 @@ Mac's clipboard and `it2dl` downloads a file or folder to the Mac. To move to a 
 [`clipboard.sh`](rootfs/etc/profile.d/clipboard.sh) gives every interactive bash login (admin's over SSH) `cpc`, which
 copies a command, its prompt and its output with `it2copy` (`some command |& cpc`), and `cpm`, the same as a Markdown
 code block.
-
-## Linux Voice Assistant
-
-[Linux Voice Assistant](https://github.com/OHF-Voice/linux-voice-assistant) (Apache-2.0) makes the kiosk a Home
-Assistant voice satellite over the ESPHome API (port 6053; Home Assistant finds it over mDNS). The release is pinned in
-[voice-assistant/release.env](voice-assistant/release.env) and its Python packages, with their hashes, in
-[voice-assistant/requirements.txt](voice-assistant/requirements.txt): `build.sh voice-assistant` fetches that commit and
-installs those wheels for the Pi (Python 3.13, arm64), as an artefact beside the app, and the bundle puts it at
-`/opt/linux-voice-assistant` with its bytecode compiled. The build stops if Pi OS's Python is not 3.13. To move to a new
-release, change both files.
-
-`linux-voice-assistant.service` is a user unit for the kiosk user, so it records and plays through that user's PipeWire
-session. Its program (`/usr/local/lib/the-max-mix/voice-assistant`) listens on the first USB microphone PipeWire has,
-and waits for one when there is none. It plays into `kiosk_voice`, a sink nothing plays (PipeWire's
-`50-kiosk-voice.conf`): kiosk-server records each answer from it and sends it to the kiosk's reply room, one Sonos
-speaker, as an audio clip over whatever that room plays, never to the music's other speakers. Without a reply room an
-answer is only shown on the screen. Its peripheral WebSocket API is on its own port, 6055, on `127.0.0.1` only, for
-the app. Everything it keeps is in `/data/voice-assistant`, so it outlives every update:
-
-| File               | What it holds                                                                                                                                                                                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settings.env`     | `LVA_NAME` (its name in Home Assistant), `LVA_WAKE_WORD` (until Home Assistant chooses one), `LVA_MIC` (a source's `node.name`, for another microphone), `LVA_REPLY_ROOM` (the Sonos room its answers play in) and `LVA_REPLY_VOLUME` (their volume there, 20 to start with) |
-| `preferences.json` | What Home Assistant set: the wake words, volume, sensitivities and microphone settings                                                                                                                                                                                       |
-| `downloads/`       | Wake words Home Assistant had it download                                                                                                                                                                                                                                    |
-
-The first start writes `settings.env` with the kiosk's own name (`KIOSK_NAME`, else a friend's kiosk's name, else the
-host name) and `hey_home_assistant`. A change counts from the next start: `sudo systemctl --user -M kiosk@ restart
-linux-voice-assistant`. A factory reset wipes the folder.
 
 ## The Pi's own settings
 

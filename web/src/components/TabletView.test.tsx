@@ -4,7 +4,7 @@ import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import type { TouchscreenConfig } from 'countdown-api';
 import { installCanvasStub } from '../test/canvas';
 import { defined } from '../test/defined';
-import { FakeWebSocket, latestFakeSocket, resetFakeSockets } from '../test/fakeWebSocket';
+import { FakeWebSocket, fakeSocketCount, latestFakeSocket, resetFakeSockets } from '../test/fakeWebSocket';
 import { clearLyricsCache } from '../hooks/useLyrics';
 import { fetchSpotify, recordSpotifyRetryAfter, resetSpotifyRateLimit, SpotifyApiError } from '../spotify/http';
 import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json';
@@ -1515,7 +1515,7 @@ describe('TabletView', () => {
         openAbout();
         await flush();
         expect(asked('/update/check')).toHaveLength(0);
-        expect(latestFakeSocket().url).not.toBe('ws://127.0.0.1:7341/power/update');
+        expect(fakeSocketCount()).toBe(0);
 
         // Check for updates installs in the background, with the tablet usable, and the countdown follows.
         fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));

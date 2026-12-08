@@ -61,13 +61,6 @@ avahi-daemon
 libpipewire-0.3-modules
 pipewire-bin
 
-# Linux Voice Assistant (/opt/linux-voice-assistant, image/build.sh voice-assistant), the Home Assistant voice
-# satellite: Pi OS's Python, which its packages' wheels are built for; libmpv2, which plays its sounds and answers;
-# libpulse0, through which it records from the USB microphone (pipewire-pulse).
-python3
-libmpv2
-libpulse0
-
 # First boot grows and formats /data (kiosk-first-boot.service): sfdisk, partx, mkfs.ext4
 fdisk
 util-linux

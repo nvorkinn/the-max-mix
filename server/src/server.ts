@@ -86,8 +86,6 @@
 //                           when that is the production registry (registry.ts): 204, or 409 for another server; the
 //                           copy of the app this service serves only
 //   WS   /soloist           Spotify Soloist's events, and the app's commands to it (soloist-socket.ts)
-//   WS   /voice             what the voice assistant is doing: {"type": "voice", "state", "heard", "reply"}, on
-//                           connecting and after every change (voice-socket.ts, shared/src/voice.ts)
 //   Home Assistant's lights (lights.ts), the ones the kiosk's config allows; the app's origin only:
 //   POST /lights/config     {"server", "secret"}   read the kiosk's config from countdown-server for its lights: 200, the
 //                           status: {"state": "off" | "signed-out" | "connecting" | "ready" | "unreachable",
@@ -154,10 +152,9 @@ import type { ScreenInfo } from './screen.ts';
 import { SOLOIST_PATH, SoloistBridge } from './soloist-socket.ts';
 import { SoloistPlayer, validSoloistRequest } from './soloist.ts';
 import type { SoloistRequest, SoloistState } from './soloist.ts';
-import { playClip } from './sonos-clip.ts';
 import { SonosEventHub } from './sonos-events.ts';
 import type { SonosChange } from './sonos-events.ts';
-import { libraryEvents, roomSpeaker } from './sonos-library.ts';
+import { libraryEvents } from './sonos-library.ts';
 import { parseRoom, parseSonosRequest, runSonosRequest, sonos, SonosError } from './sonos.ts';
 import type { SonosOperations, SonosRequest } from './sonos.ts';
 import { speakerOutputs, speakerSinks, validChoices, validVolume } from './speakers.ts';
@@ -167,8 +164,6 @@ import type { TimezoneResult } from './timezone.ts';
 import { attachUpdateSocket } from './update-socket.ts';
 import type { Update } from './update-socket.ts';
 import { runUpdate } from './update.ts';
-import { readVoiceSettings, VoiceReply } from './voice-reply.ts';
-import { VOICE_PATH, VoiceBridge } from './voice-socket.ts';
 import { chromiumPid, CHECK_MS, monotonicNow, stopChromium, Watchdog } from './watchdog.ts';
 
 const SPEAKERS_PORT = 7341;
@@ -1272,18 +1267,7 @@ export function serveSpeakers(
   });
   const soloistPlayer = new SoloistPlayer({ stateDir: deps.soloistStateDir, deviceName: deps.soloistDeviceName });
   const streamPort = Number(process.env['SONOS_STREAM_PORT']) || DEFAULT_STREAM_PORT;
-  const voice = new VoiceBridge();
-  const voiceReply = new VoiceReply({
-    readSettings: readVoiceSettings,
-    roomSpeaker,
-    playClip,
-    baseUrl: () => {
-      const address = deps.wifi.address();
-      return address ? `http://${address}:${streamPort}` : null;
-    }
-  });
-  voice.follow(voiceReply.onActivity);
-  serveTabletStream(streamPort, undefined, (request, response) => voiceReply.handle(request, response));
+  serveTabletStream(streamPort);
   const streamUrl = () => {
     const address = deps.wifi.address();
     return address ? tabletStreamUrl(address, streamPort) : null;
@@ -1368,9 +1352,6 @@ export function serveSpeakers(
   attachUpdateSocket(server, origin, runAnUpdate, {
     [SOLOIST_PATH]: connection => {
       soloist.add(connection);
-    },
-    [VOICE_PATH]: connection => {
-      voice.add(connection);
     }
   });
   return server.listen(SPEAKERS_PORT, '127.0.0.1');

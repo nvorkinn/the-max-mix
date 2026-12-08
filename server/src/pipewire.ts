@@ -12,8 +12,7 @@ export const WPCTL = '/usr/bin/wpctl';
 // The kiosk's players: Spotify Soloist, which plays through its own stream (node.name "spotify") and only its client
 // names the soloist binary; and the browser, Chromium, which plays the Podcasts tab's episodes. Chromium is a
 // PulseAudio client of pipewire-pulse, and names itself on its stream (application.name "Chromium",
-// application.process.binary "chromium"). Both go to the same chosen speakers. Linux Voice Assistant's answers are not a
-// player's: they play into kiosk_voice (50-kiosk-voice.conf), which voice-reply.ts sends to the kiosk's one reply speaker.
+// application.process.binary "chromium"). Both go to the same chosen speakers.
 const PLAYER_NAMES = ['soloist', 'chromium'];
 /**
  * The silent sink the kiosk's PipeWire config makes (50-kiosk-raop.conf): where the music goes while no speaker is
@@ -98,7 +97,7 @@ export interface Graph {
 
 const isSink = (node: Node): boolean => node.mediaClass === 'Audio/Sink';
 
-/** An output stream of Spotify Soloist, Chromium or Linux Voice Assistant. */
+/** An output stream of Spotify Soloist or Chromium. */
 function isPlayer(node: Node): boolean {
   if (node.mediaClass !== 'Stream/Output/Audio') return false;
   const names = [node.props['application.process.binary'], node.props['application.name']];

@@ -7,7 +7,7 @@ name: Build bundle
 #
 # Fast on purpose: the slow part, Raspberry Pi OS with image/packages.txt installed, is a cached base layer rebuilt only
 # when its inputs change or once a week, on GitHub's arm64 runners (no QEMU). The web app and kiosk-server are built in
-# their own job and dropped in, with Linux Voice Assistant's wheels; nothing is compiled in the chroot.
+# their own job and dropped in; nothing is compiled in the chroot.
 on:
   workflow_call:
     inputs:
@@ -54,12 +54,8 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build the web app
         run: npm run build
-      # Linux Voice Assistant and its Python packages, as wheels for the Pi (Python 3.13, arm64): nothing to compile, so
-      # this x86 runner can make it too.
-      - name: Fetch Linux Voice Assistant
-        run: image/build.sh voice-assistant "$RUNNER_TEMP/artefacts/voice-assistant"
       # The server's packages are plain JavaScript, so they install on this x86 runner for the Pi.
-      - name: Pack the web app, the server, what they share and Linux Voice Assistant
+      - name: Pack the web app, the server and what they share
         env:
           COUNTDOWN: ${{ inputs.countdown }}
           VERSION: ${{ inputs.version }}
