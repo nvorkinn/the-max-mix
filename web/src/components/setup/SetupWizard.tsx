@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { AudioLines, Bluetooth, Check, KeyRound, LoaderCircle, MapPin, UserRound, Wifi } from 'lucide-react';
 import type { SetupStep, SpotifySignIn as ServerSignIn } from 'countdown-api';
 import { BRAND_NAME } from '../../brand';
-import { loadDeviceConfig } from '../../countdown/config';
+import { cachedDeviceConfig, loadDeviceConfig } from '../../countdown/config';
 import {
   deviceCredentials,
   deviceSecret,
@@ -22,7 +22,7 @@ import { useLanguage } from '../../i18n/language';
 import { useT } from '../../i18n/translate';
 import { peopleOnKiosk, takePhoneToPair } from '../../spotify/auth';
 import type { PersonOnKiosk } from '../../spotify/auth';
-import { isKiosk } from '../../utils/kiosk';
+import { finishKioskSetup, isKiosk } from '../../utils/kiosk';
 import { hasCamera } from '../../utils/kioskCamera';
 import { joinWifi } from '../../utils/kioskWifi';
 import { loadThemeColour } from '../../utils/themeColour';
@@ -122,6 +122,7 @@ function Complete({ person, onDone }: Readonly<{ person: PersonOnKiosk | undefin
         </div>
       )}
       <p className="setup-wizard-complete">{t('setup.complete')}</p>
+      <p className="setup-wizard-lead">{t('setup.restart')}</p>
       <button type="button" className="button search-dialog-confirm setup-wizard-button" onClick={onDone}>
         {t('common.done')}
       </button>
@@ -481,13 +482,19 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
     if (isPastLocation) void loadDeviceConfig();
   }, [isPastLocation]);
 
+  // Done was tapped and the kiosk restarts the session, which opens the app.
+  const [isRestarting, setIsRestarting] = useState(false);
   const finish = async () => {
     // The sign-in left word to offer pairing their phone, which this has done.
     takePhoneToPair();
     finishSetup();
     // The server is told, so the phone says so too; Done opens the app whether or not it hears.
     await Promise.race([report({ finished: true }), new Promise(resolve => setTimeout(resolve, FINISH_REPORT_MS))]);
-    onFinished();
+    // The kiosk takes the time zone of the place saved on Location and restarts the session, so the dashboard opens
+    // with its zone set and doesn't restart for it as it first opens. The browser that comes back opens the wizard on a
+    // setup the server has as done, which opens the app. Off the Pi, or if the kiosk doesn't answer, it opens now.
+    if (await finishKioskSetup(cachedDeviceConfig()?.timezone ?? null)) setIsRestarting(true);
+    else onFinished();
   };
   const onDone = () => void finish();
 
@@ -508,7 +515,7 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
     ) : (
       <WifiSettings wifi={wifi} onJoined={recheckWifi} />
     );
-  } else if (isAsking || wasDone) {
+  } else if (isAsking || wasDone || isRestarting) {
     page = <Waiting />;
   } else if (current === 'location') {
     // They picked the kiosk in Spotify, so the phone is in Spotify's app, not the wizard, which says Soloist is signed in

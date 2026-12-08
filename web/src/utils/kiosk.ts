@@ -58,6 +58,26 @@ export function restartKiosk(): void {
   kioskPost('/power/restart');
 }
 
+/**
+ * The setup wizard's Done: asks the kiosk to set the Pi's time zone to the config's (none: leave it), then restart the
+ * session once. Setting the zone restarts the session anyway when it is new (server/src/timezone.ts), so it happens
+ * here, with the setup's own restart, rather than over the dashboard as it first opens. False when the kiosk refused or
+ * did not answer (as off the Pi), so the wizard opens the app itself.
+ */
+export async function finishKioskSetup(timezone: string | null): Promise<boolean> {
+  try {
+    const response = await fetch(`${KIOSK_SERVICE}/setup/finish`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(timezone ? { timezone } : {}),
+      signal: AbortSignal.timeout(5000)
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Asks the kiosk to reboot the Pi. */
 export function rebootPi(): void {
   kioskPost('/power/reboot');

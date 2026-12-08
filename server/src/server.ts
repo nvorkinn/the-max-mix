@@ -71,6 +71,9 @@
 //   POST /soloist/person   {"person", "server", "secret"}   run Spotify Soloist for the active person (their Spotify ID),
 //                           with their key from countdown-server (soloist.ts): 200 {"state"}
 //   POST /soloist/stop      stop it, when nobody is signed in on the kiosk: 204
+//   POST /setup/finish      {"timezone"?: "America/New_York"}   the setup wizard's Done: set the Pi's time zone to the
+//                           config's (400: no zone's name, 422: one tzdata doesn't have), then restart the session
+//                           once, whether or not the zone changed: 204
 //   POST /power/restart, /power/reboot   restart the kiosk, reboot the Pi; /power/reset   an image-based Pi's factory
 //                           reset (kiosk-reset): wipe /data and reboot; /display/wake   turn the screen on: 204
 //   WS   /power/update      run kiosk-update.service (check, install anything newer in the background, offer the
@@ -252,6 +255,11 @@ export interface Deps {
   setBrightness: (percent: number, isFaded: boolean) => Promise<number>;
   /** Sets the Pi's time zone (timezone.ts), restarting the session when it changed. */
   setTimezone: (zone: string) => Promise<TimezoneResult>;
+  /**
+   * The end of the setup: sets the Pi's time zone when one is given (without setTimezone's own restart), then restarts
+   * the session once. 'unknown' for a zone tzdata doesn't have, which restarts nothing.
+   */
+  finishSetup: (zone: string | null) => Promise<TimezoneResult | 'none'>;
   /** Runs Spotify Soloist for the person asked for, with their own key (soloist.ts). */
   soloist: (request: SoloistRequest) => Promise<SoloistState>;
   /** Stops Spotify Soloist until someone is asked for again. */
@@ -433,6 +441,20 @@ async function timezoneStatus(request: IncomingMessage, deps: Deps): Promise<num
   const zone = validTimezone(JSON.parse(await readBody(request)) as unknown);
   if (zone === null) return 400;
   return (await deps.setTimezone(zone)) === 'unknown' ? 422 : 204;
+}
+
+/**
+ * POST /setup/finish: the setup wizard's Done. 400 for a timezone that is no zone's name, 422 for a name tzdata doesn't
+ * have, else 204, and the session restarts a moment later. The dashboard that comes back then finds the zone set
+ * already, so its own POST /clock/timezone restarts nothing (#887: that restart, over the dashboard, was a flicker).
+ */
+async function setupFinishStatus(request: IncomingMessage, deps: Deps): Promise<number> {
+  const text = await readBody(request);
+  const body = (text ? JSON.parse(text) : {}) as { timezone?: unknown } | null;
+  const asked = body?.timezone ?? null;
+  const zone = asked === null ? null : validTimezone(body);
+  if (asked !== null && zone === null) return 400;
+  return (await deps.finishSetup(zone)) === 'unknown' ? 422 : 204;
 }
 
 async function volumeStatus(request: IncomingMessage, deps: Deps): Promise<number> {
@@ -713,6 +735,10 @@ async function post(request: IncomingMessage, response: ServerResponse, deps: De
     }
     case '/clock/timezone': {
       status = await timezoneStatus(request, deps);
+      break;
+    }
+    case '/setup/finish': {
+      status = await setupFinishStatus(request, deps);
       break;
     }
     case '/soloist/person': {
@@ -1306,6 +1332,16 @@ export function serveSpeakers(
       const result = await setTimezone(zone);
       if (result === 'changed') {
         console.log(`The time zone is now ${zone}: restarting the session`);
+        // After the answer: the restart ends the page that asked.
+        setTimeout(() => void restartSession(), SESSION_RESTART_DELAY_MS);
+      }
+      return result;
+    },
+    finishSetup: async zone => {
+      const result = zone === null ? 'none' : await setTimezone(zone);
+      if (result !== 'unknown') {
+        const zoneNote = zone ? ` (time zone ${zone})` : '';
+        console.log(`The setup is finished${zoneNote}: restarting the session`);
         // After the answer: the restart ends the page that asked.
         setTimeout(() => void restartSession(), SESSION_RESTART_DELAY_MS);
       }

@@ -1,8 +1,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SetupStatus } from 'countdown-api';
+import type { SetupStatus, TouchscreenConfig } from 'countdown-api';
 import userEvent from '../../test/user';
-import { loadDeviceConfig } from '../../countdown/config';
+import { cachedDeviceConfig, loadDeviceConfig } from '../../countdown/config';
 import { deviceCredentials, finishSetup } from '../../countdown/registration';
 import { usePhonePairing } from '../../hooks/usePhonePairing';
 import { useSetupSignIn } from '../../hooks/usePhoneSignIn';
@@ -12,6 +12,7 @@ import { useSoloistKey } from '../../hooks/useSoloistKey';
 import { useSoloistSignIn } from '../../hooks/useSoloistSignIn';
 import { peopleOnKiosk, takePhoneToPair } from '../../spotify/auth';
 import type { PersonOnKiosk } from '../../spotify/auth';
+import { finishKioskSetup } from '../../utils/kiosk';
 import { hasCamera } from '../../utils/kioskCamera';
 import { joinWifi } from '../../utils/kioskWifi';
 import { useWifi } from '../settings/wifi';
@@ -26,7 +27,7 @@ vi.mock('../../countdown/registration', async importOriginal => ({
   pairingToken: vi.fn(() => Promise.resolve('a-token'))
 }));
 vi.mock('../../countdown/server', () => ({ countdownServer: () => 'https://countdown.build' }));
-vi.mock('../../countdown/config', () => ({ loadDeviceConfig: vi.fn() }));
+vi.mock('../../countdown/config', () => ({ cachedDeviceConfig: vi.fn(), loadDeviceConfig: vi.fn() }));
 vi.mock('../../hooks/usePhonePairing', () => ({ usePhonePairing: vi.fn() }));
 vi.mock('../../hooks/usePhoneSignIn', () => ({ useSetupSignIn: vi.fn() }));
 vi.mock('../../hooks/useScreenSleep', () => ({ useScreenSleep: vi.fn() }));
@@ -34,6 +35,10 @@ vi.mock('../../hooks/useSetupStatus', () => ({ useSetupStatus: vi.fn() }));
 vi.mock('../../hooks/useSoloistKey', () => ({ useSoloistKey: vi.fn() }));
 vi.mock('../../hooks/useSoloistSignIn', () => ({ useSoloistSignIn: vi.fn() }));
 vi.mock('../../spotify/auth', () => ({ peopleOnKiosk: vi.fn(), takePhoneToPair: vi.fn() }));
+vi.mock('../../utils/kiosk', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../utils/kiosk')>()),
+  finishKioskSetup: vi.fn()
+}));
 vi.mock('../../utils/kioskCamera', () => ({ hasCamera: vi.fn() }));
 vi.mock('../../utils/kioskWifi', () => ({ joinWifi: vi.fn() }));
 vi.mock('../settings/wifi', () => ({ useWifi: vi.fn() }));
@@ -106,6 +111,9 @@ beforeEach(() => {
   vi.mocked(joinWifi).mockResolvedValue({ ok: true });
   onWifi({ state: 'connected', ssid: 'Home', address: 'an address' });
   vi.mocked(loadDeviceConfig).mockResolvedValue(null);
+  vi.mocked(cachedDeviceConfig).mockReturnValue(null);
+  // Off the Pi: no kiosk service to restart the session, so Done opens the app itself.
+  vi.mocked(finishKioskSetup).mockResolvedValue(false);
   report.mockResolvedValue(true);
   // The server follows the setup, which is on Account until someone owns the kiosk.
   onServer({ step: 'account' });
@@ -493,6 +501,7 @@ describe('SetupWizard, following the setup on the server', () => {
     onServer({ step: 'done' });
     rerender(<SetupWizard onFinished={onFinished} />);
     expect(screen.getByText('Setup complete')).toBeInTheDocument();
+    expect(screen.getByText('The app will restart when you tap Done.')).toBeInTheDocument();
     expect(finishSetup).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(report).toHaveBeenLastCalledWith({ finished: true });
@@ -501,6 +510,26 @@ describe('SetupWizard, following the setup on the server', () => {
     await waitFor(() => {
       expect(onFinished).toHaveBeenCalledTimes(1);
     });
+    // Location was skipped, so there is no time zone to set.
+    expect(finishKioskSetup).toHaveBeenCalledWith(null);
+  });
+
+  it('has the kiosk take the time zone from Location and restart at Done, waiting for that, not opening the app', async () => {
+    onServer({ step: 'presence' });
+    vi.mocked(peopleOnKiosk).mockReturnValue([{ ...MAX, phoneAddress: PHONE.address }]);
+    vi.mocked(cachedDeviceConfig).mockReturnValue({ timezone: 'America/New_York' } as TouchscreenConfig);
+    vi.mocked(finishKioskSetup).mockResolvedValue(true);
+    const onFinished = vi.fn();
+    render(<SetupWizard onFinished={onFinished} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    });
+    expect(finishSetup).toHaveBeenCalled();
+    expect(report).toHaveBeenLastCalledWith({ finished: true });
+    expect(finishKioskSetup).toHaveBeenCalledWith('America/New_York');
+    // The restart reopens the browser on a finished setup, which opens the app.
+    expect(onFinished).not.toHaveBeenCalled();
   });
 
   it('opens the app at Done without waiting long for a server that does not answer', async () => {
