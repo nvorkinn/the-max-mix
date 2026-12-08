@@ -71,6 +71,8 @@
 //   POST /soloist/person   {"person", "server", "secret"}   run Spotify Soloist for the active person (their Spotify ID),
 //                           with their key from countdown-server (soloist.ts): 200 {"state"}
 //   POST /soloist/stop      stop it, when nobody is signed in on the kiosk: 204
+//   GET  /soloist/device    {"name"}: the name Soloist goes by in Spotify's device list, fixed as the service starts, so
+//                           the setup can show it before Soloist runs (the app's origin only)
 //   POST /setup/finish      {"timezone"?: "America/New_York"}   the setup wizard's Done: set the Pi's time zone to the
 //                           config's (400: no zone's name, 422: one tzdata doesn't have), then restart the session
 //                           once, whether or not the zone changed: 204
@@ -264,6 +266,8 @@ export interface Deps {
   soloist: (request: SoloistRequest) => Promise<SoloistState>;
   /** Stops Spotify Soloist until someone is asked for again. */
   stopSoloist: () => Promise<void>;
+  /** The name Soloist goes by in Spotify Connect (soloistDeviceName), which never changes while the service runs. */
+  soloistDeviceName: string;
   /** Home Assistant's lights that the kiosk's config allows (lights.ts). */
   lights: {
     configure: (request: ConfigRequest) => Promise<LightsStatus>;
@@ -1136,6 +1140,13 @@ function appOnlyGet(
       return Promise.resolve();
     };
   }
+  // The kiosk's name in Spotify is for the app's setup, not for any page that asks.
+  if (url === '/soloist/device') {
+    return () => {
+      sendJson(response, 200, { name: deps.soloistDeviceName });
+      return Promise.resolve();
+    };
+  }
   // The lights are the household's, and following them keeps a connection to Home Assistant open.
   if (url === '/lights') {
     return () => {
@@ -1349,6 +1360,7 @@ export function serveSpeakers(
     },
     soloist: request => soloistPlayer.play(request),
     stopSoloist: () => soloistPlayer.stop(),
+    soloistDeviceName: deps.soloistDeviceName,
     lights: {
       configure: request => lights.configure(request),
       status: () => lights.status(),

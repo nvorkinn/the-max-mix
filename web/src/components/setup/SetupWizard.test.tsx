@@ -8,6 +8,7 @@ import { usePhonePairing } from '../../hooks/usePhonePairing';
 import { useSetupSignIn } from '../../hooks/usePhoneSignIn';
 import { useScreenSleep } from '../../hooks/useScreenSleep';
 import { useSetupStatus } from '../../hooks/useSetupStatus';
+import { useSoloistDevice } from '../../hooks/useSoloistDevice';
 import { useSoloistKey } from '../../hooks/useSoloistKey';
 import { useSoloistSignIn } from '../../hooks/useSoloistSignIn';
 import { peopleOnKiosk, takePhoneToPair } from '../../spotify/auth';
@@ -32,6 +33,7 @@ vi.mock('../../hooks/usePhonePairing', () => ({ usePhonePairing: vi.fn() }));
 vi.mock('../../hooks/usePhoneSignIn', () => ({ useSetupSignIn: vi.fn() }));
 vi.mock('../../hooks/useScreenSleep', () => ({ useScreenSleep: vi.fn() }));
 vi.mock('../../hooks/useSetupStatus', () => ({ useSetupStatus: vi.fn() }));
+vi.mock('../../hooks/useSoloistDevice', () => ({ useSoloistDevice: vi.fn() }));
 vi.mock('../../hooks/useSoloistKey', () => ({ useSoloistKey: vi.fn() }));
 vi.mock('../../hooks/useSoloistSignIn', () => ({ useSoloistSignIn: vi.fn() }));
 vi.mock('../../spotify/auth', () => ({ peopleOnKiosk: vi.fn(), takePhoneToPair: vi.fn() }));
@@ -105,6 +107,8 @@ beforeEach(() => {
   vi.mocked(deviceCredentials).mockReturnValue(CREDENTIALS);
   vi.mocked(peopleOnKiosk).mockReturnValue([MAX]);
   vi.mocked(useSoloistKey).mockReturnValue('saved');
+  // Off the Pi: no kiosk service to say what Soloist is called, so the wizard goes by Soloist's word.
+  vi.mocked(useSoloistDevice).mockReturnValue(null);
   vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: true, deviceName: KIOSK });
   vi.mocked(usePhonePairing).mockReturnValue(pairing);
   vi.mocked(hasCamera).mockResolvedValue(false);
@@ -406,6 +410,19 @@ describe('SetupWizard, following the setup on the server', () => {
     onServer({ step: 'location', soloist_device: KIOSK });
     rerender(<SetupWizard />);
     expect(current()).toBe('Location');
+  });
+
+  it("shows and reports the name the Pi's service gives at once, before Soloist has said anything", () => {
+    onServer({ step: 'soloist_sign_in' });
+    vi.mocked(useSoloistDevice).mockReturnValue('Kitchen');
+    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: null, deviceName: null });
+    const { rerender } = render(<SetupWizard />);
+    expect(chapter('Soloist')).toHaveTextContent('Open Spotify on your phone and pick Kitchen in the device list.');
+    expect(report).toHaveBeenLastCalledWith({ soloist_device: 'Kitchen' });
+
+    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: true, deviceName: KIOSK });
+    rerender(<SetupWizard />);
+    expect(report).toHaveBeenLastCalledWith({ soloist_device: 'Kitchen', soloist_signed_in: true });
   });
 
   it('reports a name no longer than the server takes', () => {

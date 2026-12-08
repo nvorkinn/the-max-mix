@@ -9,7 +9,8 @@ import {
   deviceSecret,
   finishSetup,
   pairingPageUrl,
-  pairingToken
+  pairingToken,
+  reportedSoloistDevice
 } from '../../countdown/registration';
 import { countdownServer } from '../../countdown/server';
 import { usePhonePairing } from '../../hooks/usePhonePairing';
@@ -17,6 +18,7 @@ import { useSetupSignIn } from '../../hooks/usePhoneSignIn';
 import { useScreenSleep } from '../../hooks/useScreenSleep';
 import { useSetupStatus } from '../../hooks/useSetupStatus';
 import { useSoloistKey } from '../../hooks/useSoloistKey';
+import { useSoloistDevice } from '../../hooks/useSoloistDevice';
 import { useSoloistSignIn } from '../../hooks/useSoloistSignIn';
 import { useLanguage } from '../../i18n/language';
 import { useT } from '../../i18n/translate';
@@ -408,6 +410,10 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   const [soloistSignedIn, setSoloistSignedIn] = useState(false);
   const soloist = useSoloistSignIn(key === 'saved' && !soloistSignedIn);
   if (!soloistSignedIn && soloist.isSignedIn === true) setSoloistSignedIn(true);
+  // Its name in Spotify, which the Pi's service fixed as it started. Off the Pi, or with a service from before it said,
+  // the name is the one Soloist gives once it runs.
+  const fixedDevice = useSoloistDevice();
+  const deviceName = fixedDevice ?? soloist.deviceName;
   const [phonePaired, setPhonePaired] = useState(person !== undefined && person.phoneAddress !== '');
   const markPaired = useCallback(() => setPhonePaired(true), []);
   const address = useSetupAddress();
@@ -464,7 +470,7 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   useRegistration(wifiDone && !registered, reloadPage);
 
   // What only the kiosk knows of its setup, told to the server as each thing comes to be so.
-  const soloistDevice = soloist.deviceName ? soloist.deviceName.slice(0, 64) : undefined;
+  const soloistDevice = deviceName ? reportedSoloistDevice(deviceName) : undefined;
   useEffect(() => {
     if (!registered) return;
     const facts = {
@@ -527,7 +533,9 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
     // Nobody is signed in on this kiosk to pair a phone for (its storage was cleared since): there is only Done left.
     page = <Complete person={undefined} onDone={onDone} />;
   } else if (current === 'soloist' && step === 'soloist_sign_in') {
-    page = <SpotifyPick device={soloist.isSignedIn === false ? (soloist.deviceName ?? KIOSK_NAME) : null} />;
+    page = (
+      <SpotifyPick device={fixedDevice ?? (soloist.isSignedIn === false ? (soloist.deviceName ?? KIOSK_NAME) : null)} />
+    );
   } else if (current === 'account') {
     page = (
       <div className="setup-wizard-center">

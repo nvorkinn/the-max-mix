@@ -259,6 +259,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
       soloistStops.push(true);
       return Promise.resolve();
     },
+    soloistDeviceName: 'The Max Mix 4',
     lights: {
       configure: request => {
         lightCalls.push(request);
@@ -675,6 +676,21 @@ describe('GET /screen', () => {
   it('says when there is no screen', async () => {
     const base = await start(fakes({ screen: () => Promise.resolve(null) }).deps);
     expect((await fetch(`${base}/screen`)).status).toBe(503);
+  });
+});
+
+describe('GET /soloist/device', () => {
+  it("answers the app with Soloist's name in Spotify", async () => {
+    const base = await start(fakes().deps);
+    const response = await fetch(`${base}/soloist/device`, { headers: { Origin: ORIGIN } });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ name: 'The Max Mix 4' });
+  });
+
+  it('refuses any other origin', async () => {
+    const base = await start(fakes().deps);
+    const response = await fetch(`${base}/soloist/device`, { headers: { Origin: 'https://evil.example' } });
+    expect(response.status).toBe(403);
   });
 });
 

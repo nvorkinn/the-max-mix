@@ -11,7 +11,10 @@ export const SIGNED_OUT_AFTER_MS = 3000;
 interface SoloistSignIn {
   /** Whether Soloist is signed in to Spotify; null until it has said, and while a sign-out may only be its start. */
   isSignedIn: boolean | null;
-  /** The name it goes by in Spotify's device list; null until it has said. */
+  /**
+   * The name it goes by in Spotify's device list; null until it has said. The setup goes by the Pi's service's word
+   * (useSoloistDevice), and only by this off the Pi or with a service from before it said.
+   */
   deviceName: string | null;
 }
 

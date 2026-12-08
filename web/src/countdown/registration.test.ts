@@ -11,6 +11,7 @@ import {
   forgetSetupVerifier,
   keepDeviceId,
   kioskScreen,
+  kioskSoloistDevice,
   matchIdentityToApi,
   needsSetup,
   pairingPageUrl,
@@ -190,6 +191,27 @@ describe('kioskScreen', () => {
   });
 });
 
+describe('kioskSoloistDevice', () => {
+  it("reads Soloist's name from the Pi's service", async () => {
+    const fetch = answers(Response.json({ name: 'The Max Mix 4' }));
+    expect(await kioskSoloistDevice()).toBe('The Max Mix 4');
+    expect(fetch).toHaveBeenCalledWith('http://127.0.0.1:7341/soloist/device');
+  });
+
+  it('answers null off the Pi, or from a service that does not say', async () => {
+    for (const answer of [
+      new Error('Failed to fetch'),
+      new Response(null, { status: 404 }),
+      Response.json({ name: '  ' }),
+      Response.json({})
+    ]) {
+      answers(answer);
+      // eslint-disable-next-line no-await-in-loop
+      expect(await kioskSoloistDevice()).toBeNull();
+    }
+  });
+});
+
 describe('matchIdentityToApi', () => {
   const RUN = 'https://api.countdown.run';
   const BUILD = 'https://api.countdown.build';
@@ -304,6 +326,18 @@ describe('keeping the device', () => {
 });
 
 describe('the first setup report', () => {
+  // Off the Pi: no kiosk service to say what Soloist is called.
+  beforeEach(() => {
+    answers(new Error('Failed to fetch'));
+  });
+
+  it("names Soloist as the Pi's service calls it, so the phone has the name from the start", async () => {
+    answers(Response.json({ name: 'The Max Mix 4' }));
+    expect(await setupStart()).toMatchObject({ soloist_device: 'The Max Mix 4', spotify: { scope: SCOPES } });
+    answers(Response.json({ name: 'x'.repeat(80) }));
+    expect(await setupStart()).toMatchObject({ soloist_device: 'x'.repeat(64) });
+  });
+
   it("is the first person's Spotify sign-in, with the challenge of a verifier the kiosk keeps", async () => {
     // RFC 7636's example verifier, whose challenge is countdown-api's example report's.
     localStorage.setItem('maxmix.setupVerifier', RFC_VERIFIER);
@@ -339,6 +373,8 @@ describe('the first setup report', () => {
     );
     expect(await setupStart()).toEqual({});
     expect(setupVerifier()).toBeNull();
+    answers(Response.json({ name: 'The Max Mix 4' }));
+    expect(await setupStart()).toEqual({ soloist_device: 'The Max Mix 4' });
   });
 
   it('still answers the report when the verifier cannot be kept', async () => {

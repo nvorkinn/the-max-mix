@@ -9,8 +9,9 @@
 // The first-time setup is followed on the server too (GET and PUT /api/devices/setup), so the kiosk and its owner's
 // phone show the same step. The kiosk tells the server what only it knows: as soon as it is registered, what its first
 // person's Spotify sign-in asks for, with the challenge of a PKCE verifier it keeps here until that sign-in is done
-// (the server makes the sign-in from it when the phone gets there, and the kiosk exchanges Spotify's code itself);
-// later, what its Soloist is called and whether it is signed in, and whether the phone is paired.
+// (the server makes the sign-in from it when the phone gets there, and the kiosk exchanges Spotify's code itself), and
+// what its Soloist is called in Spotify, which the Pi's service fixes as it starts; later, whether Soloist is signed in,
+// and whether the phone is paired.
 
 import type { SetupReport, SetupStatus, TouchscreenRegistration } from 'countdown-api';
 import {
@@ -197,13 +198,39 @@ export function forgetSetupVerifier(): void {
   }
 }
 
+/** The longest Soloist name countdown-server takes in a setup report. */
+const SOLOIST_DEVICE_MAX = 64;
+
+/** The Soloist name as a setup report gives it (`soloist_device`), cut to what the server takes. */
+export function reportedSoloistDevice(name: string): string {
+  return name.slice(0, SOLOIST_DEVICE_MAX);
+}
+
 /**
- * The kiosk's first setup report: what its first person's Spotify sign-in asks for, with the challenge of the verifier
- * it keeps (a new one the first time, the same one after), so the server can make that sign-in when the phone gets
- * there. Nothing, once someone is signed in: the report then only says that the kiosk follows the setup's status.
+ * The name the kiosk's Soloist goes by in Spotify's device list, as the Pi's service fixed it when it started
+ * (GET /soloist/device), or null when it cannot say (off the Pi, or a service from before it said).
+ */
+export async function kioskSoloistDevice(): Promise<string | null> {
+  try {
+    const response = await fetch(`${KIOSK_SERVICE}/soloist/device`);
+    if (!response.ok) return null;
+    const { name } = (await response.json()) as Record<string, unknown>;
+    return typeof name === 'string' && name.trim() !== '' ? name : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The kiosk's first setup report: what its Soloist is called in Spotify, when the Pi can say, so the owner's phone has
+ * the name from the start; and what its first person's Spotify sign-in asks for, with the challenge of the verifier it
+ * keeps (a new one the first time, the same one after), so the server can make that sign-in when the phone gets there.
+ * No sign-in once someone is signed in: the report then only says that the kiosk follows the setup's status.
  */
 export async function setupStart(): Promise<SetupReport> {
-  if (peopleOnKiosk().length > 0) return {};
+  const device = await kioskSoloistDevice();
+  const facts: SetupReport = device === null ? {} : { soloist_device: reportedSoloistDevice(device) };
+  if (peopleOnKiosk().length > 0) return facts;
   let verifier = read(SETUP_VERIFIER_KEY);
   let challenge: string;
   if (verifier) {
@@ -216,7 +243,7 @@ export async function setupStart(): Promise<SetupReport> {
       // Storage is unavailable: the sign-in can't be finished after a reload, and the phone is asked to try again.
     }
   }
-  return { spotify: { client_id: getClientId(), code_challenge: challenge, scope: SCOPES } };
+  return { ...facts, spotify: { client_id: getClientId(), code_challenge: challenge, scope: SCOPES } };
 }
 
 /** The screens' API with the kiosk's secret alone, which the setup routes take before anyone owns it; null with none. */
