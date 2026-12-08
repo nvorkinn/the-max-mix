@@ -2,7 +2,6 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetupStatus } from 'countdown-api';
 import userEvent from '../../test/user';
-import { loadDeviceConfig } from '../../countdown/config';
 import { deviceCredentials, finishSetup } from '../../countdown/registration';
 import { usePhonePairing } from '../../hooks/usePhonePairing';
 import { useSetupSignIn } from '../../hooks/usePhoneSignIn';
@@ -18,6 +17,7 @@ import { useWifi } from '../settings/wifi';
 import type { WifiState } from '../settings/wifi';
 import SetupWizard, { FINISH_REPORT_MS, NETWORK_POLL_MS } from './SetupWizard';
 import { useRegistration } from './useRegistration';
+import { useSetupTimezone } from './useSetupTimezone';
 
 vi.mock('../../countdown/registration', async importOriginal => ({
   ...(await importOriginal<typeof import('../../countdown/registration')>()),
@@ -26,7 +26,6 @@ vi.mock('../../countdown/registration', async importOriginal => ({
   pairingToken: vi.fn(() => Promise.resolve('a-token'))
 }));
 vi.mock('../../countdown/server', () => ({ countdownServer: () => 'https://countdown.build' }));
-vi.mock('../../countdown/config', () => ({ loadDeviceConfig: vi.fn() }));
 vi.mock('../../hooks/usePhonePairing', () => ({ usePhonePairing: vi.fn() }));
 vi.mock('../../hooks/usePhoneSignIn', () => ({ useSetupSignIn: vi.fn() }));
 vi.mock('../../hooks/useScreenSleep', () => ({ useScreenSleep: vi.fn() }));
@@ -60,6 +59,7 @@ vi.mock('../settings/WifiSettings', () => ({
     </div>
   )
 }));
+vi.mock('./useSetupTimezone', () => ({ useSetupTimezone: vi.fn() }));
 vi.mock('./useRegistration', async importOriginal => ({
   ...(await importOriginal<typeof import('./useRegistration')>()),
   useRegistration: vi.fn()
@@ -105,7 +105,8 @@ beforeEach(() => {
   vi.mocked(hasCamera).mockResolvedValue(false);
   vi.mocked(joinWifi).mockResolvedValue({ ok: true });
   onWifi({ state: 'connected', ssid: 'Home', address: 'an address' });
-  vi.mocked(loadDeviceConfig).mockResolvedValue(null);
+  // The time zone is settled: the kiosk is on it already, or its config has none.
+  vi.mocked(useSetupTimezone).mockReturnValue(true);
   report.mockResolvedValue(true);
   // The server follows the setup, which is on Account until someone owns the kiosk.
   onServer({ step: 'account' });
@@ -424,13 +425,36 @@ describe('SetupWizard, following the setup on the server', () => {
     expect(screen.queryByRole('img', { name: CODE })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Lost the page on your phone? Show the code again' }));
     expect(await screen.findByRole('img', { name: CODE })).toBeInTheDocument();
-    expect(loadDeviceConfig).not.toHaveBeenCalled();
+    expect(useSetupTimezone).toHaveBeenLastCalledWith(false);
 
     onServer({ step: 'presence' });
     rerender(<SetupWizard />);
     expect(current()).toBe('Presence');
-    expect(loadDeviceConfig).toHaveBeenCalledTimes(1);
+    // Getting the config again, and the time zone that came with the place.
+    expect(useSetupTimezone).toHaveBeenLastCalledWith(true);
     expect(chapter('Presence')).toHaveTextContent('Open Settings, then Bluetooth, on your phone, and tap OK.');
+  });
+
+  it('waits on Presence, looking for no phones, until the time zone from Location is set and its restart is over', () => {
+    onServer({ step: 'presence' });
+    vi.mocked(useSetupTimezone).mockReturnValue(false);
+    const { rerender } = render(<SetupWizard />);
+    expect(current()).toBe('Presence');
+    expect(chapter('Presence')).not.toHaveTextContent('Open Settings, then Bluetooth');
+    expect(screen.queryByRole('button', { name: 'OK' })).not.toBeInTheDocument();
+    expect(usePhonePairing).not.toHaveBeenCalled();
+
+    vi.mocked(useSetupTimezone).mockReturnValue(true);
+    rerender(<SetupWizard />);
+    expect(chapter('Presence')).toHaveTextContent('Open Settings, then Bluetooth, on your phone, and tap OK.');
+  });
+
+  it('does not hold Done back for the time zone once the phone is paired', () => {
+    onServer({ step: 'presence' });
+    vi.mocked(useSetupTimezone).mockReturnValue(false);
+    vi.mocked(peopleOnKiosk).mockReturnValue([{ ...MAX, phoneAddress: PHONE.address }]);
+    render(<SetupWizard />);
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
   });
 
   it('tells the server once the phone is paired, and ends on Done when the server says the setup is', async () => {
@@ -531,6 +555,8 @@ describe('SetupWizard, following the setup on the server', () => {
     expect(screen.queryByText('Setup complete')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
     expect(report).not.toHaveBeenCalledWith({ finished: true });
+    // The dashboard it opens sets the time zone, if it is still to be set.
+    expect(useSetupTimezone).not.toHaveBeenCalledWith(true);
   });
 
   it('has only Done left when nobody is signed in on the kiosk to pair a phone for', async () => {

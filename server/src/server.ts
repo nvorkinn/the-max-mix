@@ -428,11 +428,16 @@ async function brightnessStatus(request: IncomingMessage, deps: Deps): Promise<n
   return (await deps.setBrightness(percent, isFadeAsked(body))) === 0 ? 404 : 204;
 }
 
-/** POST /clock/timezone: 400 for a body with no zone's name, 422 for a name tzdata doesn't have, else 204. */
+/**
+ * POST /clock/timezone: 400 for a body with no zone's name, 422 for a name tzdata doesn't have, 202 for a new zone (the
+ * session restarts a moment later, which the setup wizard waits for) and 204 for the zone the Pi is already on.
+ */
 async function timezoneStatus(request: IncomingMessage, deps: Deps): Promise<number> {
   const zone = validTimezone(JSON.parse(await readBody(request)) as unknown);
   if (zone === null) return 400;
-  return (await deps.setTimezone(zone)) === 'unknown' ? 422 : 204;
+  const result = await deps.setTimezone(zone);
+  if (result === 'unknown') return 422;
+  return result === 'changed' ? 202 : 204;
 }
 
 async function volumeStatus(request: IncomingMessage, deps: Deps): Promise<number> {

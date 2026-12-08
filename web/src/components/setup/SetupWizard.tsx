@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { AudioLines, Bluetooth, Check, KeyRound, LoaderCircle, MapPin, UserRound, Wifi } from 'lucide-react';
 import type { SetupStep, SpotifySignIn as ServerSignIn } from 'countdown-api';
 import { BRAND_NAME } from '../../brand';
-import { loadDeviceConfig } from '../../countdown/config';
 import {
   deviceCredentials,
   deviceSecret,
@@ -40,6 +39,7 @@ import OpenBluetooth from './OpenBluetooth';
 import PickInSpotify from './PickInSpotify';
 import ShareWifiCode from './ShareWifiCode';
 import { useRegistration } from './useRegistration';
+import { useSetupTimezone } from './useSetupTimezone';
 
 /** How often the Wi-Fi chapter asks the Pi which network it is on, so it moves on once the Pi has joined one. */
 export const NETWORK_POLL_MS = 3000;
@@ -424,7 +424,7 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   // `done` while the wizard is up still ends on Complete and Done.
   const [firstStep, setFirstStep] = useState<SetupStep | undefined>();
   if (firstStep === undefined && step !== undefined) setFirstStep(step);
-  const wasDone = firstStep === 'done';
+  const wasDone = (firstStep ?? step) === 'done';
   useEffect(() => {
     if (!wasDone) return;
     finishSetup();
@@ -475,11 +475,11 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   }, [registered, soloistDevice, soloistSignedIn, phonePaired, report]);
 
   // Location was saved, or skipped, on the phone: the kiosk gets its config again, so the app opens with the postcode,
-  // the weather's place and the stops that were chosen.
+  // the weather's place and the stops that were chosen, and takes the time zone of its place now, while the owner is
+  // still on the phone, rather than restarting as the dashboard first opens (useSetupTimezone). A wizard that opens on
+  // a finished setup leaves that to the dashboard, as it opens it straight away.
   const isPastLocation = step === 'presence' || step === 'done';
-  useEffect(() => {
-    if (isPastLocation) void loadDeviceConfig();
-  }, [isPastLocation]);
+  const isZoneSettled = useSetupTimezone(isPastLocation && !wasDone);
 
   const finish = async () => {
     // The sign-in left word to offer pairing their phone, which this has done.
@@ -514,6 +514,9 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
     // They picked the kiosk in Spotify, so the phone is in Spotify's app, not the wizard, which says Soloist is signed in
     // and goes on to Location from there.
     page = <OnPhone lead={t('setup.return_to_phone')} address={address} />;
+  } else if (current === 'presence' && person && !phonePaired && step !== 'done' && !isZoneSettled) {
+    // A new time zone restarts the kiosk, and kiosk-server with it, so the Bluetooth scan waits until that is over.
+    page = <Waiting />;
   } else if (current === 'presence' && person) {
     page = <Presence person={person} isPaired={phonePaired || step === 'done'} onPaired={markPaired} onDone={onDone} />;
   } else if (current === 'presence') {
