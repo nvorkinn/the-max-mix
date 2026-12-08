@@ -4,6 +4,7 @@ import * as config from '../countdown/config';
 import * as soloist from '../countdown/soloist';
 import * as soloistKeys from '../countdown/soloistKeys';
 import * as auth from '../spotify/auth';
+import { stubRuntimeConfig } from '../config/runtimeConfig';
 import { SOLOIST_KEY_POLL_MS, useSoloistKey } from './useSoloistKey';
 import type { SoloistKey } from './useSoloistKey';
 
@@ -31,7 +32,7 @@ function codes() {
 }
 
 beforeEach(() => {
-  vi.stubEnv('VITE_COUNTDOWN_SERVER', 'https://app.countdown.build');
+  stubRuntimeConfig('countdownServer', 'https://app.countdown.build');
 });
 
 afterEach(() => {
@@ -50,7 +51,7 @@ describe('useSoloistKey', () => {
 
   it('is unavailable, and asks nothing, with no settings site to send a phone to', () => {
     registered();
-    vi.stubEnv('VITE_COUNTDOWN_SERVER', '');
+    stubRuntimeConfig('countdownServer', '');
     const list = vi.spyOn(soloistKeys, 'soloistKeyPeople');
     const { result } = renderHook(() => useSoloistKey(PERSON, true));
     expect(result.current).toBe('unavailable');

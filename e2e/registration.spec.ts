@@ -4,7 +4,7 @@ import { DEVICE_CONFIGS, fakeCountdownServer, fakeSetup, SPOTIFY_REDIRECT } from
 import { fakeSignedOutSoloist } from './fake-soloist.ts';
 import { PIXEL } from './fake-spotify.ts';
 
-// countdown-server's screens' API, as the build names it (.env.production).
+// countdown-server's screens' API, as the app's config names it (web/public/config.json).
 const API = 'https://api.countdown.build';
 const CORS = {
   'Access-Control-Allow-Origin': '*',

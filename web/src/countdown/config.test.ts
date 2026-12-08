@@ -1,6 +1,7 @@
 import type { TouchscreenConfig } from 'countdown-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json';
+import { stubRuntimeConfig } from '../config/runtimeConfig';
 import { cachedDeviceConfig, forgetDeviceConfig, loadDeviceConfig, saveConfigSection } from './config';
 import * as registration from './registration';
 
@@ -26,7 +27,7 @@ function answer(status: number, body?: unknown) {
 beforeEach(() => {
   forgetDeviceConfig();
   localStorage.clear();
-  vi.stubEnv('VITE_COUNTDOWN_API', 'https://countdown.build');
+  stubRuntimeConfig('countdownApi', 'https://countdown.build');
 });
 
 afterEach(() => {

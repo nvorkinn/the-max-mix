@@ -1,10 +1,10 @@
 import type { TouchscreenConfig } from 'countdown-api';
 import { Bug } from 'lucide-react';
+import { appVersion } from '../../config/runtimeConfig';
 import { deviceCredentials } from '../../countdown/registration';
 import type { KioskUpdate } from '../../hooks/useKioskUpdate';
 import KioskSystem from '../KioskSystem';
 import { useT } from '../../i18n/translate';
-import { APP_VERSION } from './appVersion';
 import SettingsSection from './SettingsSection';
 import type { WifiState } from './wifi';
 
@@ -52,7 +52,7 @@ export default function AboutSettings({
           <Fact name={t('about.device_id')} value={deviceId ?? t('about.not_registered')} />
           {deviceConfig && <Fact name={t('about.size')} value={`${deviceConfig.width} × ${deviceConfig.height}`} />}
           {kiosk && <Fact name={t('about.ip_address')} value={address} />}
-          <Fact name={t('about.app_version')} value={APP_VERSION} />
+          <Fact name={t('about.app_version')} value={appVersion()} />
         </dl>
       </SettingsSection>
       {kioskUpdate && (

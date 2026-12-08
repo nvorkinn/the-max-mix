@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BRAND_LABEL } from './brand';
 import App from './App';
+import { loadRuntimeConfig } from './config/runtimeConfig';
 import { startHealthReports } from './countdown/health';
 import { needsSetup } from './countdown/registration';
 import { startSoloistPerson } from './countdown/soloist';
@@ -20,8 +21,10 @@ installHttpLog();
 
 // Remembers ?kiosk=1 and the Pi version before anything can navigate away (registration returns without the query).
 piVersion();
-if (isKiosk()) {
-  document.documentElement.classList.add('hide-cursor');
+if (isKiosk()) document.documentElement.classList.add('hide-cursor');
+
+/** What runs beside the app on a kiosk, once config.json says where countdown-server is. */
+function startKioskServices(): void {
   // The Pi restarts Chromium when these heartbeats stop, and keeps the app's errors in its journal.
   startKioskWatch();
   // The hosted app hands its saved data to the Pi, for the copy the Pi serves itself (utils/handover.ts).
@@ -43,5 +46,12 @@ function startApp(): void {
   );
 }
 
-// The copy the Pi serves takes the hosted app's saved data first, so it starts signed in and registered as before.
-void (isKiosk() ? takeHandover() : Promise.resolve()).then(startApp);
+// config.json first (config/runtimeConfig.ts). Then the copy the Pi serves takes the hosted app's saved data, so it
+// starts signed in and registered as before.
+void loadRuntimeConfig().then(async () => {
+  if (isKiosk()) {
+    startKioskServices();
+    await takeHandover();
+  }
+  startApp();
+});

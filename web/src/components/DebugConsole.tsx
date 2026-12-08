@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { X, Bug, RotateCw, Trash2, KeyRound, ChevronDown, ChevronRight, Eraser } from 'lucide-react';
+import { appVersion } from '../config/runtimeConfig';
 import { forgetDeviceConfig } from '../countdown/config';
 import { deviceCredentials, forgetRegistration } from '../countdown/registration';
 import { clearDebugLog, getDebugEntries, subscribeDebugLog } from '../utils/debugLog';
@@ -12,9 +13,6 @@ import { setPollSpotify } from '../spotify/polling';
 import { factoryReset, isKiosk } from '../utils/kiosk';
 import BluetoothDebug from './BluetoothDebug';
 import Modal from './Modal';
-
-/** Set by vite.config.ts at build time; tests and other tooling run without it. */
-const APP_VERSION: string = import.meta.env.VITE_APP_VERSION ?? 'dev';
 
 export type DebugStatus = readonly (readonly [label: string, value: string])[];
 
@@ -216,7 +214,7 @@ function DebugConsolePanel({
   const entries = useSyncExternalStore(subscribeDebugLog, getDebugEntries);
   const [tab, setTab] = useState<DebugTab>('log');
   const rows: DebugStatus = [
-    ['Version', APP_VERSION],
+    ['Version', appVersion()],
     ...status,
     ['Device ID', deviceCredentials()?.deviceId ?? 'Not registered'],
     ['Browser', navigator.userAgent]

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { DeviceArrivals, DeviceWeather } from 'countdown-api';
 import panels from '../../../vendor/countdown-api/src/countdown_api/fixtures/device_panels.json';
 import type { Client } from '../../../vendor/countdown-api/src/countdown_api/client';
+import { stubRuntimeConfig } from '../config/runtimeConfig';
 import type { FeedHandlers } from './feed';
 import { LiveDashboard } from './live';
 import { useDayPhoto } from './useDayPhoto';
@@ -42,7 +43,7 @@ describe('useLiveDashboard', () => {
   });
 
   it("keeps yesterday's last photo until the new day's first is due", () => {
-    vi.stubEnv('VITE_COUNTDOWN_API', 'https://api.countdown.build');
+    stubRuntimeConfig('countdownApi', 'https://api.countdown.build');
     let feed: FeedHandlers | undefined;
     const source = new LiveDashboard(
       () => ({ baseUrl: 'https://api.countdown.build', secret: 'device-secret' }) satisfies Client,
@@ -82,7 +83,7 @@ describe('useLiveDashboard', () => {
 
 describe('useDayPhoto', () => {
   it('gives the photo the Dashboard shows, from the same feed, and none before the feed has one', () => {
-    vi.stubEnv('VITE_COUNTDOWN_API', 'https://api.countdown.build');
+    stubRuntimeConfig('countdownApi', 'https://api.countdown.build');
     let feed: FeedHandlers | undefined;
     const close = vi.fn();
     const source = new LiveDashboard(

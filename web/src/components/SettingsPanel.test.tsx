@@ -12,6 +12,7 @@ import * as deviceServer from '../countdown/config';
 import * as soloistKeys from '../countdown/soloistKeys';
 import { PARCEL_LINK_POLL_MS } from '../hooks/useParcelLink';
 import { SOLOIST_KEY_POLL_MS } from '../hooks/useSoloistKey';
+import { stubRuntimeConfig } from '../config/runtimeConfig';
 import SettingsPanelFull from './SettingsPanel';
 
 // eslint-disable-next-line sonarjs/no-hardcoded-ip -- a made-up address of the Pi on a home network
@@ -595,7 +596,7 @@ describe('SettingsPanel', () => {
           baseUrl: 'https://countdown.build',
           secret: 'a-secret'
         });
-        vi.stubEnv('VITE_COUNTDOWN_SERVER', 'https://app.countdown.build');
+        stubRuntimeConfig('countdownServer', 'https://app.countdown.build');
         vi.spyOn(soloistKeys, 'newSoloistKeyCode').mockResolvedValue({
           pageUrl: 'https://app.countdown.build/soloist?code=a-code',
           expiresAt: Date.now() + 600_000

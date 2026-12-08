@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json';
+import { stubRuntimeConfig } from '../config/runtimeConfig';
 import { fetchDeviceAccount } from './account';
 import * as registration from './registration';
 
@@ -24,7 +25,7 @@ function answer(status: number, body?: unknown) {
 
 beforeEach(() => {
   localStorage.clear();
-  vi.stubEnv('VITE_COUNTDOWN_API', 'https://countdown.build');
+  stubRuntimeConfig('countdownApi', 'https://countdown.build');
 });
 
 afterEach(() => {

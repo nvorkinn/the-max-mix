@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetupStatus } from 'countdown-api';
 import touchscreen from '../../../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json';
 import { SCOPES } from '../spotify/auth';
+import { stubRuntimeConfig } from '../config/runtimeConfig';
 import {
   deviceCredentials,
   deviceSecret,
@@ -45,8 +46,8 @@ function visit(search: string) {
 beforeEach(() => {
   localStorage.clear();
   visit('');
-  vi.stubEnv('VITE_COUNTDOWN_SERVER', 'https://countdown.build');
-  vi.stubEnv('VITE_COUNTDOWN_API', 'https://api.countdown.build');
+  stubRuntimeConfig('countdownServer', 'https://countdown.build');
+  stubRuntimeConfig('countdownApi', 'https://api.countdown.build');
 });
 
 afterEach(() => {
@@ -55,14 +56,14 @@ afterEach(() => {
 });
 
 describe('the server setting', () => {
-  it('reads the origin from the build', () => {
-    vi.stubEnv('VITE_COUNTDOWN_SERVER', 'https://countdown.run/');
+  it('reads the origin from the config', () => {
+    stubRuntimeConfig('countdownServer', 'https://countdown.run/');
     expect(countdownServer()).toBe('https://countdown.run');
   });
 
   it('is unset without an https origin', () => {
     for (const value of ['', 'https://', 'countdown.build', 'ftp://countdown.build']) {
-      vi.stubEnv('VITE_COUNTDOWN_SERVER', value);
+      stubRuntimeConfig('countdownServer', value);
       expect(countdownServer()).toBeNull();
     }
   });
@@ -80,12 +81,12 @@ describe('needsSetup', () => {
   it('is false away from the kiosk, without the server or its API, or once the setup is finished', () => {
     expect(needsSetup()).toBe(false);
     visit('?kiosk=1');
-    vi.stubEnv('VITE_COUNTDOWN_SERVER', '');
+    stubRuntimeConfig('countdownServer', '');
     expect(needsSetup()).toBe(false);
-    vi.stubEnv('VITE_COUNTDOWN_SERVER', 'https://countdown.build');
-    vi.stubEnv('VITE_COUNTDOWN_API', '');
+    stubRuntimeConfig('countdownServer', 'https://countdown.build');
+    stubRuntimeConfig('countdownApi', '');
     expect(needsSetup()).toBe(false);
-    vi.stubEnv('VITE_COUNTDOWN_API', 'https://api.countdown.build');
+    stubRuntimeConfig('countdownApi', 'https://api.countdown.build');
     finishSetup();
     expect(needsSetup()).toBe(false);
   });
@@ -304,7 +305,7 @@ describe('the setup on the server', () => {
     expect(await setupStatus()).toBeNull();
     expect(await sendSetupReport({})).toBeNull();
     deviceSecret();
-    vi.stubEnv('VITE_COUNTDOWN_API', '');
+    stubRuntimeConfig('countdownApi', '');
     expect(await setupStatus()).toBeNull();
     expect(await sendSetupReport({}, new AbortController().signal)).toBeNull();
     expect(fetch).not.toHaveBeenCalled();

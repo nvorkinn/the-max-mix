@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/kiosk_health.json';
 import touchscreen from '../../../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json';
 import { KIOSK_SERVICE } from '../utils/kioskService';
+import { stubRuntimeConfig } from '../config/runtimeConfig';
 import { FIRST_REPORT_MS, REPORT_MS, sendHealthReport, startHealthReports } from './health';
 import * as registration from './registration';
 
@@ -38,7 +39,7 @@ function register() {
 }
 
 beforeEach(() => {
-  vi.stubEnv('VITE_COUNTDOWN_API', API);
+  stubRuntimeConfig('countdownApi', API);
 });
 
 afterEach(() => {
