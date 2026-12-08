@@ -20,6 +20,11 @@ on:
         required: false
         type: string
         default: ''
+      countdown:
+        description: Which countdown-server the app's config.json names, dev (countdown.build) or production (countdown.run)
+        required: false
+        type: string
+        default: dev
       sign:
         description: Sign with the real key from OpenBao and upload the bundle artifact; else a throwaway key
         required: true
@@ -45,12 +50,6 @@ jobs:
         with:
           path: node_modules
           key: node-modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
-      # A release's app carries its version (v1.2.3 becomes 1.2.3).
-      - name: Set the version from the tag
-        if: inputs.version != ''
-        env:
-          VERSION: ${{ inputs.version }}
-        run: npm version "${VERSION#v}" --no-git-tag-version --allow-same-version
       - if: steps.modules.outputs.cache-hit != 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build the web app
@@ -61,10 +60,23 @@ jobs:
         run: image/build.sh voice-assistant "$RUNNER_TEMP/artefacts/voice-assistant"
       # The server's packages are plain JavaScript, so they install on this x86 runner for the Pi.
       - name: Pack the web app, the server, what they share and Linux Voice Assistant
+        env:
+          COUNTDOWN: ${{ inputs.countdown }}
+          VERSION: ${{ inputs.version }}
         run: |
           out=$RUNNER_TEMP/artefacts
           mkdir -p "$out/server/src" "$out/shared/src"
           cp -r web/dist "$out/app"
+          # What differs between channels is config.json beside index.html (web/src/config/runtimeConfig.ts): which
+          # countdown-server the app uses, and the release it is. The stable app never names countdown.build.
+          case $COUNTDOWN in
+            dev) domain=countdown.build ;;
+            production) domain=countdown.run ;;
+            *) echo "::error::countdown must be dev or production, got: $COUNTDOWN"; exit 1 ;;
+          esac
+          jq --null-input --arg domain "$domain" --arg version "${VERSION:-dev}" \
+            '{countdownServer: "https://app.\($domain)", countdownApi: "https://api.\($domain)", version: $version}' \
+            > "$out/app/config.json"
           git ls-files -z server/src | grep -zv -e '\.test\.ts$' -e '/imager-fixtures/' -e '/fixtures\.ts$' \
             | xargs -0 cp --target-directory="$out/server/src"
           cp server/package.json server/package-lock.json "$out/server/"

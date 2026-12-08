@@ -1,0 +1,5 @@
+{
+  "countdownServer": "https://app.countdown.build",
+  "countdownApi": "https://api.countdown.build",
+  "version": "dev"
+}

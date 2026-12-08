@@ -3,6 +3,7 @@ import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/to
 import * as auth from '../spotify/auth';
 import type { PersonOnKiosk } from '../spotify/auth';
 import { KIOSK_SERVICE } from '../utils/kioskService';
+import { stubRuntimeConfig } from '../config/runtimeConfig';
 import * as registration from './registration';
 import { lastSoloistState, startSoloistPerson, tellSoloistPerson } from './soloist';
 
@@ -41,7 +42,7 @@ const requests = (fetch: ReturnType<typeof answer>) =>
 
 beforeEach(() => {
   localStorage.clear();
-  vi.stubEnv('VITE_COUNTDOWN_API', 'https://countdown.build');
+  stubRuntimeConfig('countdownApi', 'https://countdown.build');
 });
 
 afterEach(() => {

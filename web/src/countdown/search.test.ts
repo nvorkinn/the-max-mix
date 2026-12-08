@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/search.json';
 import touchscreen from '../../../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json';
 import panels from '../../../vendor/countdown-api/src/countdown_api/fixtures/device_panels.json';
+import { stubRuntimeConfig } from '../config/runtimeConfig';
 import * as registration from './registration';
 import {
   SearchFailed,
@@ -35,7 +36,7 @@ function answer(status: number, body?: unknown) {
 
 beforeEach(() => {
   localStorage.clear();
-  vi.stubEnv('VITE_COUNTDOWN_API', 'https://api.countdown.build');
+  stubRuntimeConfig('countdownApi', 'https://api.countdown.build');
 });
 
 afterEach(() => {

@@ -17,7 +17,7 @@ const search = searchJson as {
 
 const panels = panelsJson as { arrivals: object };
 
-// countdown-server's screens' API, as the build names it (.env.production).
+// countdown-server's screens' API, as the app's config names it (web/public/config.json).
 const API = 'https://api.countdown.build';
 export const CONFIG = `${API}/api/devices/config`;
 const ARRIVALS = `${API}/api/devices/arrivals`;

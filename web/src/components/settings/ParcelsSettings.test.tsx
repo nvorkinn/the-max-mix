@@ -1,6 +1,7 @@
 import type { Parcels } from 'countdown-api';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { stubRuntimeConfig } from '../../config/runtimeConfig';
 import ParcelsSettings from './ParcelsSettings';
 
 describe('ParcelsSettings', () => {
@@ -38,7 +39,7 @@ describe('ParcelsSettings', () => {
   });
 
   it("has a code that opens the settings site's page for the Parcel key", () => {
-    vi.stubEnv('VITE_COUNTDOWN_SERVER', 'https://countdown.build');
+    stubRuntimeConfig('countdownServer', 'https://countdown.build');
     try {
       render(<ParcelsSettings parcels={{ enabled: false }} keySaved={false} onChange={vi.fn()} />);
       expect(screen.getByRole('img', { name: 'https://countdown.build/account/parcel' })).toBeInTheDocument();
