@@ -4,8 +4,8 @@
 // is. A config with none (null) leaves the zone as it is.
 //
 // A new zone restarts the session (Cage, Chromium and kiosk-server) a second later, as Chromium reads the zone only as
-// it starts. The setup wizard sets it as soon as Location is done (useSetupTimezone), so by the dashboard's first
-// start the zone already matches and this restarts nothing.
+// it starts. The setup wizard sets it at Done and waits behind a spinner for that restart (setKioskTimezone), so by the
+// dashboard's first start the zone already matches and this restarts nothing.
 
 import { useEffect } from 'react';
 import { KIOSK_SERVICE, kioskPost } from '../utils/kioskService';
@@ -23,13 +23,17 @@ export function useTimezone(timezone: string | null): void {
  */
 export type TimezoneAnswer = 'restarting' | 'set' | 'failed';
 
+/** How long to wait for the kiosk's answer. */
+const TIMEOUT_MS = 5000;
+
 /** Asks the kiosk to take `timezone` as its zone, and says whether the session restarts for it. */
 export async function setKioskTimezone(timezone: string): Promise<TimezoneAnswer> {
   try {
     const response = await fetch(`${KIOSK_SERVICE}/clock/timezone`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ timezone })
+      body: JSON.stringify({ timezone }),
+      signal: AbortSignal.timeout(TIMEOUT_MS)
     });
     if (response.status === 202) return 'restarting';
     return response.ok ? 'set' : 'failed';
