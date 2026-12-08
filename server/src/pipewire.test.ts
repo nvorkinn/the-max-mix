@@ -71,20 +71,6 @@ const spotifyStream = (id: number, clientId: number) => ({
   }
 });
 
-// One of Linux Voice Assistant's mpv streams.
-const voiceAssistantStream = (id: number, mediaClass: string) => ({
-  id,
-  type: 'PipeWire:Interface:Node',
-  info: {
-    props: {
-      'node.name': 'mpv',
-      'media.class': mediaClass,
-      'application.name': 'mpv Media Player',
-      'application.process.binary': 'python3.13'
-    }
-  }
-});
-
 describe('parseDump', () => {
   it('reads the players and the default sink', () => {
     expect(playersOf(GRAPH).map(node => node.id)).toEqual([70]);
@@ -124,13 +110,6 @@ describe('parseDump', () => {
     const others = [otherStream(100, 'mpv'), ...chromiumStream(110), chromiumInput];
     const players = playersOf(parseDump(dump(others)));
     expect(players.map(node => node.id)).toEqual([70, 110]);
-  });
-
-  it("leaves Linux Voice Assistant's answers out: they go to the kiosk's reply speaker, not with the music", () => {
-    const graph = parseDump(
-      dump([voiceAssistantStream(130, 'Stream/Output/Audio'), voiceAssistantStream(131, 'Stream/Input/Audio')])
-    );
-    expect(playersOf(graph).map(node => node.id)).toEqual([70]);
   });
 
   it("counts Soloist's stream as a player, by its client's program", () => {

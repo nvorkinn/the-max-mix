@@ -114,16 +114,6 @@ export const AREAS: Area[] = [
     ]
   },
   {
-    tag: 'voice',
-    title: 'Voice assistant',
-    sources: [
-      /^web\/src\/components\/VoiceActivity/,
-      /^web\/src\/hooks\/useVoiceActivity/,
-      /^shared\/src\/voice\.ts$/,
-      /^server\/src\/voice-socket\.ts$/
-    ]
-  },
-  {
     tag: 'update',
     title: 'Software update',
     sources: [

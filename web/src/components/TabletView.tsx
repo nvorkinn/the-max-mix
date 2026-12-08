@@ -69,7 +69,6 @@ import type { MusicChoice, Track } from '../types';
 import type { TabBarProps, TabId } from '../dashboard/props';
 import { nowPlayingCard, PAUSED_SHOWN_MS } from '../dashboard/nowPlaying';
 import { useReportProblem } from '../problems/problems';
-import { useVoiceActivity } from '../hooks/useVoiceActivity';
 import AlbumArtPlayer from './AlbumArtPlayer';
 import SpotifySetup from './SpotifySetup';
 import TrackQueue, { type QueueStatus } from './TrackQueue';
@@ -92,7 +91,6 @@ import { tabPanelId } from './AppTabs';
 import DashboardScreen from './DashboardScreen';
 import TabBackdrop from './TabBackdrop';
 import TabBar from './dashboard/TabBar';
-import VoiceActivity from './VoiceActivity';
 
 /** The minute it is now; the tab bar's clock changes only when this does. */
 const currentMinute = () => Math.floor(Date.now() / 60_000);
@@ -196,7 +194,6 @@ export default function TabletView() {
   const [queueError, setQueueError] = useState<string | null>(null);
   // AirPlay, Bluetooth and Sonos need the Pi's server, so they are offered on the kiosk only.
   const [onKiosk] = useState(isKiosk);
-  const voice = useVoiceActivity(onKiosk);
   // Someone who has just signed in with no phone linked: the kiosk offers to pair theirs straight away.
   const [pairingFor] = useState(() => (onKiosk ? takePhoneToPair() : null));
   const [isPairingOpen, setIsPairingOpen] = useState(pairingFor !== null);
@@ -1042,8 +1039,6 @@ export default function TabletView() {
         {/* The restart into an update installed in the background (the nightly one, or one started in Settings): it counts
           down over whatever shows, the sleep screen too, so the night's update starts with no one there. */}
         {kioskUpdate.countdown && <RestartCountdown onRestart={kioskUpdate.restartNow} onNotNow={kioskUpdate.notNow} />}
-
-        <VoiceActivity activity={voice} />
 
         {/* Dimmed but bright enough to see, a tap goes through to the page: only a panel without a backlight shows a
           layer, half black, and it takes no taps. Darker, or asleep, the sleep screen catches the tap that wakes it. */}

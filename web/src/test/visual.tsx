@@ -35,7 +35,7 @@ export function Tablet({
 /**
  * A tab on the tablet: on the photo bundled with the app (TabBackdrop's, with no photo of the day from the server), like
  * the Spotify and Settings tabs, or, with `onPhoto` false, like the Dashboard, which draws its own. `over` is what
- * TabletView draws over every tab, outside the tab itself: the debug console, or the voice assistant.
+ * TabletView draws over every tab, outside the tab itself: the debug console.
  */
 export function Tab({
   colour,
