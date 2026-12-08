@@ -56,7 +56,6 @@ code block.
 
 | Key                    | Read by                                       | Meaning                                                      |
 | ---------------------- | --------------------------------------------- | ------------------------------------------------------------ |
-| `KIOSK_NAME`           | kiosk-server.service                          | The name Soloist goes by in Spotify Connect; else host name  |
 | `KIOSK_SSH`            | ssh.service (drop-in)                         | `off` keeps sshd from starting                               |
 | `KIOSK_TAILSCALE`      | tailscaled.service (drop-in)                  | `off` keeps Tailscale from starting                          |
 | `KIOSK_ROTATION`       | kiosk.service, `screen-setup.ts --rotation`   | 0, 90, 180 or 270, for a screen it does not know             |
@@ -64,11 +63,13 @@ code block.
 | `KIOSK_VIDEO_MODE`     | kiosk.service, `screen-setup.ts --video-mode` | Such as 1280x800@60, for a screen with a wrong EDID          |
 | `KIOSK_UPDATE_CHANNEL` | kiosk-update                                  | `dev` or `branch-<name>`; else the registry's stable or beta |
 
-A friend's kiosk has a name of its own in place of The Max Mix: flash it in Raspberry Pi Imager with a host name such as
-`the-max-mix-101`, and its first boot looks the number up in `FRIEND_NAMES` ([shared/src/brand.ts](../shared/src/brand.ts))
-and keeps the name in `/data/the-max-mix/kiosk-name`. The logo, the setup screens, Spotify Connect, Bluetooth, the
-setup hotspot and Sonos all go by it. Updates and resets keep it; a new flash looks it up
-again. To add a friend, add their number and name to `FRIEND_NAMES`.
+Every kiosk's name is picked once, by its first boot, from the host name set in Raspberry Pi Imager, and kept in
+`/data/the-max-mix/kiosk-name` (`kioskNameFor` in [shared/src/brand.ts](../shared/src/brand.ts)): `the-max-mix-4` is
+The Max Mix 4, so two kiosks on one Spotify account differ. A friend's kiosk has a name of its own in place of that:
+flash it with a host name such as `the-max-mix-101`, and its first boot looks the number up in `FRIEND_NAMES`. The logo,
+the setup screens, Spotify Connect (Soloist's `--device-name`), Bluetooth, the setup hotspot and Sonos all go by it.
+Updates and resets keep it; a new flash picks it again. To add a friend, add their number and name to `FRIEND_NAMES`.
+A Pi set up before every kiosk had a kept name takes the `KIOSK_NAME` its `kiosk.env` gave Soloist, if any.
 
 A Pi's own lines for the boot firmware go in `/data/the-max-mix/config.txt`, such as the `dtoverlay` of a screen the
 firmware does not find by itself:

@@ -9,8 +9,9 @@
 // The first-time setup is followed on the server too (GET and PUT /api/devices/setup), so the kiosk and its owner's
 // phone show the same step. The kiosk tells the server what only it knows: as soon as it is registered, what its first
 // person's Spotify sign-in asks for, with the challenge of a PKCE verifier it keeps here until that sign-in is done
-// (the server makes the sign-in from it when the phone gets there, and the kiosk exchanges Spotify's code itself);
-// later, what its Soloist is called and whether it is signed in, and whether the phone is paired.
+// (the server makes the sign-in from it when the phone gets there, and the kiosk exchanges Spotify's code itself), and
+// the name its Soloist goes by in Spotify, which is the kiosk's own; later, whether Soloist is signed in, and whether
+// the phone is paired.
 
 import type { SetupReport, SetupStatus, TouchscreenRegistration } from 'countdown-api';
 import {
@@ -20,7 +21,7 @@ import {
   reportSetup
 } from '../../../vendor/countdown-api/src/countdown_api/client';
 import type { Client } from '../../../vendor/countdown-api/src/countdown_api/client';
-import { OWN_NAME } from '../brand';
+import { BRAND_NAME, OWN_NAME } from '../brand';
 import { challengeFor, newVerifier, peopleOnKiosk, SCOPES } from '../spotify/auth';
 import { getClientId } from '../spotify/settings';
 import { isLocalCopy } from '../utils/handover';
@@ -198,12 +199,14 @@ export function forgetSetupVerifier(): void {
 }
 
 /**
- * The kiosk's first setup report: what its first person's Spotify sign-in asks for, with the challenge of the verifier
- * it keeps (a new one the first time, the same one after), so the server can make that sign-in when the phone gets
- * there. Nothing, once someone is signed in: the report then only says that the kiosk follows the setup's status.
+ * The kiosk's first setup report: the name its Soloist goes by in Spotify (the kiosk's own, server/src/kiosk-name.ts),
+ * so the owner's phone has it from the start; and what its first person's Spotify sign-in asks for, with the challenge
+ * of the verifier it keeps (a new one the first time, the same one after), so the server can make that sign-in when the
+ * phone gets there. No sign-in once someone is signed in on the kiosk.
  */
 export async function setupStart(): Promise<SetupReport> {
-  if (peopleOnKiosk().length > 0) return {};
+  const facts: SetupReport = { soloist_device: BRAND_NAME };
+  if (peopleOnKiosk().length > 0) return facts;
   let verifier = read(SETUP_VERIFIER_KEY);
   let challenge: string;
   if (verifier) {
@@ -216,7 +219,7 @@ export async function setupStart(): Promise<SetupReport> {
       // Storage is unavailable: the sign-in can't be finished after a reload, and the phone is asked to try again.
     }
   }
-  return { spotify: { client_id: getClientId(), code_challenge: challenge, scope: SCOPES } };
+  return { ...facts, spotify: { client_id: getClientId(), code_challenge: challenge, scope: SCOPES } };
 }
 
 /** The screens' API with the kiosk's secret alone, which the setup routes take before anyone owns it; null with none. */
@@ -276,8 +279,8 @@ export async function kioskScreen(): Promise<KioskScreen | null> {
 
 /**
  * Registers the kiosk with the screens' API as a touchscreen nobody owns yet (a repeat is fine: the same secret is
- * the same device). A friend's kiosk says its own name (`name`, web/src/brand.ts), which the server starts it with, so
- * the other kiosks' messages and the settings site call it that. Answers its device ID, or null when the server can't
+ * the same device). The kiosk says its name (`name`, web/src/brand.ts), which the server starts it with, so the other
+ * kiosks' messages and the settings site call it that. Answers its device ID, or null when the server can't
  * be reached or refuses for now.
  */
 export async function registerScreen(

@@ -20,7 +20,6 @@ const NETWORK_READ_MS = 3000;
 const SERVER_READ_MS = 2000;
 const SOLOIST_KEY_READ_MS = 5000;
 /** How long Soloist has to say it is signed out before the wizard takes it as so (useSoloistSignIn). */
-const SIGNED_OUT_MS = 3000;
 const BLUETOOTH_READ_MS = 1500;
 
 /**
@@ -265,14 +264,14 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     setup.phone.savesKey('max');
     await skip(SOLOIST_KEY_READ_MS);
     await expect.poll(soloist.saidSignedOut).toBe(true);
-    await skip(SIGNED_OUT_MS);
 
-    // The key starts Soloist, which signs in once they pick the kiosk in Spotify on their phone. The server is told
-    // what Soloist is called, for the phone to say which device to pick.
-    await expect(page.getByText('pick The Max Mix 1 in the device list')).toBeVisible();
+    // The key starts Soloist, which signs in once they pick the kiosk in Spotify on their phone. It goes by the kiosk's
+    // name (The Max Mix, in a page the Pi gave none), which the server has had since the first report, for the phone to
+    // say which device to pick.
+    await expect(page.getByText('pick The Max Mix in the device list')).toBeVisible();
     await expect(code).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Soloist' })).toBeVisible();
-    await expect.poll(() => setup.reports.some(report => report.soloist_device === 'The Max Mix 1')).toBe(true);
+    expect(setup.reports[0]?.soloist_device).toBe('The Max Mix');
     await shot('4b-spotify-pick');
     soloist.signIn();
 

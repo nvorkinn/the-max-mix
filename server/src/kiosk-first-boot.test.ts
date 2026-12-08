@@ -246,13 +246,31 @@ describe('ensureKioskName', () => {
     expect(await ensureKioskName(data, 'the-max-mix-104')).toBe('The Norbeats');
   });
 
-  it('gives every other kiosk no name of its own', async () => {
+  it('names every other kiosk after its host name, once', async () => {
     const data = await folder();
-    for (const hostname of ['the-max-mix', 'the-max-mix-4', 'the-max-mix-max', 'the-max-mix-1e2f', 'kitchen']) {
-      // eslint-disable-next-line no-await-in-loop -- one after the other, on one folder
-      expect(await ensureKioskName(data, hostname)).toBeUndefined();
-    }
-    await expect(stat(path.join(data, DATA_PATHS.kioskName))).rejects.toThrow();
+    expect(await ensureKioskName(data, 'the-max-mix-4')).toBe('The Max Mix 4');
+    expect(await readFile(path.join(data, DATA_PATHS.kioskName), 'utf8')).toBe('The Max Mix 4\n');
+    expect(await ensureKioskName(data, 'kitchen')).toBe('The Max Mix 4');
+  });
+
+  it('names a kiosk after the host name entered in Imager, which is taken in first', async () => {
+    const boot = await card('imager-2');
+    const userData = path.join(boot, 'user-data');
+    await writeFile(userData, (await readFile(userData, 'utf8')).replaceAll('the-max-mix-4', 'the-max-mix-102'));
+    const data = await folder();
+    await importImager(boot, data, { owner: ME });
+    // As the first boot does it (nameThePi): the host name kept on /data, then the name from it.
+    const hostname = await ensureIdentity(data, '', '10000000abcd1234\0');
+    expect(hostname).toBe('the-max-mix-102');
+    expect(await ensureKioskName(data, hostname)).toBe('Empire State of Mix');
+  });
+
+  it("takes the name a Pi's kiosk.env gave Soloist before", async () => {
+    const data = await folder();
+    await mkdir(path.join(data, 'the-max-mix'), { recursive: true });
+    await writeFile(path.join(data, DATA_PATHS.kioskEnv), '# This Pi\nKIOSK_NAME="Kitchen"\nKIOSK_SSH=off\n');
+    expect(await ensureKioskName(data, 'the-max-mix-4')).toBe('Kitchen');
+    expect(await readFile(path.join(data, DATA_PATHS.kioskName), 'utf8')).toBe('Kitchen\n');
   });
 });
 

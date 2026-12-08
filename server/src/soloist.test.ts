@@ -6,7 +6,7 @@ import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchSoloistKey, SoloistPlayer, soloistDeviceName, validSoloistRequest } from './soloist.ts';
+import { fetchSoloistKey, SoloistPlayer, validSoloistRequest } from './soloist.ts';
 import type { FetchKey, KeyResult, SoloistRequest } from './soloist.ts';
 
 const REQUEST: SoloistRequest = { person: 'nikolai', server: 'https://api.countdown.build', secret: 'device-secret' };
@@ -75,30 +75,6 @@ describe('validSoloistRequest', () => {
     expect(validSoloistRequest({ ...REQUEST, server: 'not a url' })).toBeNull();
     expect(validSoloistRequest({ ...REQUEST, secret: 'has space' })).toBeNull();
     expect(validSoloistRequest(null)).toBeNull();
-  });
-});
-
-describe('soloistDeviceName', () => {
-  it('takes the kiosk’s configured name first', () => {
-    expect(soloistDeviceName('Kitchen', 'the-max-mix-4')).toBe('Kitchen');
-    expect(soloistDeviceName('  Living room \n', 'the-max-mix-1')).toBe('Living room');
-  });
-
-  it('names the kiosk after its host name otherwise', () => {
-    expect(soloistDeviceName(undefined, 'the-max-mix-4')).toBe('The Max Mix 4');
-    expect(soloistDeviceName('', 'the-max-mix-1')).toBe('The Max Mix 1');
-    expect(soloistDeviceName(' '.repeat(3), 'The-Max-Mix-12')).toBe('The Max Mix 12');
-    expect(soloistDeviceName(undefined, 'the-max-mix')).toBe('The Max Mix');
-  });
-
-  it('keeps a host name that is not the-max-mix-<n> whole, in brackets', () => {
-    expect(soloistDeviceName(undefined, 'living-room')).toBe('The Max Mix (living-room)');
-    expect(soloistDeviceName(undefined, 'kitchen-pi')).toBe('The Max Mix (kitchen-pi)');
-    expect(soloistDeviceName(undefined, '')).toBe('The Max Mix');
-  });
-
-  it('keeps a long name within what Spotify shows', () => {
-    expect(soloistDeviceName('x'.repeat(100), 'the-max-mix-4')).toHaveLength(64);
   });
 });
 

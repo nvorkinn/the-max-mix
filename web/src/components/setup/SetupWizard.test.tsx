@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SetupStatus, TouchscreenConfig } from 'countdown-api';
 import userEvent from '../../test/user';
+import { BRAND_NAME } from '../../brand';
 import { cachedDeviceConfig, loadDeviceConfig } from '../../countdown/config';
 import { deviceCredentials, finishSetup } from '../../countdown/registration';
 import { usePhonePairing } from '../../hooks/usePhonePairing';
@@ -80,7 +81,8 @@ const MAX: PersonOnKiosk = {
 };
 const PHONE = { address: '1C:3C:78:F2:61:1D', name: 'Max’s iPhone' };
 const CREDENTIALS = { deviceId: '0a1b2c3d4e5f', secret: 'a-secret' };
-const KIOSK = 'The Max Mix 4';
+// The kiosk's name, which Soloist goes by in Spotify (the Pi gives it in the page; a test's page is The Max Mix).
+const KIOSK = BRAND_NAME;
 const CODE = 'QR code to set up this screen on your phone';
 
 const pairing = {
@@ -105,7 +107,7 @@ beforeEach(() => {
   vi.mocked(deviceCredentials).mockReturnValue(CREDENTIALS);
   vi.mocked(peopleOnKiosk).mockReturnValue([MAX]);
   vi.mocked(useSoloistKey).mockReturnValue('saved');
-  vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: true, deviceName: KIOSK });
+  vi.mocked(useSoloistSignIn).mockReturnValue(true);
   vi.mocked(usePhonePairing).mockReturnValue(pairing);
   vi.mocked(hasCamera).mockResolvedValue(false);
   vi.mocked(joinWifi).mockResolvedValue({ ok: true });
@@ -383,20 +385,17 @@ describe('SetupWizard, following the setup on the server', () => {
     expect(useSoloistSignIn).toHaveBeenLastCalledWith(false);
   });
 
-  it('has them pick the kiosk in Spotify, tells the server its name, then that Soloist has signed in', () => {
+  it('has them pick the kiosk in Spotify by its name at once, then tells the server that Soloist has signed in', () => {
     onServer({ step: 'soloist_sign_in' });
-    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: null, deviceName: null });
+    vi.mocked(useSoloistSignIn).mockReturnValue(false);
     const { rerender } = render(<SetupWizard />);
     expect(useSoloistSignIn).toHaveBeenLastCalledWith(true);
-    expect(chapter('Soloist')).toHaveTextContent('');
+    // Nothing to wait for: Soloist goes by the kiosk's name.
+    expect(chapter('Soloist')).toHaveTextContent(`Open Spotify on your phone and pick ${KIOSK} in the device list.`);
+    // The server has had the name since the kiosk's first report (setupStart).
     expect(report).not.toHaveBeenCalled();
 
-    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: false, deviceName: KIOSK });
-    rerender(<SetupWizard />);
-    expect(chapter('Soloist')).toHaveTextContent(`Open Spotify on your phone and pick ${KIOSK} in the device list.`);
-    expect(report).toHaveBeenLastCalledWith({ soloist_device: KIOSK });
-
-    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: true, deviceName: KIOSK });
+    vi.mocked(useSoloistSignIn).mockReturnValue(true);
     rerender(<SetupWizard />);
     expect(report).toHaveBeenLastCalledWith({ soloist_device: KIOSK, soloist_signed_in: true });
     // Signed in is signed in: Soloist is no longer watched, so one that restarts later doesn't take it back.
@@ -406,20 +405,6 @@ describe('SetupWizard, following the setup on the server', () => {
     onServer({ step: 'location', soloist_device: KIOSK });
     rerender(<SetupWizard />);
     expect(current()).toBe('Location');
-  });
-
-  it('reports a name no longer than the server takes', () => {
-    onServer({ step: 'soloist_sign_in' });
-    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: false, deviceName: 'x'.repeat(80) });
-    render(<SetupWizard />);
-    expect(report).toHaveBeenLastCalledWith({ soloist_device: 'x'.repeat(64) });
-  });
-
-  it('calls the kiosk The Max Mix when Soloist gave no name', () => {
-    onServer({ step: 'soloist_sign_in' });
-    vi.mocked(useSoloistSignIn).mockReturnValue({ isSignedIn: false, deviceName: null });
-    render(<SetupWizard />);
-    expect(chapter('Soloist')).toHaveTextContent('pick The Max Mix in the device list.');
   });
 
   it('sends them back to the wizard on the phone for Location, and gets the config again once it is done there', async () => {

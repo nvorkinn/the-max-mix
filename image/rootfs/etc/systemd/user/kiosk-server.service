@@ -15,8 +15,8 @@ Environment=SONOS_LISTENER_PORT=6329
 # The port the Sonos rooms that play along with the tablet fetch its sound from (tablet-stream.ts), on every address:
 # GET /tablet.flac, an endless FLAC stream of what the tablet plays.
 Environment=SONOS_STREAM_PORT=6330
-# The Pi's own settings: KIOSK_NAME, the name Soloist goes by in Spotify Connect (empty or missing: the host name
-# decides, soloist.ts). A new name takes effect when this service restarts.
+# The Pi's own settings. The kiosk's name, which Soloist goes by in Spotify Connect, is not one of them: it is kept in
+# /data/the-max-mix/kiosk-name (kiosk-name.ts).
 EnvironmentFile=-/data/the-max-mix/kiosk.env
 # How far the screen is turned and how much bigger it is drawn (KIOSK_SCREEN_ROTATION, KIOSK_SCREEN_SCALE), which
 # screen-setup.ts writes as kiosk.service starts, before it restarts this service: for the size GET /screen answers

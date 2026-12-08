@@ -5,8 +5,7 @@ import { KIOSK_SERVICE } from '../web/src/utils/kioskService.ts';
 const SOLOIST_SOCKET = `${KIOSK_SERVICE.replace(/^http/, 'ws')}/soloist`;
 
 /**
- * Spotify Soloist as Spotify lists it, under the name the Pi's service gives it, from the kiosk's name or its host name
- * (server/src/soloist.ts): the-max-mix-1's.
+ * Spotify Soloist as Spotify lists it, under the kiosk's name (server/src/kiosk-name.ts): the-max-mix-1's.
  */
 const SOLOIST_DEVICE: SpotifyDevice = {
   id: 'soloist-device',

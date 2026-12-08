@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanBrandName, FRIEND_NAMES, friendName, MAX_BRAND_NAME } from './brand.ts';
+import { cleanBrandName, FRIEND_NAMES, friendName, kioskNameFor, MAX_BRAND_NAME } from './brand.ts';
 
 describe('friendName', () => {
   it("names a friend's kiosk by the number its host name ends in", () => {
@@ -26,5 +26,25 @@ describe('cleanBrandName', () => {
     expect(cleanBrandName('  Lucas\u{7}   Loops \n')).toBe('Lucas Loops');
     expect(cleanBrandName('x'.repeat(40))).toHaveLength(MAX_BRAND_NAME);
     expect(cleanBrandName('\n')).toBe('');
+  });
+});
+
+describe('kioskNameFor', () => {
+  it("gives a friend's kiosk its own name", () => {
+    expect(kioskNameFor('the-max-mix-101')).toBe('The Norbeats');
+  });
+
+  it('names every other kiosk after its host name', () => {
+    expect(kioskNameFor('the-max-mix-4')).toBe('The Max Mix 4');
+    expect(kioskNameFor('The-Max-Mix-12')).toBe('The Max Mix 12');
+    expect(kioskNameFor('the-max-mix-1e2f')).toBe('The Max Mix 1e2f');
+    expect(kioskNameFor('the-max-mix')).toBe('The Max Mix');
+    expect(kioskNameFor('')).toBe('The Max Mix');
+  });
+
+  it('keeps a host name that is not the-max-mix-<n> in brackets, within the longest name', () => {
+    expect(kioskNameFor('kitchen-pi')).toBe('The Max Mix (kitchen-pi)');
+    expect(kioskNameFor('a-very-long-host-name')).toBe('The Max Mix (a-very-lon)');
+    expect(kioskNameFor(`the-max-mix-${'9'.repeat(20)}`)).toHaveLength(MAX_BRAND_NAME);
   });
 });

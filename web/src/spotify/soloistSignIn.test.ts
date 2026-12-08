@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeWebSocket, fakeSocketCount, latestFakeSocket, resetFakeSockets } from '../test/fakeWebSocket';
-import { authState, recordedNow, RECORDED_DEVICE_NAME } from '../test/soloistFixtures';
+import { authState, recordedNow } from '../test/soloistFixtures';
 import { RECONNECT_MS } from './soloistPlayer';
 import { watchSoloistAuth } from './soloistSignIn';
-import type { SoloistAuth } from './soloistSignIn';
 
 const SIGNED_OUT = { type: 'auth_state', logged_in: false, is_active: false, device_name: 'The Max Mix 4' };
 
@@ -19,7 +18,7 @@ afterEach(() => {
 
 describe('watchSoloistAuth', () => {
   it('asks Soloist where its sign-in stands once the service says it is there, and passes on every answer', () => {
-    const onAuth = vi.fn<(auth: SoloistAuth) => void>();
+    const onAuth = vi.fn<(isSignedIn: boolean) => void>();
     watchSoloistAuth(onAuth);
     const socket = latestFakeSocket();
     expect(socket.url).toBe('ws://127.0.0.1:7341/soloist');
@@ -31,16 +30,16 @@ describe('watchSoloistAuth', () => {
     socket.reply = () => [SIGNED_OUT];
     socket.receive({ type: 'bridge', connected: true });
     expect(socket.sent).toEqual([{ type: 'command', command: 'get_auth_state' }]);
-    expect(onAuth).toHaveBeenLastCalledWith({ isSignedIn: false, deviceName: 'The Max Mix 4' });
+    expect(onAuth).toHaveBeenLastCalledWith(false);
 
     // They picked the kiosk in Spotify on their phone.
     socket.receive(authState(true));
-    expect(onAuth).toHaveBeenLastCalledWith({ isSignedIn: true, deviceName: RECORDED_DEVICE_NAME });
+    expect(onAuth).toHaveBeenLastCalledWith(true);
     expect(onAuth).toHaveBeenCalledTimes(2);
   });
 
   it('takes a sign-in that names no device, and passes over everything else Soloist sends', () => {
-    const onAuth = vi.fn<(auth: SoloistAuth) => void>();
+    const onAuth = vi.fn<(isSignedIn: boolean) => void>();
     watchSoloistAuth(onAuth);
     const socket = latestFakeSocket();
     socket.receive('not JSON');
@@ -48,11 +47,11 @@ describe('watchSoloistAuth', () => {
     socket.receive(recordedNow(true));
     expect(onAuth).not.toHaveBeenCalled();
     socket.receive({ type: 'auth_state', logged_in: true });
-    expect(onAuth).toHaveBeenCalledExactlyOnceWith({ isSignedIn: true, deviceName: null });
+    expect(onAuth).toHaveBeenCalledExactlyOnceWith(true);
   });
 
   it('connects again when the connection drops, until it is stopped', () => {
-    const onAuth = vi.fn<(auth: SoloistAuth) => void>();
+    const onAuth = vi.fn<(isSignedIn: boolean) => void>();
     const stop = watchSoloistAuth(onAuth);
     const first = latestFakeSocket();
     first.end();

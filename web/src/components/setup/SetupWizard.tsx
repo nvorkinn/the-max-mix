@@ -79,8 +79,6 @@ interface ScannedNetwork {
 
 /** Stands in for a name in a line (the kiosk's, a network's), which is then set in bold where it stood. */
 const DEVICE_MARK = '\u{E000}';
-/** What a kiosk's player is called in Spotify until the Pi's service has said (server/src/soloist.ts). */
-const KIOSK_NAME = BRAND_NAME;
 
 const reloadPage = () => location.reload();
 
@@ -166,11 +164,10 @@ function OnPhone({ lead, address }: Readonly<{ lead: string; address: string | n
 
 /**
  * The Soloist chapter once the key is saved: Soloist signs in to the person's Spotify account the first time they pick
- * the kiosk in Spotify on their phone, which the drawing shows. Until Soloist has said where it stands, only a spinner.
+ * the kiosk in Spotify on their phone, by the kiosk's name (`device`), which the drawing shows.
  */
-function SpotifyPick({ device }: Readonly<{ device: string | null }>) {
+function SpotifyPick({ device }: Readonly<{ device: string }>) {
   const t = useT();
-  if (device === null) return <Waiting />;
   const [before = '', after = ''] = t('setup.pick_in_spotify', { device: DEVICE_MARK }).split(DEVICE_MARK);
   return (
     <div className="setup-wizard-center setup-wizard-pick">
@@ -406,8 +403,8 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   const key = useSoloistKey(person?.spotifyId ?? '', registered && person !== undefined);
   // The key starts Soloist; it is signed in once they have picked the kiosk in Spotify on their phone.
   const [soloistSignedIn, setSoloistSignedIn] = useState(false);
-  const soloist = useSoloistSignIn(key === 'saved' && !soloistSignedIn);
-  if (!soloistSignedIn && soloist.isSignedIn === true) setSoloistSignedIn(true);
+  const isSoloistSignedIn = useSoloistSignIn(key === 'saved' && !soloistSignedIn);
+  if (!soloistSignedIn && isSoloistSignedIn) setSoloistSignedIn(true);
   const [phonePaired, setPhonePaired] = useState(person !== undefined && person.phoneAddress !== '');
   const markPaired = useCallback(() => setPhonePaired(true), []);
   const address = useSetupAddress();
@@ -464,16 +461,16 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   useRegistration(wifiDone && !registered, reloadPage);
 
   // What only the kiosk knows of its setup, told to the server as each thing comes to be so.
-  const soloistDevice = soloist.deviceName ? soloist.deviceName.slice(0, 64) : undefined;
+  // Soloist goes by the kiosk's name in Spotify (server/src/kiosk-name.ts), which the server has had since the first
+  // report (setupStart); every later report says it again.
   useEffect(() => {
-    if (!registered) return;
-    const facts = {
-      ...(soloistDevice && { soloist_device: soloistDevice }),
+    if (!registered || (!soloistSignedIn && !phonePaired)) return;
+    void report({
+      soloist_device: BRAND_NAME,
       ...(soloistSignedIn && { soloist_signed_in: true }),
       ...(phonePaired && { phone_paired: true })
-    };
-    if (Object.keys(facts).length > 0) void report(facts);
-  }, [registered, soloistDevice, soloistSignedIn, phonePaired, report]);
+    });
+  }, [registered, soloistSignedIn, phonePaired, report]);
 
   // Location was saved, or skipped, on the phone: the kiosk gets its config again, so the app opens with the postcode,
   // the weather's place and the stops that were chosen.
@@ -527,7 +524,7 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
     // Nobody is signed in on this kiosk to pair a phone for (its storage was cleared since): there is only Done left.
     page = <Complete person={undefined} onDone={onDone} />;
   } else if (current === 'soloist' && step === 'soloist_sign_in') {
-    page = <SpotifyPick device={soloist.isSignedIn === false ? (soloist.deviceName ?? KIOSK_NAME) : null} />;
+    page = <SpotifyPick device={BRAND_NAME} />;
   } else if (current === 'account') {
     page = (
       <div className="setup-wizard-center">

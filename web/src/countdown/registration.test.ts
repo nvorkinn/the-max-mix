@@ -307,7 +307,10 @@ describe('the first setup report', () => {
   it("is the first person's Spotify sign-in, with the challenge of a verifier the kiosk keeps", async () => {
     // RFC 7636's example verifier, whose challenge is countdown-api's example report's.
     localStorage.setItem('maxmix.setupVerifier', RFC_VERIFIER);
-    expect(await setupStart()).toEqual({ spotify: { ...touchscreen.setup_start.spotify, scope: SCOPES } });
+    expect(await setupStart()).toEqual({
+      soloist_device: 'The Max Mix',
+      spotify: { ...touchscreen.setup_start.spotify, scope: SCOPES }
+    });
     expect(setupVerifier()).toBe(RFC_VERIFIER);
   });
 
@@ -328,7 +331,7 @@ describe('the first setup report', () => {
     expect(setupVerifier()).toBeNull();
   });
 
-  it('says nothing of Spotify once someone is signed in on the kiosk', async () => {
+  it("names Soloist as the kiosk's own name, and says nothing of Spotify once someone is signed in", async () => {
     localStorage.setItem(
       'maxmix.people',
       JSON.stringify({
@@ -337,7 +340,7 @@ describe('the first setup report', () => {
         people: [{ spotifyId: 'max', name: 'Max', imageUrl: '', refreshToken: 'r', phoneAddress: '' }]
       })
     );
-    expect(await setupStart()).toEqual({});
+    expect(await setupStart()).toEqual({ soloist_device: 'The Max Mix' });
     expect(setupVerifier()).toBeNull();
   });
 

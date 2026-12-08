@@ -1228,10 +1228,8 @@ export function serveSpeakers(
     registryFile: string;
     /** The folder that holds Soloist's data folder for each person (soloist.ts). */
     soloistStateDir: string;
-    /** The name Soloist goes by in Spotify Connect (soloistDeviceName). */
-    soloistDeviceName: string;
-    /** A friend's kiosk's own name (kiosk-name.ts), which the app is given in its page; undefined for The Max Mix. */
-    kioskName?: string | undefined;
+    /** The kiosk's name (kiosk-name.ts): Soloist goes by it in Spotify Connect, and the app is given it in its page. */
+    kioskName: string;
     /** Where the sign-in to Home Assistant is kept (home-assistant.ts). */
     lightsSessionFile: string;
     /** Where the time of the last failure reported is kept (health-report.ts). */
@@ -1291,7 +1289,7 @@ export function serveSpeakers(
     follow: followEntities(),
     call: callService()
   });
-  const soloistPlayer = new SoloistPlayer({ stateDir: deps.soloistStateDir, deviceName: deps.soloistDeviceName });
+  const soloistPlayer = new SoloistPlayer({ stateDir: deps.soloistStateDir, deviceName: deps.kioskName });
   const streamPort = Number(process.env['SONOS_STREAM_PORT']) || DEFAULT_STREAM_PORT;
   serveTabletStream(streamPort);
   const streamUrl = () => {

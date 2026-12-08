@@ -1,11 +1,12 @@
 // The kiosk's name as people see it: the logo, the window title, Spotify Connect, Bluetooth, the setup hotspot, Sonos
-// and the messages between kiosks. A kiosk given to a friend has a name of its own (FRIEND_NAMES), which its first boot
-// picks by its host name and keeps on /data (server/src/kiosk-first-boot.ts); every other kiosk is The Max Mix. The Pi
-// reads the kept name (server/src/kiosk-name.ts) and hands it to the app it serves (web/src/brand.ts).
+// and the messages between kiosks. Its first boot picks it once (kioskNameFor) and keeps it on /data
+// (server/src/kiosk-first-boot.ts): a kiosk given to a friend has a name of its own (FRIEND_NAMES), and every other
+// kiosk is The Max Mix with what its host name ends in, so two kiosks on one Spotify account differ. The Pi reads the
+// kept name (server/src/kiosk-name.ts), runs Soloist under it and hands it to the app it serves (web/src/brand.ts).
 // The project's own identifiers (the-max-mix: package, host, service and repository names) are not the brand and stay.
 // The Pi's server and the app both import this file, so it imports nothing.
 
-/** The name of a kiosk that has none of its own, as a title or in a sentence. */
+/** What every kiosk's name is, or starts with, unless it has one of its own; as a title or in a sentence. */
 export const BRAND_NAME = 'The Max Mix';
 
 /**
@@ -44,6 +45,22 @@ export function cleanBrandName(name: string): string {
 export function friendName(hostname: string): string | undefined {
   const number = /^the-max-mix-(\d+)$/i.exec(hostname.trim())?.[1];
   return number === undefined ? undefined : FRIEND_NAMES[Number(number)];
+}
+
+/**
+ * The name a kiosk is given when it has none kept: a friend's kiosk's (FRIEND_NAMES), else one from its host name:
+ * the-max-mix-4 is The Max Mix 4, the-max-mix is The Max Mix, and any other host name is put in brackets after it.
+ */
+export function kioskNameFor(hostname: string): string {
+  const friend = friendName(hostname);
+  if (friend !== undefined) return friend;
+  const host = cleanBrandName(hostname.toLowerCase());
+  if (host === '' || host === 'the-max-mix') return BRAND_NAME;
+  const suffix = /^the-max-mix-([\da-z-]+)$/.exec(host)?.[1];
+  if (suffix !== undefined) return cleanBrandName(`${BRAND_NAME} ${suffix}`);
+  // Brackets and all within MAX_BRAND_NAME.
+  const room = MAX_BRAND_NAME - BRAND_NAME.length - ' ()'.length;
+  return `${BRAND_NAME} (${host.slice(0, room).trim()})`;
 }
 
 /** The name in capitals, where it stands alone as a label (Bluetooth, the setup hotspot, the window title). */
