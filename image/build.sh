@@ -428,6 +428,7 @@ EOF
 pack_app() {
   local root=$1 version=$2 os=$3 out=$4
   step "Packing the app on its own"
+  mkdir -p "$out"
   local app=$out/the-max-mix.app
   tar --create --gzip --sort=name --numeric-owner --owner=0 --group=0 --mtime="@$SOURCE_DATE_EPOCH" \
     --file="$app.tar.gz" --directory="$root/opt/the-max-mix" app server shared \
