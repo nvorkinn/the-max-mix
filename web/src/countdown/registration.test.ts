@@ -20,7 +20,8 @@ import {
   sendSetupReport,
   setupStart,
   setupStatus,
-  setupVerifier
+  setupVerifier,
+  shareIdentity
 } from './registration';
 import { countdownServer } from './server';
 
@@ -185,6 +186,41 @@ describe('kioskScreen', () => {
       // eslint-disable-next-line no-await-in-loop
       expect(await kioskScreen()).toBeNull();
     }
+  });
+});
+
+describe('shareIdentity', () => {
+  const LOCAL = 'http://127.0.0.1:7341';
+
+  it('hands the kiosk service the API and the identity there, from the copy the Pi serves', async () => {
+    visit('?kiosk=1');
+    const secret = deviceSecret();
+    localStorage.setItem('maxmix.deviceId', '0a1b2c3d4e5f');
+    const fetchMock = answers(new Response(null, { status: 204 }));
+    await shareIdentity(LOCAL);
+    expect(fetchMock).toHaveBeenCalledWith(`${LOCAL}/registry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api: 'https://api.countdown.build', deviceId: '0a1b2c3d4e5f', secret })
+    });
+  });
+
+  it('hands nothing over from a hosted app, or before the kiosk is paired', async () => {
+    const fetchMock = answers(new Response(null, { status: 204 }));
+    visit('?kiosk=1');
+    deviceSecret();
+    await shareIdentity(LOCAL);
+    localStorage.setItem('maxmix.deviceId', '0a1b2c3d4e5f');
+    await shareIdentity('https://the-max-mix.countdown.build');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('gives up quietly when the kiosk service is down', async () => {
+    visit('?kiosk=1');
+    deviceSecret();
+    localStorage.setItem('maxmix.deviceId', '0a1b2c3d4e5f');
+    answers(new TypeError('Failed to fetch'));
+    await expect(shareIdentity(LOCAL)).resolves.toBeUndefined();
   });
 });
 

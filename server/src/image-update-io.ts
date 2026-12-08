@@ -10,6 +10,8 @@ import { waitForHealth } from './health.ts';
 import { STATE_FILE } from './image-update.ts';
 import type { UpdateIO, UpdateState } from './image-update.ts';
 import type { Rauc } from './rauc.ts';
+import { parseRegistryChannel, REGISTRY_API, REGISTRY_FILE, registryFile } from './registry.ts';
+import type { RegistryChannel } from './registry.ts';
 
 const FETCH_TIMEOUT_MS = 30_000;
 const TRYBOOT = '/proc/device-tree/chosen/bootloader/tryboot';
@@ -37,6 +39,23 @@ async function fetchText(url: string): Promise<string | null> {
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`${url} answered ${response.status}.`);
   return response.text();
+}
+
+/**
+ * The Pi's channel on the production registry: its touchscreen config (GET /api/devices/config) with the identity
+ * kiosk-server keeps (registry.ts). Null with no identity yet, or when the registry doesn't know it (401) or says
+ * nothing of a channel; rejects offline or on any other answer.
+ */
+export async function registryChannel(file = REGISTRY_FILE): Promise<RegistryChannel | null> {
+  const identity = await registryFile(file).read();
+  if (!identity) return null;
+  const response = await fetch(`${REGISTRY_API}/api/devices/config`, {
+    headers: { Authorization: `Bearer ${identity.secret}` },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
+  });
+  if (response.status === 401 || response.status === 404) return null;
+  if (!response.ok) throw new Error(`The registry answered ${response.status}.`);
+  return parseRegistryChannel(await response.json());
 }
 
 /** A small binary file (a signature); null for 404. */
@@ -90,6 +109,7 @@ export function updateIO(rauc: Rauc, log: (line: string) => void = print): Updat
     rauc,
     readText,
     writeState: (state: UpdateState) => replaceFile(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`),
+    registry: () => registryChannel(),
     fetchText,
     fetchBytes,
     apps: appsOnData(runProgram),

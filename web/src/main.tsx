@@ -4,7 +4,7 @@ import { BRAND_LABEL } from './brand';
 import App from './App';
 import { loadRuntimeConfig } from './config/runtimeConfig';
 import { startHealthReports } from './countdown/health';
-import { needsSetup } from './countdown/registration';
+import { needsSetup, shareIdentity } from './countdown/registration';
 import { startSoloistPerson } from './countdown/soloist';
 import { captureBrowserErrors } from './utils/debugLog';
 import { installHttpLog } from './utils/httpLog';
@@ -33,6 +33,8 @@ function startKioskServices(): void {
   startSoloistPerson();
   // The kiosk pings countdown-server, with a failed update's logs when there is one (countdown/health.ts).
   startHealthReports();
+  // The Pi's updater asks the production countdown-server for its channel as this kiosk (countdown/registration.ts).
+  void shareIdentity();
 }
 
 /** Starts the app, or the first-time setup wizard on a kiosk that hasn't been through it. */

@@ -82,6 +82,9 @@
 //                           {"version", "update_failure"}, with a failure until a taken report carried it
 //                           (the app's origin only)
 //   POST /health/report/ack {"at"}   countdown-server took the report carrying the failure of that time (204)
+//   POST /registry          {"api", "deviceId", "secret"}   the app's identity on countdown-server, kept for the updater
+//                           when that is the production registry (registry.ts): 204, or 409 for another server; the
+//                           copy of the app this service serves only
 //   WS   /soloist           Spotify Soloist's events, and the app's commands to it (soloist-socket.ts)
 //   WS   /voice             what the voice assistant is doing: {"type": "voice", "state", "heard", "reply"}, on
 //                           connecting and after every change (voice-socket.ts, shared/src/voice.ts)
@@ -144,6 +147,8 @@ import type { Choice, Graph } from './pipewire.ts';
 import { Presence, scanLe } from './presence.ts';
 import type { PresenceStatus } from './presence.ts';
 import { raucOverDbus } from './rauc.ts';
+import { parseHandedIdentity, REGISTRY_API, registryFile } from './registry.ts';
+import type { RegistryIdentity } from './registry.ts';
 import { screenInfo } from './screen.ts';
 import type { ScreenInfo } from './screen.ts';
 import { SOLOIST_PATH, SoloistBridge } from './soloist-socket.ts';
@@ -224,6 +229,8 @@ export interface Deps {
   wifi: Wifi;
   /** The app's saved data on its way from the hosted app to the local copy (handover.ts). */
   handover: HandoverStore;
+  /** Keeps the Pi's identity on the production registry, for the updater (registry.ts). */
+  registry: { save: (identity: RegistryIdentity) => Promise<void> };
   /** The web app installed on the Pi (app-files.ts): the file a GET of the URL asks for, or null. */
   app: (url: string) => Promise<AppFile | null>;
   /** Lyrics for a song, or null; rejects when no source could be reached, or once `signal` aborts. */
@@ -850,6 +857,43 @@ const forgetWifi = (body: unknown, wifi: Wifi): Promise<ConnectResult> | null =>
   return ssid === null ? null : wifi.forget(ssid);
 };
 
+/** The POSTs only the copy of the app this service serves may make: the Wi-Fi ones, and the registry's. */
+const LOCAL_POSTS = new Set(['/wifi/connect', '/wifi/forget', '/wifi/hotspot', '/wifi/hotspot/stop', '/registry']);
+
+/**
+ * POST /registry: keeps the app's identity on countdown-server when that server is the production registry, which the
+ * updater asks for the Pi's channel. Only the copy of the app this service serves, never a hosted one.
+ */
+async function postRegistry(
+  request: IncomingMessage,
+  response: ServerResponse,
+  origin: string,
+  deps: Deps
+): Promise<void> {
+  if (origin !== LOCAL_ORIGIN || request.headers.origin !== LOCAL_ORIGIN) {
+    response.writeHead(403).end();
+    return;
+  }
+  const handed = parseHandedIdentity(JSON.parse(await readBody(request)) as unknown);
+  if (!handed) {
+    response.writeHead(400).end();
+    return;
+  }
+  if (handed.api !== REGISTRY_API) {
+    response.writeHead(409).end();
+    return;
+  }
+  await deps.registry.save(handed.identity);
+  response.writeHead(204).end();
+}
+
+/** One of LOCAL_POSTS. */
+function postLocal(request: IncomingMessage, response: ServerResponse, origin: string, deps: Deps): Promise<void> {
+  return request.url === '/registry'
+    ? postRegistry(request, response, origin, deps)
+    : postWifi(request, response, origin, deps);
+}
+
 /** The Wi-Fi POSTs: the app's origin only, since each changes the network or the radio. */
 async function postWifi(request: IncomingMessage, response: ServerResponse, origin: string, deps: Deps): Promise<void> {
   const { wifi } = deps;
@@ -1122,11 +1166,8 @@ export function handleRequest(origin: string, deps: Deps) {
         await handleHandover(request, response, origin, deps.handover);
       } else if (request.method === 'GET') {
         await handleGet(request, response, origin, deps);
-      } else if (
-        request.method === 'POST' &&
-        ['/wifi/connect', '/wifi/forget', '/wifi/hotspot', '/wifi/hotspot/stop'].includes(request.url ?? '')
-      ) {
-        await postWifi(request, response, origin, deps);
+      } else if (request.method === 'POST' && LOCAL_POSTS.has(request.url ?? '')) {
+        await postLocal(request, response, origin, deps);
       } else if (request.method === 'POST') {
         if (isFromApp(request, origin)) await post(request, response, deps);
         else response.writeHead(403).end();
@@ -1162,6 +1203,8 @@ export function serveSpeakers(
     appFolder: string;
     /** Where the hosted app's saved data waits for the local copy (handover.ts). */
     handoverFile: string;
+    /** Where the Pi's identity on the production registry is kept (registry.ts). */
+    registryFile: string;
     /** The folder that holds Soloist's data folder for each person (soloist.ts). */
     soloistStateDir: string;
     /** The name Soloist goes by in Spotify Connect (soloistDeviceName). */
@@ -1267,6 +1310,7 @@ export function serveSpeakers(
     },
     app: appFiles(deps.appFolder, deps.kioskName),
     handover: handoverFile(deps.handoverFile),
+    registry: { save: registryFile(deps.registryFile).write },
     lyrics: lyricsLookup(),
     bluetooth,
     bluetoothMonitor,

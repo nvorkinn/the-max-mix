@@ -16,6 +16,7 @@ import type { ConnectRequest } from './nmcli.ts';
 import { PAIRING_ERRORS } from './phone-pairing.ts';
 import { parseDump } from './pipewire.ts';
 import type { Choice } from './pipewire.ts';
+import type { RegistryIdentity } from './registry.ts';
 import {
   handleRequest,
   isFromApp,
@@ -133,6 +134,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
   const taken: string[] = [];
   const joined: ConnectRequest[] = [];
   const forgotten: string[] = [];
+  const kept: RegistryIdentity[] = [];
   const listeners = new Set<(change: SonosChange) => void>();
   let beats = 0;
   let clock = 0;
@@ -195,6 +197,12 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
       }
     },
     handover: memoryHandover(),
+    registry: {
+      save: identity => {
+        kept.push(identity);
+        return Promise.resolve();
+      }
+    },
     app: url =>
       Promise.resolve(
         url.split('?', 1)[0] === '/'
@@ -342,6 +350,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
     played,
     logged,
     taken,
+    kept,
     joined,
     forgotten,
     listeners,
@@ -937,6 +946,33 @@ describe('GET /health/report and POST /health/report/ack', () => {
     expect((await post(base, '/health/report/ack', { body: { at: 'yesterday' } })).status).toBe(400);
     expect((await post(base, '/health/report/ack', { body: { at }, origin: 'https://evil.example' })).status).toBe(403);
     expect(taken).toEqual([at]);
+  });
+});
+
+describe('POST /registry', () => {
+  const identity = { deviceId: 'a1b2c3', secret: 'ab'.repeat(32) };
+
+  it("keeps the local app's identity on the production registry, and only that", async () => {
+    const { deps, kept } = fakes();
+    const base = await start(deps, LOCAL_ORIGIN);
+    const handed = { api: 'https://api.countdown.run', ...identity };
+    expect((await post(base, '/registry', { origin: LOCAL_ORIGIN, body: handed })).status).toBe(204);
+    const dev = { ...handed, api: 'https://api.countdown.build' };
+    expect((await post(base, '/registry', { origin: LOCAL_ORIGIN, body: dev })).status).toBe(409);
+    const broken = { ...handed, secret: 'short' };
+    expect((await post(base, '/registry', { origin: LOCAL_ORIGIN, body: broken })).status).toBe(400);
+    expect(kept).toEqual([identity]);
+  });
+
+  it('refuses other pages and a hosted app', async () => {
+    const { deps, kept } = fakes();
+    const handed = { api: 'https://api.countdown.run', ...identity };
+    const base = await start(deps, LOCAL_ORIGIN);
+    expect((await post(base, '/registry', { origin: 'https://evil.example', body: handed })).status).toBe(403);
+    expect((await post(base, '/registry', { body: handed })).status).toBe(403);
+    const hosted = await start(deps);
+    expect((await post(hosted, '/registry', { body: handed })).status).toBe(403);
+    expect(kept).toEqual([]);
   });
 });
 

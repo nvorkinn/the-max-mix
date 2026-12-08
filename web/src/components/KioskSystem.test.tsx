@@ -78,6 +78,16 @@ describe('KioskSystem', () => {
     expect(await screen.findByText(`main ${running}`)).toBeInTheDocument();
   });
 
+  it('says when the Pi is on the beta channel', async () => {
+    const { unmount } = render(<Harness />);
+    await flush();
+    expect(screen.queryByText(/Beta channel/)).not.toBeInTheDocument();
+    unmount();
+    status({ channel: 'beta' });
+    render(<Harness />);
+    expect(await screen.findByText(/Beta channel/)).toBeInTheDocument();
+  });
+
   it('takes the version from the service when the page was not told it', async () => {
     kiosk.piVersion.mockReturnValue(null);
     render(<Harness />);

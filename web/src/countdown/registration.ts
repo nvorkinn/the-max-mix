@@ -23,6 +23,7 @@ import type { Client } from '../../../vendor/countdown-api/src/countdown_api/cli
 import { OWN_NAME } from '../brand';
 import { challengeFor, newVerifier, peopleOnKiosk, SCOPES } from '../spotify/auth';
 import { getClientId } from '../spotify/settings';
+import { isLocalCopy } from '../utils/handover';
 import { isKiosk } from '../utils/kiosk';
 import { KIOSK_SERVICE } from '../utils/kioskService';
 import { countdownApi, countdownServer } from './server';
@@ -279,8 +280,30 @@ export async function pairingState(secret: string): Promise<'paired' | 'waiting'
 export function keepDeviceId(deviceId: string): boolean {
   try {
     localStorage.setItem(DEVICE_ID_KEY, deviceId);
-    return true;
   } catch {
     return false;
+  }
+  void shareIdentity();
+  return true;
+}
+
+/**
+ * Hands the kiosk's identity on countdown-server to the Pi (POST /registry), on every start and once it is paired. The
+ * Pi keeps it for its updater only when that server is the production one, the registry of every Pi's update channel
+ * (server/src/registry.ts); a beta app's, on the dev server, is turned away. Only the copy the Pi serves itself hands it
+ * over, and nothing comes of a failure: the next start tries again.
+ */
+export async function shareIdentity(origin = location.origin): Promise<void> {
+  const credentials = deviceCredentials();
+  const api = countdownApi();
+  if (!credentials || !api || !isKiosk() || !isLocalCopy(origin)) return;
+  try {
+    await fetch(`${KIOSK_SERVICE}/registry`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api, ...credentials })
+    });
+  } catch {
+    // The Pi's service is down: the next start hands it over.
   }
 }
