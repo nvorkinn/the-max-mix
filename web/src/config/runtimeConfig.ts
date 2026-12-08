@@ -1,4 +1,4 @@
-// What differs between a build for the dev channels and one for stable: which countdown-server the app talks to, and
+// What differs between a build for the beta channel and one for stable: which countdown-server the app talks to, and
 // the release it is. It comes from config.json beside index.html, read once before the app starts, so a promotion from
 // beta to stable only swaps that file and the app itself is not built again (.github/workflows/bundle.yml writes it).
 // web/public/config.json is the one for `npm run dev`, the preview and e2e: countdown.build, version dev.

@@ -30,7 +30,7 @@ function parseVersion(value: string | null): PiVersion | null {
   return value && plus > 0 ? { ref: value.slice(0, plus), commit: value.slice(plus + 1, plus + 8) } : null;
 }
 
-/** How a version is named on screen: the release tag, or the branch and short commit. */
+/** How a version is named on screen: the release tag, or for a build that is no release its name and short commit. */
 export function versionLabel(value: string): string {
   const version = parseVersion(value);
   if (!version) return value;
@@ -58,7 +58,7 @@ type UpdateProgress =
 export interface KioskUpdate {
   version: PiVersion | null;
   release: boolean;
-  /** The channel the Pi follows (stable, beta, dev or branch-<name>), or null until it says. */
+  /** The channel the Pi follows (stable or beta), or null until it says. */
   channel: string | null;
   /** A version installed and waiting for a restart (`<ref>+<commit>`), or null. */
   installed: string | null;

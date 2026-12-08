@@ -81,9 +81,9 @@ describe('fetchUpdateStatus', () => {
 
   it('reads where the Pi’s software stands', async () => {
     const body = {
-      channel: 'dev',
-      current: 'dev+a',
-      installed: 'dev+b',
+      channel: 'beta',
+      current: 'v1.0.0-beta+a',
+      installed: 'v1.0.0-beta.2+b',
       failed: '',
       busy: false,
       offeredAt: 1_700_000_000_000
@@ -91,9 +91,9 @@ describe('fetchUpdateStatus', () => {
     const fetch = vi.fn(() => Promise.resolve(Response.json(body)));
     vi.stubGlobal('fetch', fetch);
     await expect(fetchUpdateStatus()).resolves.toEqual({
-      channel: 'dev',
-      current: 'dev+a',
-      installed: 'dev+b',
+      channel: 'beta',
+      current: 'v1.0.0-beta+a',
+      installed: 'v1.0.0-beta.2+b',
       failed: null,
       busy: false,
       offeredAt: 1_700_000_000_000

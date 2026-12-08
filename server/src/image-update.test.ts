@@ -13,9 +13,7 @@ import {
   installedBootDevice,
   installedRootLabel,
   isNewerRelease,
-  KIOSK_ENV,
   keep,
-  parseChannel,
   parseEnv,
   parseManifest,
   parsePointer,
@@ -33,10 +31,16 @@ import type { Progress, Rauc, Slot } from './rauc.ts';
 import type { RegistryChannel } from './registry.ts';
 
 const RELEASES = 'https://github.com/nvorkinn/the-max-mix/releases';
-const DEV = `${RELEASES}/download/dev/the-max-mix-bbb.raucb`;
+const STABLE_POINTER = `${RELEASES}/latest/download/bundle.txt`;
+const BETA_POINTER = `${RELEASES}/download/beta/bundle.txt`;
+/** The bundle of v1.0.1, the release after the one the Pi runs. */
+const BUNDLE = `${RELEASES}/download/v1.0.1/the-max-mix-v1.0.1.raucb`;
 
-/** A Pi on slot a running dev+aaa, with RAUC and GitHub faked: the test sets what the channel has. */
-function pi(options: { channel?: string; state?: Partial<UpdateState>; trial?: boolean; booted?: string } = {}) {
+/**
+ * A Pi on slot a running v1.0.0+aaa, with RAUC, GitHub and the registry faked: the test sets what the channel has. The
+ * registry says nothing until a test makes it, so the Pi is on stable.
+ */
+function pi(options: { state?: Partial<UpdateState>; trial?: boolean; booted?: string } = {}) {
   const booted = options.booted ?? 'a';
   const other = booted === 'a' ? 'b' : 'a';
   const state: UpdateState = {
@@ -50,13 +54,12 @@ function pi(options: { channel?: string; state?: Partial<UpdateState>; trial?: b
   };
   const world = {
     files: {
-      [KIOSK_ENV]: `# This Pi\nKIOSK_SSH=off\nKIOSK_UPDATE_CHANNEL="${options.channel ?? 'dev'}"\n`,
-      [RELEASE_ENV]: 'KIOSK_RELEASE_REF=dev\nKIOSK_RELEASE_COMMIT=aaa\n'
+      [RELEASE_ENV]: 'KIOSK_RELEASE_REF=v1.0.0\nKIOSK_RELEASE_COMMIT=aaa\n'
     } as Record<string, string>,
     state,
     remote: {
-      pointer: `${DEV}\n` as string | null,
-      version: 'dev+bbb',
+      pointer: `${BUNDLE}\n` as string | null,
+      version: 'v1.0.1+bbb',
       isOffline: false,
       /** The app on its own beside the bundle: its manifest, when the release has one. */
       manifest: null as string | null
@@ -87,7 +90,7 @@ function pi(options: { channel?: string; state?: Partial<UpdateState>; trial?: b
     operation: 'idle',
     slots: [
       { name: 'rootfs.0', class: 'rootfs', bootname: 'a', state: 'booted', bundleVersion: null },
-      { name: 'rootfs.1', class: 'rootfs', bootname: 'b', state: 'inactive', bundleVersion: 'dev+old' },
+      { name: 'rootfs.1', class: 'rootfs', bootname: 'b', state: 'inactive', bundleVersion: 'v0.9.0+old' },
       { name: 'boot.0', class: 'boot', bootname: null, state: 'booted', bundleVersion: null }
     ] as Slot[],
     now: 1_000_000_000,
@@ -199,43 +202,27 @@ describe('settings', () => {
     });
   });
 
-  it('takes dev and branch channels from kiosk.env, and leaves anything else to the registry', () => {
-    expect(parseChannel('dev')).toBe('dev');
-    expect(parseChannel('branch-feature-x')).toBe('branch-feature-x');
-    expect(parseChannel(undefined)).toBeNull();
-    expect(parseChannel('')).toBeNull();
-    expect(parseChannel('stable')).toBeNull();
-    expect(parseChannel('beta')).toBeNull();
-    expect(parseChannel('branch-../x')).toBeNull();
-    expect(parseChannel('nightly')).toBeNull();
-  });
-
-  it('reads the latest release’s bundle.txt, or the channel’s pre-release’s', () => {
-    expect(pointerUrl('stable')).toBe(`${RELEASES}/latest/download/bundle.txt`);
-    expect(pointerUrl('beta')).toBe(`${RELEASES}/download/beta/bundle.txt`);
-    expect(pointerUrl('dev')).toBe(`${RELEASES}/download/dev/bundle.txt`);
-    expect(pointerUrl('branch-x')).toBe(`${RELEASES}/download/branch-x/bundle.txt`);
+  it('reads the latest release’s bundle.txt for stable, and the beta pre-release’s for beta', () => {
+    expect(pointerUrl('stable')).toBe(STABLE_POINTER);
+    expect(pointerUrl('beta')).toBe(BETA_POINTER);
   });
 
   it('follows bundle.txt only to a bundle on one of the repository’s releases', () => {
-    expect(parsePointer(`${DEV}\n`)).toBe(DEV);
-    expect(parsePointer(`${RELEASES}/download/v2.53.0/the-max-mix-v2.53.0.raucb`)).toBe(
-      `${RELEASES}/download/v2.53.0/the-max-mix-v2.53.0.raucb`
+    expect(parsePointer(`${BUNDLE}\n`)).toBe(BUNDLE);
+    expect(parsePointer(`${RELEASES}/download/v2.53.0-beta/the-max-mix-v2.53.0-beta.raucb`)).toBe(
+      `${RELEASES}/download/v2.53.0-beta/the-max-mix-v2.53.0-beta.raucb`
     );
-    expect(parsePointer('https://example.test/download/dev/the-max-mix.raucb')).toBeNull();
-    expect(parsePointer(`${RELEASES}/download/dev/../x/the-max-mix.raucb`)).toBeNull();
+    expect(parsePointer('https://example.test/download/v1.0.1/the-max-mix.raucb')).toBeNull();
+    expect(parsePointer(`${RELEASES}/download/v1.0.1/../x/the-max-mix.raucb`)).toBeNull();
     expect(parsePointer(`${RELEASES}/download/../the-max-mix.raucb`)).toBeNull();
-    expect(parsePointer(`${RELEASES}/download/dev/notes.txt`)).toBeNull();
+    expect(parsePointer(`${RELEASES}/download/v1.0.1/notes.txt`)).toBeNull();
     expect(parsePointer('')).toBeNull();
   });
 });
 
 describe('the channel', () => {
-  const BETA_POINTER = `${RELEASES}/download/beta/bundle.txt`;
-  const STABLE_POINTER = `${RELEASES}/latest/download/bundle.txt`;
-
   it('follows the registry, and keeps its answer for the status', async () => {
-    const { io, world } = pi({ channel: '' });
+    const { io, world } = pi();
     world.registry.channel = 'beta';
     await expect(check(io, true)).resolves.toMatchObject({ channel: 'beta' });
     expect(world.fetched).toEqual([BETA_POINTER]);
@@ -245,35 +232,35 @@ describe('the channel', () => {
   });
 
   it('keeps nothing when it may not write (kiosk-server)', async () => {
-    const { io, world } = pi({ channel: '' });
+    const { io, world } = pi();
     world.registry.channel = 'beta';
     await expect(check(io)).resolves.toMatchObject({ channel: 'beta' });
     expect(world.state.channel).toBeNull();
   });
 
   it('stays on the last answer when the registry is out of reach or says nothing, and is stable before any', async () => {
-    const { io, world } = pi({ channel: '', state: { channel: 'beta' } });
+    const { io, world } = pi({ state: { channel: 'beta' } });
     world.registry.isOffline = true;
     await expect(check(io, true)).resolves.toMatchObject({ channel: 'beta' });
     world.registry.isOffline = false;
     await expect(check(io, true)).resolves.toMatchObject({ channel: 'beta' });
     expect(world.state.channel).toBe('beta');
 
-    const fresh = pi({ channel: '' });
+    const fresh = pi();
     fresh.world.registry.isOffline = true;
     await expect(check(fresh.io, true)).resolves.toMatchObject({ channel: 'stable' });
     expect(fresh.world.fetched).toEqual([STABLE_POINTER]);
   });
 
   it('moves back to stable when the registry says so', async () => {
-    const { io, world } = pi({ channel: '', state: { channel: 'beta' } });
+    const { io, world } = pi({ state: { channel: 'beta' } });
     world.registry.channel = 'stable';
     await expect(check(io, true)).resolves.toMatchObject({ channel: 'stable' });
     expect(world.state.channel).toBe('stable');
   });
 
   it('keeps the answer through a nightly run', async () => {
-    const { io, world } = pi({ channel: '' });
+    const { io, world } = pi();
     world.registry.channel = 'beta';
     world.remote.pointer = `${RELEASES}/download/v1.1.0-beta/the-max-mix-v1.1.0-beta.raucb`;
     world.remote.version = 'v1.1.0-beta+bbb';
@@ -281,13 +268,6 @@ describe('the channel', () => {
     expect(world.fetched[0]).toBe(BETA_POINTER);
     expect(world.state.channel).toBe('beta');
     await expect(status(io)).resolves.toMatchObject({ channel: 'beta' });
-  });
-
-  it("takes kiosk.env's dev or branch channel without asking the registry", async () => {
-    const { io, world } = pi({ channel: 'branch-x' });
-    world.registry.channel = 'beta';
-    await expect(check(io, true)).resolves.toMatchObject({ channel: 'branch-x' });
-    expect(world.registry.asked).toBe(0);
   });
 });
 
@@ -302,19 +282,19 @@ describe('check', () => {
   it('offers a newer version, and reads an unchanged bundle only once', async () => {
     const { io, world } = pi();
     await expect(check(io, true)).resolves.toEqual({
-      channel: 'dev',
-      current: 'dev+aaa',
+      channel: 'stable',
+      current: 'v1.0.0+aaa',
       installed: null,
       failed: null,
       busy: false,
       offeredAt: null,
       result: 'available',
-      latest: 'dev+bbb'
+      latest: 'v1.0.1+bbb'
     });
     await check(io, true);
-    expect(world.inspected).toEqual([DEV]);
-    expect(world.fetched).toEqual([`${RELEASES}/download/dev/bundle.txt`, `${RELEASES}/download/dev/bundle.txt`]);
-    world.remote.pointer = `${RELEASES}/download/dev/the-max-mix-ccc.raucb`;
+    expect(world.inspected).toEqual([BUNDLE]);
+    expect(world.fetched).toEqual([STABLE_POINTER, STABLE_POINTER]);
+    world.remote.pointer = `${RELEASES}/download/v1.0.2/the-max-mix-v1.0.2.raucb`;
     await check(io, true);
     expect(world.inspected).toHaveLength(2);
   });
@@ -327,13 +307,13 @@ describe('check', () => {
 
   it('tells up to date, installed, failed, nothing published and offline apart', async () => {
     const { io, world } = pi();
-    world.remote.version = 'dev+aaa';
+    world.remote.version = 'v1.0.0+aaa';
     expect((await check(io)).result).toBe('up-to-date');
-    world.remote.version = 'dev+bbb';
-    world.state.pending = { version: 'dev+bbb', slot: 'b', tried: false };
+    world.remote.version = 'v1.0.1+bbb';
+    world.state.pending = { version: 'v1.0.1+bbb', slot: 'b', tried: false };
     expect((await check(io)).result).toBe('installed');
-    world.state = { ...world.state, pending: null, failed: ['dev+bbb'] };
-    expect(await check(io)).toMatchObject({ result: 'failed', failed: 'dev+bbb' });
+    world.state = { ...world.state, pending: null, failed: ['v1.0.1+bbb'] };
+    expect(await check(io)).toMatchObject({ result: 'failed', failed: 'v1.0.1+bbb' });
     world.remote.pointer = null;
     expect((await check(io)).result).toBe('none');
     world.remote.isOffline = true;
@@ -346,8 +326,8 @@ describe('release order', () => {
     expect(releaseOrder('v1.4.0+abc')).toEqual([1, 4, 0, Infinity]);
     expect(releaseOrder('v1.4.0-beta+abc')).toEqual([1, 4, 0, 1]);
     expect(releaseOrder('v1.4.0-beta.3')).toEqual([1, 4, 0, 3]);
-    expect(releaseOrder('dev+abc')).toBeNull();
-    expect(releaseOrder('branch-x+abc')).toBeNull();
+    expect(releaseOrder('check+abc')).toBeNull();
+    expect(releaseOrder('1.4.0+abc')).toBeNull();
     expect(releaseOrder('v1.4-beta')).toBeNull();
     expect(releaseOrder('v1.4.0.2')).toBeNull();
   });
@@ -364,13 +344,13 @@ describe('release order', () => {
     expect(isNewerRelease('v1.10.0+a', 'v1.9.0+b')).toBe(true);
     expect(isNewerRelease('v1.4.0-beta.2+a', 'v1.4.0-beta+b')).toBe(true);
     expect(isNewerRelease('v1.4.0-beta.10+a', 'v1.4.0-beta.9+b')).toBe(true);
-    expect(isNewerRelease('dev+a', 'v1.4.0+b')).toBeNull();
+    expect(isNewerRelease('check+a', 'v1.4.0+b')).toBeNull();
   });
 });
 
 /** A Pi running stable `running`, which the registry has moved to beta, where the beta channel has `beta`. */
 function stableOnBeta(running: string, beta: string) {
-  const { io, world } = pi({ channel: '' });
+  const { io, world } = pi();
   const [ref = '', commit = ''] = running.split('+', 2);
   world.files[RELEASE_ENV] = `KIOSK_RELEASE_REF=${ref}\nKIOSK_RELEASE_COMMIT=${commit}\n`;
   world.registry.channel = 'beta';
@@ -407,21 +387,21 @@ describe('run', () => {
   it('installs a newer version in the background with its progress, and offers the restart into it', async () => {
     const { io, world } = pi();
     const done = await run(io, 'manual');
-    expect(done).toMatchObject({ result: 'installed', installed: 'dev+bbb' });
-    expect(world.installed).toEqual([DEV]);
+    expect(done).toMatchObject({ result: 'installed', installed: 'v1.0.1+bbb' });
+    expect(world.installed).toEqual([BUNDLE]);
     expect(world.log).toEqual([
-      'Installing dev+bbb.',
+      'Installing v1.0.1+bbb.',
       'Update progress: 0% Installing',
       'Update progress: 100%',
-      'Installed dev+bbb. It starts with the next restart.',
-      'Offered the restart into dev+bbb.'
+      'Installed v1.0.1+bbb. It starts with the next restart.',
+      'Offered the restart into v1.0.1+bbb.'
     ]);
     expect(world.state).toMatchObject({
-      pending: { version: 'dev+bbb', slot: 'b', tried: false },
+      pending: { version: 'v1.0.1+bbb', slot: 'b', tried: false },
       offeredAt: world.now
     });
     expect(world.ran).toEqual([]);
-    await expect(status(io)).resolves.toMatchObject({ installed: 'dev+bbb', offeredAt: world.now });
+    await expect(status(io)).resolves.toMatchObject({ installed: 'v1.0.1+bbb', offeredAt: world.now });
   });
 
   it('offers a waiting update again when someone checks', async () => {
@@ -429,13 +409,12 @@ describe('run', () => {
     await run(io, 'manual');
     world.now += 60 * 1000;
     await run(io, 'manual');
-    expect(world.installed).toEqual([DEV]);
+    expect(world.installed).toEqual([BUNDLE]);
     expect(world.state.offeredAt).toBe(world.now);
   });
 
   it('at night offers a waiting update, or else restarts the kiosk', async () => {
-    const { io, world } = pi({ channel: 'stable' });
-    world.files[RELEASE_ENV] = 'KIOSK_RELEASE_REF=v1.0.0\nKIOSK_RELEASE_COMMIT=aaa\n';
+    const { io, world } = pi();
     world.remote.pointer = `${RELEASES}/download/v1.0.0/the-max-mix-v1.0.0.raucb`;
     world.remote.version = 'v1.0.0+aaa';
     await run(io, 'nightly');
@@ -462,10 +441,10 @@ describe('run', () => {
   });
 
   it('does not install a version that failed here, or while RAUC is busy', async () => {
-    const { io, world } = pi({ state: { failed: ['dev+bbb'] } });
+    const { io, world } = pi({ state: { failed: ['v1.0.1+bbb'] } });
     await run(io, 'manual');
     expect(world.installed).toEqual([]);
-    expect(world.log).toEqual(['dev+bbb failed on this Pi before, so it is not installed again.']);
+    expect(world.log).toEqual(['v1.0.1+bbb failed on this Pi before, so it is not installed again.']);
     world.operation = 'installing';
     await expect(run(io, 'manual')).resolves.toBeNull();
   });
@@ -476,20 +455,20 @@ const at = (world: { now: number }) => world.now;
 describe('the nightly run, for the health report', () => {
   it('notes what came of each night: up to date, installed, offered again, failed', async () => {
     const { io, world } = pi();
-    world.remote.pointer = `${RELEASES}/download/dev/the-max-mix-aaa.raucb`;
-    world.remote.version = 'dev+aaa';
+    world.remote.pointer = `${RELEASES}/download/v1.0.0/the-max-mix-v1.0.0.raucb`;
+    world.remote.version = 'v1.0.0+aaa';
     await run(io, 'nightly');
     expect(world.state.nightly).toEqual({ at: at(world), result: 'up_to_date' });
 
-    world.remote.pointer = DEV;
-    world.remote.version = 'dev+bbb';
+    world.remote.pointer = BUNDLE;
+    world.remote.version = 'v1.0.1+bbb';
     world.now += 1000;
     await run(io, 'nightly');
-    expect(world.state.nightly).toEqual({ at: at(world), result: 'installed', version: 'dev+bbb' });
+    expect(world.state.nightly).toEqual({ at: at(world), result: 'installed', version: 'v1.0.1+bbb' });
 
     world.now += 1000;
     await run(io, 'nightly');
-    expect(world.state.nightly).toEqual({ at: at(world), result: 'offered', version: 'dev+bbb' });
+    expect(world.state.nightly).toEqual({ at: at(world), result: 'offered', version: 'v1.0.1+bbb' });
     // A check from the screen is not the nightly run.
     world.now += 1000;
     await run(io, 'manual');
@@ -513,10 +492,10 @@ describe('the nightly run, for the health report', () => {
     await apply(io);
     world.now += 5 * 60_000;
     await giveUp(io, 'trial', 'no heartbeat');
-    expect(world.state.nightly).toEqual({ at: at(world), result: 'rolled_back', version: 'dev+bbb' });
+    expect(world.state.nightly).toEqual({ at: at(world), result: 'rolled_back', version: 'v1.0.1+bbb' });
     await expect(history(io)).resolves.toEqual({
-      running: 'dev+aaa',
-      nightly: { at: at(world), result: 'rolled_back', version: 'dev+bbb' }
+      running: 'v1.0.0+aaa',
+      nightly: { at: at(world), result: 'rolled_back', version: 'v1.0.1+bbb' }
     });
   });
 
@@ -530,10 +509,10 @@ describe('the nightly run, for the health report', () => {
 
 describe('restart', () => {
   it('keeps an update waiting when the reboot into it fails', async () => {
-    const { io, world } = pi({ state: { pending: { version: 'dev+bbb', slot: 'b', tried: false } } });
+    const { io, world } = pi({ state: { pending: { version: 'v1.0.1+bbb', slot: 'b', tried: false } } });
     world.isTrybootBroken = true;
     await expect(restart(io)).rejects.toThrow('reboot failed');
-    expect(world.state.pending).toEqual({ version: 'dev+bbb', slot: 'b', tried: false });
+    expect(world.state.pending).toEqual({ version: 'v1.0.1+bbb', slot: 'b', tried: false });
   });
 
   it('reboots into a waiting update once, otherwise restarts the kiosk', async () => {
@@ -550,7 +529,7 @@ describe('after a boot', () => {
     const { io, world } = pi({
       booted: 'b',
       trial: true,
-      state: { pending: { version: 'dev+bbb', slot: 'b', tried: true } }
+      state: { pending: { version: 'v1.0.1+bbb', slot: 'b', tried: true } }
     });
     const boot = await afterBoot(io);
     expect(boot).toBe('trial');
@@ -563,25 +542,25 @@ describe('after a boot', () => {
     const { io, world } = pi({
       booted: 'b',
       trial: true,
-      state: { pending: { version: 'dev+bbb', slot: 'b', tried: true } }
+      state: { pending: { version: 'v1.0.1+bbb', slot: 'b', tried: true } }
     });
     await giveUp(io, await afterBoot(io), 'Chromium is not running.');
     expect(world.marks).toEqual(['bad booted']);
-    expect(world.state).toMatchObject({ pending: null, failed: ['dev+bbb'] });
+    expect(world.state).toMatchObject({ pending: null, failed: ['v1.0.1+bbb'] });
     expect(world.ran).toEqual([['/usr/bin/systemctl', 'reboot']]);
     expect(world.warnings).toEqual([
       'Not healthy: Chromium is not running.',
-      'Going back to the previous version; dev+bbb is not installed again.'
+      'Going back to the previous version; v1.0.1+bbb is not installed again.'
     ]);
   });
 
   it('counts a tried slot the Pi did not come back on (a hang or a panic) as failed', async () => {
-    const { io, world } = pi({ booted: 'a', state: { pending: { version: 'dev+bbb', slot: 'b', tried: true } } });
+    const { io, world } = pi({ booted: 'a', state: { pending: { version: 'v1.0.1+bbb', slot: 'b', tried: true } } });
     await expect(afterBoot(io)).resolves.toBe('normal');
     expect(world.marks).toEqual(['bad other']);
-    expect(world.state).toMatchObject({ pending: null, failed: ['dev+bbb'] });
+    expect(world.state).toMatchObject({ pending: null, failed: ['v1.0.1+bbb'] });
     expect(world.warnings).toEqual([
-      'dev+bbb did not start properly, so the Pi went back to a. It is not installed again.'
+      'v1.0.1+bbb did not start properly, so the Pi went back to a. It is not installed again.'
     ]);
   });
 
@@ -610,7 +589,10 @@ describe('rollback', () => {
     const { io, world } = pi();
     await rollback(io);
     expect(world.marks).toEqual(['active other']);
-    expect(world.state).toMatchObject({ pending: { version: 'dev+old', slot: 'b', tried: true }, failed: ['dev+aaa'] });
+    expect(world.state).toMatchObject({
+      pending: { version: 'v0.9.0+old', slot: 'b', tried: true },
+      failed: ['v1.0.0+aaa']
+    });
     expect(world.ran).toEqual([['tryboot']]);
   });
 });
@@ -694,26 +676,26 @@ describe('cmdlineWithRoot', () => {
   });
 });
 
-/** The manifest of dev+bbb's app on its own, built with OS os1. */
+/** The manifest of v1.0.1+bbb's app on its own, built with OS os1. */
 const manifest = (fields: object = {}) =>
-  JSON.stringify({ version: 'dev+bbb', os: 'os1', sha256: 'a'.repeat(64), size: 1234, ...fields });
+  JSON.stringify({ version: 'v1.0.1+bbb', os: 'os1', sha256: 'a'.repeat(64), size: 1234, ...fields });
 
-/** A Pi whose slot (dev+aaa) was built with OS os1, on a channel whose release has the app on its own. */
+/** A Pi whose slot (v1.0.0+aaa) was built with OS os1, on a channel whose release has the app on its own. */
 function appPi(options: Parameters<typeof pi>[0] = {}) {
   const made = pi(options);
-  made.world.files[RELEASE_ENV] = 'KIOSK_RELEASE_REF=dev\nKIOSK_RELEASE_COMMIT=aaa\nKIOSK_RELEASE_OS=os1\n';
+  made.world.files[RELEASE_ENV] = 'KIOSK_RELEASE_REF=v1.0.0\nKIOSK_RELEASE_COMMIT=aaa\nKIOSK_RELEASE_OS=os1\n';
   made.world.remote.manifest = manifest();
   return made;
 }
 
 describe('a release that changed only the app', () => {
-  const APP = `${RELEASES}/download/dev/the-max-mix-bbb.app`;
+  const APP = `${RELEASES}/download/v1.0.1/the-max-mix-v1.0.1.app`;
   const RESTARTS = [
     ['/usr/bin/systemctl', '--user', '--machine=kiosk@', 'restart', 'kiosk-server.service'],
     ['/usr/bin/systemctl', 'restart', 'kiosk.service']
   ];
   it('reads a manifest, and nothing else', () => {
-    expect(parseManifest(manifest())).toEqual({ version: 'dev+bbb', os: 'os1', sha256: 'a'.repeat(64), size: 1234 });
+    expect(parseManifest(manifest())).toEqual({ version: 'v1.0.1+bbb', os: 'os1', sha256: 'a'.repeat(64), size: 1234 });
     expect(parseManifest(manifest({ sha256: '../x' }))).toBeNull();
     expect(parseManifest(manifest({ size: '1234' }))).toBeNull();
     expect(parseManifest('not JSON')).toBeNull();
@@ -727,24 +709,24 @@ describe('a release that changed only the app', () => {
     expect(world.fetched).toContain(`${APP}.json.sig`);
     expect(world.apps.fetched).toEqual([`${APP}.tar.gz`]);
     expect(world.installed).toEqual([]);
-    expect(world.ran).toEqual([['/usr/bin/node', '/apps/dev+bbb/server/src/kiosk-update.ts', 'check'], ...RESTARTS]);
+    expect(world.ran).toEqual([['/usr/bin/node', '/apps/v1.0.1+bbb/server/src/kiosk-update.ts', 'check'], ...RESTARTS]);
     expect(world.apps).toMatchObject({
-      inUse: 'dev+bbb',
+      inUse: 'v1.0.1+bbb',
       previous: null,
       isTrial: false,
-      over: { 'dev+bbb': 'dev+aaa' }
+      over: { 'v1.0.1+bbb': 'v1.0.0+aaa' }
     });
-    expect(world.apps.pruned).toEqual([['dev+bbb']]);
+    expect(world.apps.pruned).toEqual([['v1.0.1+bbb']]);
     expect(world.state.pending).toBeNull();
     expect(world.log).toContain('Restarting into the update.');
-    expect(world.log.at(-1)).toBe('Kept dev+bbb.');
-    await expect(check(io)).resolves.toMatchObject({ result: 'up-to-date', current: 'dev+bbb' });
+    expect(world.log.at(-1)).toBe('Kept v1.0.1+bbb.');
+    await expect(check(io)).resolves.toMatchObject({ result: 'up-to-date', current: 'v1.0.1+bbb' });
   });
 
   it('installs the whole bundle when the OS differs, the release has no app alone, or it is not signed', async () => {
     for (const change of [
       (world: ReturnType<typeof pi>['world']) => (world.remote.manifest = manifest({ os: 'os2' })),
-      (world: ReturnType<typeof pi>['world']) => (world.remote.manifest = manifest({ version: 'dev+ccc' })),
+      (world: ReturnType<typeof pi>['world']) => (world.remote.manifest = manifest({ version: 'v1.0.2+ccc' })),
       (world: ReturnType<typeof pi>['world']) => (world.remote.manifest = null),
       (world: ReturnType<typeof pi>['world']) => (world.apps.isSigned = false)
     ]) {
@@ -753,7 +735,7 @@ describe('a release that changed only the app', () => {
       // One Pi at a time.
       // eslint-disable-next-line no-await-in-loop
       await update(io);
-      expect(world.installed).toEqual([DEV]);
+      expect(world.installed).toEqual([BUNDLE]);
       expect(world.apps.fetched).toEqual([]);
       expect(world.ran).toEqual([['tryboot']]);
     }
@@ -765,12 +747,12 @@ describe('a release that changed only the app', () => {
     await update(io);
     expect(world.apps).toMatchObject({ inUse: null, previous: null, isTrial: false });
     expect(world.ran.slice(1)).toEqual([...RESTARTS, ...RESTARTS]);
-    expect(world.state).toMatchObject({ pending: null, failed: ['dev+bbb'] });
+    expect(world.state).toMatchObject({ pending: null, failed: ['v1.0.1+bbb'] });
     expect(world.warnings).toEqual([
       'Not healthy: The app has sent no heartbeat.',
-      'Going back to the previous version; dev+bbb is not installed again.'
+      'Going back to the previous version; v1.0.1+bbb is not installed again.'
     ]);
-    await expect(check(io)).resolves.toMatchObject({ result: 'failed', current: 'dev+aaa' });
+    await expect(check(io)).resolves.toMatchObject({ result: 'failed', current: 'v1.0.0+aaa' });
   });
 
   it('goes back as well when the kiosk does not restart with the new app', async () => {
@@ -785,12 +767,12 @@ describe('a release that changed only the app', () => {
     };
     await update(io);
     expect(world.apps).toMatchObject({ inUse: null, isTrial: false });
-    expect(world.state).toMatchObject({ pending: null, failed: ['dev+bbb'] });
+    expect(world.state).toMatchObject({ pending: null, failed: ['v1.0.1+bbb'] });
     expect(world.warnings).toContain('Not healthy: kiosk.service failed to start.');
   });
 
   it('changes a stable Pi over to its app at once', async () => {
-    const { io, world } = appPi({ channel: 'stable' });
+    const { io, world } = appPi();
     world.remote.pointer = `${RELEASES}/download/v2/the-max-mix-v2.raucb`;
     world.remote.version = 'v2+bbb';
     world.remote.manifest = manifest({ version: 'v2+bbb' });
@@ -803,28 +785,28 @@ describe('a release that changed only the app', () => {
   it('keeps the app before the one in use, for a rollback, and drops the older ones', async () => {
     const { io, world } = appPi();
     await update(io);
-    world.remote.pointer = `${RELEASES}/download/dev/the-max-mix-ccc.raucb`;
-    world.remote.version = 'dev+ccc';
-    world.remote.manifest = manifest({ version: 'dev+ccc' });
+    world.remote.pointer = `${RELEASES}/download/v1.0.2/the-max-mix-v1.0.2.raucb`;
+    world.remote.version = 'v1.0.2+ccc';
+    world.remote.manifest = manifest({ version: 'v1.0.2+ccc' });
     await update(io);
-    expect(world.apps).toMatchObject({ inUse: 'dev+ccc', previous: 'dev+bbb' });
-    expect(world.apps.pruned.at(-1)).toEqual(['dev+ccc', 'dev+bbb']);
+    expect(world.apps).toMatchObject({ inUse: 'v1.0.2+ccc', previous: 'v1.0.1+bbb' });
+    expect(world.apps.pruned.at(-1)).toEqual(['v1.0.2+ccc', 'v1.0.1+bbb']);
     world.ran.length = 0;
     await rollback(io);
-    expect(world.apps).toMatchObject({ inUse: 'dev+bbb', previous: null });
+    expect(world.apps).toMatchObject({ inUse: 'v1.0.1+bbb', previous: null });
     expect(world.ran).toEqual(RESTARTS);
-    expect(world.state.failed).toEqual(['dev+ccc']);
+    expect(world.state.failed).toEqual(['v1.0.2+ccc']);
     await rollback(io);
     expect(world.apps.inUse).toBeNull();
-    expect(world.state.failed).toEqual(['dev+ccc', 'dev+bbb']);
+    expect(world.state.failed).toEqual(['v1.0.2+ccc', 'v1.0.1+bbb']);
     expect(world.marks).toEqual([]);
   });
 
   it('goes back to the image’s own app with no download when the channel names the slot’s release', async () => {
     const { io, world } = appPi();
     await update(io);
-    world.remote.pointer = `${RELEASES}/download/dev/the-max-mix-aaa.raucb`;
-    world.remote.version = 'dev+aaa';
+    world.remote.pointer = `${RELEASES}/download/v1.0.0/the-max-mix-v1.0.0.raucb`;
+    world.remote.version = 'v1.0.0+aaa';
     world.remote.manifest = null;
     world.ran.length = 0;
     await update(io);
@@ -836,22 +818,24 @@ describe('a release that changed only the app', () => {
 
   it('counts an app still on trial when the Pi went down as failed', async () => {
     const { io, world } = appPi({
-      state: { pending: { version: 'dev+bbb', slot: '', tried: true, over: 'dev+aaa' } }
+      state: { pending: { version: 'v1.0.1+bbb', slot: '', tried: true, over: 'v1.0.0+aaa' } }
     });
     world.apps.isTrial = true;
     await expect(afterBoot(io)).resolves.toBe('normal');
     expect(world.apps.isTrial).toBe(false);
-    expect(world.state).toMatchObject({ pending: null, failed: ['dev+bbb'] });
+    expect(world.state).toMatchObject({ pending: null, failed: ['v1.0.1+bbb'] });
     expect(world.marks).toEqual([]);
-    expect(world.warnings).toEqual(['dev+bbb was still being tried when the Pi went down. It is not installed again.']);
+    expect(world.warnings).toEqual([
+      'v1.0.1+bbb was still being tried when the Pi went down. It is not installed again.'
+    ]);
   });
 
   it('leaves a waiting app alone at a boot, and drops one put over another slot', async () => {
-    const pending = { version: 'dev+bbb', slot: '', tried: false, over: 'dev+aaa' };
+    const pending = { version: 'v1.0.1+bbb', slot: '', tried: false, over: 'v1.0.0+aaa' };
     const { io, world } = appPi({ state: { pending } });
     await expect(afterBoot(io)).resolves.toBe('normal');
     expect(world.state.pending).toEqual(pending);
-    world.files[RELEASE_ENV] = 'KIOSK_RELEASE_REF=dev\nKIOSK_RELEASE_COMMIT=zzz\nKIOSK_RELEASE_OS=os1\n';
+    world.files[RELEASE_ENV] = 'KIOSK_RELEASE_REF=v1.0.0\nKIOSK_RELEASE_COMMIT=zzz\nKIOSK_RELEASE_OS=os1\n';
     await expect(apply(io)).resolves.toBe('none');
     expect(world.state.pending).toBeNull();
     expect(world.apps.inUse).toBeNull();

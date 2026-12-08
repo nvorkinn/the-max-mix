@@ -96,10 +96,10 @@ const LIGHTS: LightsStatus = {
 };
 
 const HEALTH_REPORT: HealthReport = {
-  version: 'dev+aaa',
+  version: 'v1.0.0+aaa',
   update_failure: {
     at: '2026-12-05T04:31:02.000Z',
-    version: 'dev+bbb',
+    version: 'v1.0.1+bbb',
     result: 'failed',
     logs: [
       {
@@ -1008,9 +1008,9 @@ describe('POST /registry', () => {
 
 describe('GET /update/status', () => {
   const status: UpdateStatus = {
-    channel: 'dev',
-    current: 'dev+aaa',
-    installed: 'dev+bbb',
+    channel: 'stable',
+    current: 'v1.0.0+aaa',
+    installed: 'v1.0.1+bbb',
     failed: null,
     busy: false,
     offeredAt: 1000

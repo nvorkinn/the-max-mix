@@ -16,26 +16,25 @@
 // running slot's, install only downloads and unpacks the app onto /data (app-store.ts), and apply changes over to it
 // and restarts the kiosk, with no reboot: the health check runs at once, and a failed one changes back.
 //
-// The channel: dev or branch-<name> when kiosk.env says so (KIOSK_UPDATE_CHANNEL, for test Pis), else stable or beta,
-// as the production countdown-server's registry says (registry.ts). A check asks it; the last answer is kept in the
-// state for when it can't be asked, and until it has answered once the Pi is on stable.
+// The channel: stable or beta, as the production countdown-server's registry says (registry.ts). A check asks it; the
+// last answer is kept in the state for when it can't be asked, and until it has answered once the Pi is on stable.
 //
-// Versions are `<ref>+<commit>` (v2.53.0+1ada1d2…, dev+1ada1d2…): the bundle manifest's version, and the booted one
-// from the build's release.env. A Pi that runs a stable release and is moved to beta stays on it until the beta channel
-// has a newer release (releaseOrder): v1.4.0 comes after every v1.4.0 beta, so the beta it was promoted from (or an
-// older one) is never put over it.
+// Versions are `<ref>+<commit>` (v2.53.0+1ada1d2…, v2.54.0-beta+5e8c0aa…): the bundle manifest's version, and the booted
+// one from the build's release.env. A Pi that runs a stable release and is moved to beta stays on it until the beta
+// channel has a newer release (releaseOrder): v1.4.0 comes after every v1.4.0 beta, so the beta it was promoted from (or
+// an older one) is never put over it.
 import type { Rauc } from './rauc.ts';
 import type { RegistryChannel } from './registry.ts';
 
 const REPO = 'nvorkinn/the-max-mix';
 /**
- * On every release and pre-release, the file that names its bundle (its download URL). Each build's bundle has a name of
- * its own and is never replaced, because RAUC streams it with range requests: a Pi in the middle of an install keeps
- * reading the file it started on while the channel moves to a newer one (.github/workflows/image.yml).
+ * On every release and pre-release, the file that names its bundle (its download URL). Each release's bundle has a name
+ * of its own and is never replaced, because RAUC streams it with range requests: a Pi in the middle of an install keeps
+ * reading the file it started on while the channel moves to a newer one (.github/workflows/release.yml and promote.yml).
  */
 const POINTER = 'bundle.txt';
 const DOWNLOADS = `https://github.com/${REPO}/releases/download/`;
-/** Per-device settings (KIOSK_UPDATE_CHANNEL among them). */
+/** Per-device settings (KIOSK_VIDEO_MODE among them). */
 export const KIOSK_ENV = '/data/the-max-mix/kiosk.env';
 /**
  * The Pi's own lines for the boot firmware's config.txt, such as the dtoverlay of a screen the firmware does not find by
@@ -55,12 +54,10 @@ const NODE = '/usr/bin/node';
 /** Logged just before the reboot into a newly installed slot. */
 const RESTART_LINE = 'Restarting into the update.';
 
-export type Channel = RegistryChannel | 'dev' | `branch-${string}`;
-
 /**
  * Where a release version (`v1.2.3`, `v1.2.3-beta`, `v1.2.3-beta.2`, each with an optional `+<commit>`) comes in the
  * order of releases: [major, minor, patch, beta], where beta is the beta's number (`-beta` alone is the first) and
- * Infinity for a stable release, which comes after all of its own betas. Null for anything else (dev, branch-…).
+ * Infinity for a stable release, which comes after all of its own betas. Null for anything that is not a release.
  */
 export function releaseOrder(version: string): [number, number, number, number] | null {
   const ref = version.split('+', 1)[0] ?? '';
@@ -105,18 +102,11 @@ export function parseEnv(content: string): Record<string, string> {
   return values;
 }
 
-/** KIOSK_UPDATE_CHANNEL: dev or branch-<name>, which win over the registry; null for anything else (or nothing). */
-export function parseChannel(value: string | undefined): Channel | null {
-  if (value === 'dev') return 'dev';
-  if (value && /^branch-[\w.-]+$/.test(value)) return value as Channel;
-  return null;
-}
-
 /**
- * Where the channel's bundle.txt is: on the latest release for stable, else on the rolling pre-release named after the
- * channel (beta: the current beta release's, release.yml).
+ * Where the channel's bundle.txt is: on the latest release for stable, and for beta on the rolling pre-release named
+ * after it, which names the current beta release's bundle (release.yml).
  */
-export function pointerUrl(channel: Channel): string {
+export function pointerUrl(channel: RegistryChannel): string {
   return channel === 'stable'
     ? `https://github.com/${REPO}/releases/latest/download/${POINTER}`
     : `${DOWNLOADS}${channel}/${POINTER}`;
@@ -268,23 +258,16 @@ function withFailed(state: UpdateState, version: string, now: number): UpdateSta
   return { ...state, failed, nightly: isTheNightRuns ? { at: now, result: 'rolled_back', version } : nightly };
 }
 
-/** kiosk.env's channel, when it names one. */
-async function overrideChannel(io: Pick<UpdateIO, 'readText'>): Promise<Channel | null> {
-  return parseChannel(parseEnv((await io.readText(KIOSK_ENV)) ?? '')['KIOSK_UPDATE_CHANNEL']);
-}
-
-/** The channel with no look at the registry: kiosk.env's, else the registry's last answer, else stable. */
-async function knownChannel(io: Pick<UpdateIO, 'readText'>): Promise<Channel> {
-  return (await overrideChannel(io)) ?? (await readState(io)).channel ?? 'stable';
+/** The channel with no look at the registry: its last answer, else stable. */
+async function knownChannel(io: Pick<UpdateIO, 'readText'>): Promise<RegistryChannel> {
+  return (await readState(io)).channel ?? 'stable';
 }
 
 /**
- * The channel, asking the registry unless kiosk.env names one. Its answer is kept when `shouldRemember` (root only);
- * when it can't be asked, or doesn't say, the last answer stands.
+ * The channel, asking the registry. Its answer is kept when `shouldRemember` (root only); when it can't be asked, or
+ * doesn't say, the last answer stands.
  */
-async function currentChannel(io: UpdateIO, shouldRemember: boolean): Promise<Channel> {
-  const override = await overrideChannel(io);
-  if (override) return override;
+async function currentChannel(io: UpdateIO, shouldRemember: boolean): Promise<RegistryChannel> {
   const state = await readState(io);
   let answer: RegistryChannel | null;
   try {
@@ -333,7 +316,7 @@ export function parseManifest(text: string): AppManifest | null {
 }
 
 export interface UpdateStatus {
-  channel: Channel;
+  channel: RegistryChannel;
   /** The running version. */
   current: string | null;
   /** A version installed in the other slot and waiting for a restart. */

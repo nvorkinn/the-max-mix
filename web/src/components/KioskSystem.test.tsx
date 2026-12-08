@@ -71,11 +71,11 @@ describe('KioskSystem', () => {
     expect(screen.queryByRole('button', { name: 'Install' })).not.toBeInTheDocument();
   });
 
-  it('shows the commit of a Pi following a branch', async () => {
-    kiosk.piVersion.mockReturnValue({ ref: 'main', commit: running });
-    status({ channel: 'main', current: `main+${running}0` });
+  it('shows the commit of a Pi that runs no release', async () => {
+    kiosk.piVersion.mockReturnValue({ ref: 'check', commit: running });
+    status({ channel: 'stable', current: `check+${running}0` });
     render(<Harness />);
-    expect(await screen.findByText(`main ${running}`)).toBeInTheDocument();
+    expect(await screen.findByText(`check ${running}`)).toBeInTheDocument();
   });
 
   it('says when the Pi is on the beta channel', async () => {
