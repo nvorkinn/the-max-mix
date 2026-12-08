@@ -41,15 +41,14 @@ is on `main`, builds the Pis' signed update bundle from the tag (`bundle.yml`), 
 config, publishes it as a pre-release and points the rolling `beta` pre-release, which beta Pis follow, at it. It
 refuses a plain `v1.2.3` tag. `promote.yml` (run by hand with a beta tag) is the only way a stable release reaches the
 Pis: it repacks the beta's bundle with the production config (`image/build.sh promote`), publishes it as the latest
-release under the stable tag and runs `flash-image.yml`. The bundles' signing key comes from OpenBao, which the jobs log
+release under the stable tag and puts it on the Raspberry Pi Imager card images (the rolling `flash-image`
+pre-release). The bundles' signing key comes from OpenBao, which the jobs log
 in to with the runner's GitHub identity (`id-token: write`) as the role `the-max-mix` (`image/secrets-map.json` says
 where the key is). Neither runs on pull requests, so neither is in `all-checks.yml`.
 
 `image.yml` builds the Pis' A/B update bundle (`bundle.yml`, on arm64 runners with a cached base layer) and publishes it
 to the rolling `dev` pre-release on every merge to `main`, or to `branch-<name>` when run on a branch or for a pull
 request labelled `pi-bundle`. On other pull requests it builds an unsigned check bundle only when `image/` changes.
-`flash-image.yml` puts a release's or channel's bundle on the Raspberry Pi Imager card image. `promote.yml` runs it for
-every new stable release; run it by hand for anything else.
 
 `audit.yml` scans the lockfile weekly with `npm audit`. It does not run on pull requests, so it is deliberately not in
 `all-checks.yml`.
