@@ -139,7 +139,8 @@ function Waiting() {
 
 /**
  * A chapter done on the phone, which was sent on to it from the one before (Spotify, the Soloist key, Location): what
- * happens there, and that the kiosk is waiting. The setup code is not shown again, as if it had to be scanned again; it is
+ * happens there (for Location, only to go back to the wizard there, as they left it for Spotify), and that the kiosk
+ * is waiting. The setup code is not shown again, as if it had to be scanned again; it is
  * behind a small line at the bottom, for whoever lost the page on their phone.
  */
 function OnPhone({ lead, address }: Readonly<{ lead: string; address: string | null }>) {
@@ -510,7 +511,9 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   } else if (isAsking || wasDone) {
     page = <Waiting />;
   } else if (current === 'location') {
-    page = <OnPhone lead={t('setup.location_on_phone')} address={address} />;
+    // They picked the kiosk in Spotify, so the phone is in Spotify's app, not the wizard, which says Soloist is signed in
+    // and goes on to Location from there.
+    page = <OnPhone lead={t('setup.return_to_phone')} address={address} />;
   } else if (current === 'presence' && person) {
     page = <Presence person={person} isPaired={phonePaired || step === 'done'} onPaired={markPaired} onDone={onDone} />;
   } else if (current === 'presence') {

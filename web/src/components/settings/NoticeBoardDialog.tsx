@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import type { NoticeBoard } from 'countdown-api';
+import type { NoticeBoard, TouchscreenConfig } from 'countdown-api';
 import { useOnScreenKeyboard } from '../../hooks/useOnScreenKeyboard';
 import { useT } from '../../i18n/translate';
 import Modal from '../Modal';
@@ -10,6 +10,29 @@ import CountryFlag from './CountryFlag';
 const NO_POSTCODE = /^\d{4}$/;
 const US_ZIP = /^(\d{5})(?:-?\d{4})?$/;
 const GB_POSTCODE = /^([A-Z]{1,2}\d[A-Z\d]?) ?(\d[A-Z]{2})$/;
+
+// The US's own time zones (a US kiosk's, set from its ZIP code); the rest of the Americas has postcodes of its own.
+const US_CITY_ZONES =
+  'New_York Detroit Chicago Menominee Denver Boise Phoenix Los_Angeles Anchorage Juneau Sitka Metlakatla Yakutat Nome Adak';
+const US_TIME_ZONES = new Set([...US_CITY_ZONES.split(' ').map(city => `America/${city}`), 'Pacific/Honolulu']);
+// And those of states with several, such as America/Indiana/Indianapolis.
+const US_STATE_ZONES = ['America/Indiana/', 'America/Kentucky/', 'America/North_Dakota/'];
+
+const isUsTimeZone = (zone: string) =>
+  US_TIME_ZONES.has(zone) || US_STATE_ZONES.some(prefix => zone.startsWith(prefix));
+
+/**
+ * What the kiosk calls a postcode: a ZIP code in the US, which the notice board's country says, or, with no notice
+ * board, the kiosk's time zone (the server sets it from the ZIP code or postcode it was given).
+ */
+export function postcodeLabel(
+  config: Pick<TouchscreenConfig, 'notice_board' | 'timezone'>
+): 'general.postcode' | 'general.zip_code' {
+  const isInUs = config.notice_board.country
+    ? config.notice_board.country === 'US'
+    : isUsTimeZone(config.timezone ?? '');
+  return isInUs ? 'general.zip_code' : 'general.postcode';
+}
 
 /**
  * The notice board for a postcode as typed: its country told by its form, a UK one spaced as usual and a ZIP+4 cut to
@@ -47,9 +70,16 @@ export function noticeBoardPlace(
  */
 export default function NoticeBoardDialog({
   board,
+  label,
   onSave,
   onClose
-}: Readonly<{ board: NoticeBoard; onSave: (board: NoticeBoard) => void; onClose: () => void }>) {
+}: Readonly<{
+  board: NoticeBoard;
+  /** What the field is called where the kiosk is (postcodeLabel). */
+  label: ReturnType<typeof postcodeLabel>;
+  onSave: (board: NoticeBoard) => void;
+  onClose: () => void;
+}>) {
   const t = useT();
   const titleId = useId();
   const hintId = useId();
@@ -67,7 +97,7 @@ export default function NoticeBoardDialog({
     >
       <div className="modal-header">
         <h3 id={titleId} className="text-lg font-semibold">
-          {t('general.postcode')}
+          {t(label)}
         </h3>
       </div>
       <div className="postcode-field">
@@ -77,7 +107,7 @@ export default function NoticeBoardDialog({
           type="text"
           value={postcode}
           onChange={event => setPostcode(event.target.value)}
-          aria-label={t('general.postcode')}
+          aria-label={t(label)}
           autoComplete="off"
           spellCheck={false}
           aria-invalid={!off && wanted === null}
@@ -104,3 +134,4 @@ export default function NoticeBoardDialog({
     </Modal>
   );
 }
+// cspell:ignore Metlakatla Yakutat Adak
