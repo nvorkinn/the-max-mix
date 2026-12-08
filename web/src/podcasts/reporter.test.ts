@@ -92,6 +92,20 @@ describe('ProgressReporter', () => {
     expect(send).toHaveBeenLastCalledWith(132);
   });
 
+  it('does not repeat on a pause in the second it last reported, which NRK already has', () => {
+    const { send, run, play, stop } = reporter();
+    play();
+    // The first report goes at 105, and the pause comes before 106.
+    run(5500);
+    stop();
+    expect(send.mock.calls).toEqual([[105]]);
+    // A pause in a later second says where it stopped.
+    play();
+    run(1000);
+    stop();
+    expect(send.mock.calls).toEqual([[105], [106]]);
+  });
+
   it('reports at the end of a seek, and goes on from there while it plays', () => {
     const { send, run, play, seek } = reporter();
     play();

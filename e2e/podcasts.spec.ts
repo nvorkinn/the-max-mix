@@ -80,11 +80,16 @@ test.describe('Podcasts', { tag: '@podcasts' }, () => {
     expect(reports[0]).toMatchObject({ podcast: 'dagsnytt_atten', episode: 'l_00000000-0000-4000-8000-000000000001' });
     expect(reports[0]?.position_s).toBeGreaterThanOrEqual(20);
 
-    // Pausing says where it stopped.
-    const before = reports.length;
+    // After a pause, NRK has where it stopped: said then, or already in that second's report.
     await pause.click();
     await expect(panel.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
-    await expect.poll(() => reports.length).toBeGreaterThan(before);
+    await expect
+      .poll(async () => {
+        const last = reports.at(-1)?.position_s ?? -1;
+        const shown = (await position.getAttribute('aria-valuetext')) ?? '';
+        return shown.startsWith(`${Math.floor(last / 60)}:${String(last % 60).padStart(2, '0')} of`);
+      })
+      .toBe(true);
 
     // Every control is big enough for a finger.
     const boxes = await Promise.all(
