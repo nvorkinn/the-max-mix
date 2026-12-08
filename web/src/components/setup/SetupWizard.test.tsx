@@ -309,7 +309,7 @@ describe('SetupWizard, following the setup on the server', () => {
     ['done', 'Presence', ['Wi-Fi', 'Account', 'Spotify', 'Soloist', 'Location', 'Presence']]
   ] as const)('is on the chapter of the server’s step %s, whatever the kiosk itself knows', (step, name, done) => {
     onServer({ step });
-    render(<SetupWizard />);
+    render(<SetupWizard onFinished={vi.fn()} />);
     expect(current()).toBe(name);
     expect(ticked()).toEqual(done);
   });
@@ -486,10 +486,13 @@ describe('SetupWizard, following the setup on the server', () => {
   });
 
   it('is complete when the server says so, though this page never saw the phone paired', async () => {
-    onServer({ step: 'done' });
+    onServer({ step: 'presence' });
     const onFinished = vi.fn();
-    render(<SetupWizard onFinished={onFinished} />);
+    const { rerender } = render(<SetupWizard onFinished={onFinished} />);
+    onServer({ step: 'done' });
+    rerender(<SetupWizard onFinished={onFinished} />);
     expect(screen.getByText('Setup complete')).toBeInTheDocument();
+    expect(finishSetup).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(report).toHaveBeenLastCalledWith({ finished: true });
     expect(takePhoneToPair).toHaveBeenCalled();
@@ -500,7 +503,8 @@ describe('SetupWizard, following the setup on the server', () => {
   });
 
   it('opens the app at Done without waiting long for a server that does not answer', async () => {
-    onServer({ step: 'done' });
+    onServer({ step: 'presence' });
+    vi.mocked(peopleOnKiosk).mockReturnValue([{ ...MAX, phoneAddress: PHONE.address }]);
     report.mockReturnValue(new Promise<never>(() => {}));
     const onFinished = vi.fn();
     render(<SetupWizard onFinished={onFinished} />);
@@ -509,6 +513,23 @@ describe('SetupWizard, following the setup on the server', () => {
     expect(onFinished).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(FINISH_REPORT_MS));
     expect(onFinished).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the app at once, keeping the setup finished, when it opens on a setup the server has as done', async () => {
+    // Done was tapped, but a restart straight after (the dashboard's first time zone) lost the kiosk's setupDone.
+    onServer(undefined);
+    const onFinished = vi.fn();
+    const { rerender } = render(<SetupWizard onFinished={onFinished} />);
+    expect(finishSetup).not.toHaveBeenCalled();
+    onServer({ step: 'done' });
+    rerender(<SetupWizard onFinished={onFinished} />);
+    await waitFor(() => {
+      expect(onFinished).toHaveBeenCalledTimes(1);
+    });
+    expect(finishSetup).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Setup complete')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Done' })).not.toBeInTheDocument();
+    expect(report).not.toHaveBeenCalledWith({ finished: true });
   });
 
   it('has only Done left when nobody is signed in on the kiosk to pair a phone for', async () => {
