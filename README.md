@@ -318,8 +318,7 @@ Pi's own settings in `/data/the-max-mix/kiosk.env` ([image/README.md](image/READ
   goes up last, so a Pi installs a release only once it is all there. The version in the kiosk's Settings is the
   release's name.
 - **The flash image** follows the stable releases: once one is out, the Promote workflow puts its bundle's slots on
-  a card image for Imager. To promote something else, Actions > Flash image > Run workflow with a tag (or `dev`). A
-  freshly flashed Pi updates itself to its channel's newest bundle, so it may lag.
+  a card image for Imager. A freshly flashed Pi updates itself to its channel's newest bundle at its first check.
 - **Roll back:** run the Release workflow by hand with the earlier tag. A stable tag becomes the latest release again,
   and a beta tag the beta channel's, with the bundle it already has; the Pis install it as an ordinary update. On a Pi over SSH, `sudo kiosk-rollback`
   boots the other slot at once, since it still holds the previous version.

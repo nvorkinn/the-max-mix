@@ -10,7 +10,15 @@ name: Promote
 #   2. the GitHub release v1.2.3, the latest one, with notes since the previous stable release. Its bundle goes up last,
 #      then bundle.txt, which names it: stable Pis read releases/latest/download/bundle.txt (server/src/image-update.ts),
 #      so they install it only once it is all there;
-#   3. the flash image for Raspberry Pi Imager (flash-image.yml), so a freshly flashed card starts from it.
+#   3. the flash image for Raspberry Pi Imager, so a freshly flashed card starts from it: the stable bundle's slot images,
+#      unchanged, on a six-partition A/B card (image/build.sh card), one card for each image in image/screens.json (the
+#      plain one, and one for each screen that needs its own config.txt lines). They go on one rolling pre-release,
+#      flash-image, so their links never change:
+#        https://github.com/nvorkinn/the-max-mix/releases/download/flash-image/the-max-mix.rpi-imager-manifest
+#      It is a pre-release so that releases/latest, which stable Pis and the app follow, never points at it.
+# The bundle job builds the cards from the bundle it has just signed, so that nothing waits for a second download; the
+# two publish jobs then run side by side. A failed card build stops neither the release nor its publication: only the
+# flash image stays as it was, and the run fails.
 # Release > Run workflow with a stable tag rolls the stable Pis back to it.
 on:
   workflow_dispatch:
@@ -74,7 +82,7 @@ jobs:
   bundle:
     needs: check
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
       id-token: write # GitHub's OIDC token, to log in to OpenBao
@@ -89,7 +97,7 @@ jobs:
       - name: Install the tools
         run: |
           install() {
-            sudo env NEEDRESTART_SUSPEND=1 apt-get install --yes --no-install-recommends rauc e2fsprogs zstd jq
+            sudo env NEEDRESTART_SUSPEND=1 apt-get install --yes --no-install-recommends rauc e2fsprogs dosfstools mtools fdisk zstd jq
           }
           install || { sudo apt-get update -q && install; }
       - name: Download the beta bundle
@@ -121,6 +129,8 @@ jobs:
           sudo chown root:root "$RUNNER_TEMP/beta.raucb"
           sudo env RAUC_KEY="$key" image/build.sh promote "$RUNNER_TEMP/beta.raucb" "$STABLE" production "$RUNNER_TEMP/out"
           sudo rm -f "$key"
+          # Room on the runner's disk for the cards.
+          sudo rm -f "$RUNNER_TEMP/beta.raucb"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundle
@@ -129,6 +139,24 @@ jobs:
             ${{ runner.temp }}/out/the-max-mix.app.tar.gz
             ${{ runner.temp }}/out/the-max-mix.app.json
             ${{ runner.temp }}/out/the-max-mix.app.json.sig
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+      # After the bundle's upload, and allowed to fail: the release must not wait for, or depend on, the flash image.
+      # The folder is made first, as the runner user, so that the step can still write to it after the root build.
+      - name: Build the cards
+        id: card
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/card"
+          sudo env IMAGE_URL="https://github.com/$GH_REPO/releases/download/flash-image/the-max-mix.img.zst" \
+            image/build.sh card "$RUNNER_TEMP/out/the-max-mix.raucb" "$RUNNER_TEMP/card"
+          jq -r '.os_list[0].description' "$RUNNER_TEMP/card/the-max-mix.rpi-imager-manifest" > "$RUNNER_TEMP/card/description.txt"
+      - if: steps.card.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flash-image
+          path: ${{ runner.temp }}/card/
           compression-level: 0
           if-no-files-found: error
           retention-days: 1
@@ -163,11 +191,35 @@ jobs:
           gh release upload "$STABLE" bundle.txt --clobber
           echo "Promoted $BETA to $STABLE: https://github.com/$GH_REPO/releases/tag/$STABLE"
 
-  # The release is already out by now, so a failure here touches no Pi.
-  flash-image:
-    needs: [check, publish]
-    uses: ./.github/workflows/flash-image.yml
-    with:
-      from: ${{ needs.check.outputs.stable }}
+  # Like publish, it runs no code from the repository. It waits for the release, so that no card holds a release that
+  # is not out. The cards go up before the list that names their checksums. Never the latest release: see the top.
+  publish-flash-image:
+    needs: [check, bundle, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: write
+    env:
+      TAG: flash-image
+      STABLE: ${{ needs.check.outputs.stable }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # Missing when the card build failed, which fails this job.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flash-image
+      - name: Publish the flash-image pre-release
+        run: |
+          notes=$(printf '%s\n\n%s\n\n%s\n' \
+            "Ready-made A/B flash images for a Max Mix kiosk (Pi 4 and Pi 5, one for each screen that needs its own), promoted from $STABLE." \
+            "$(cat description.txt)" \
+            "Imager list: https://github.com/$GH_REPO/releases/download/$TAG/the-max-mix.rpi-imager-manifest")
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Flash image' --notes 'Building'
+          fi
+          # One call, so that gh uploads the cards side by side.
+          ls -l the-max-mix*.img.zst
+          gh release upload "$TAG" the-max-mix*.img.zst --clobber
+          gh release upload "$TAG" the-max-mix.rpi-imager-manifest --clobber
+          gh release edit "$TAG" --prerelease --latest=false --notes "$notes"
+          echo "Published: https://github.com/$GH_REPO/releases/download/$TAG/the-max-mix.rpi-imager-manifest"
