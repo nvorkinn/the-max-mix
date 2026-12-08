@@ -21,8 +21,8 @@
 //    itself the-max-mix-<the last 4 hex digits of its serial number>, so every Pi has its own name with nothing set up.
 // 5. The kiosk's name, picked the first time and kept on /data, so neither an update nor a later change renames it: a
 //    friend's kiosk, flashed with a host name such as the-max-mix-101, gets its own (shared/src/brand.ts FRIEND_NAMES);
-//    every other kiosk is named after its host name, such as The Max Mix 4. A Pi set up before then takes the name its
-//    kiosk.env gave Soloist (KIOSK_NAME), if any. Soloist, the app and everything else go by the one kept name.
+//    every other kiosk is named after its host name, such as The Max Mix 4. Soloist, the app and everything else go by
+//    the one kept name.
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Stats } from 'node:fs';
 import { chown, mkdir, mkdtemp, readFile, realpath, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises';
@@ -31,7 +31,6 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parse } from 'yaml';
 import { cleanBrandName, kioskNameFor } from '../../shared/src/brand.ts';
-import { parseEnv } from './image-update.ts';
 import { runCommand } from './nmcli.ts';
 import type { Run } from './nmcli.ts';
 
@@ -315,16 +314,12 @@ export async function ensureIdentity(data: string, current?: string, serial?: st
   return made;
 }
 
-/**
- * The kiosk's name, kept on /data once it is given. When /data has none: the name kiosk.env gave Soloist before (its
- * KIOSK_NAME), else one by `hostname` (kioskNameFor).
- */
+/** The kiosk's name, kept on /data once it is given: by `hostname` (kioskNameFor) when /data has none. */
 export async function ensureKioskName(data: string, hostname: string): Promise<string> {
   const file = path.join(data, DATA_PATHS.kioskName);
   const kept = cleanBrandName((await readOptional(file)) ?? '');
   if (kept) return kept;
-  const env = parseEnv((await readOptional(path.join(data, DATA_PATHS.kioskEnv))) ?? '');
-  const given = cleanBrandName(env['KIOSK_NAME'] ?? '') || kioskNameFor(hostname);
+  const given = kioskNameFor(hostname);
   await writeAtomic(file, `${given}\n`, 0o644);
   return given;
 }

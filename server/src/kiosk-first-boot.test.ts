@@ -264,14 +264,6 @@ describe('ensureKioskName', () => {
     expect(hostname).toBe('the-max-mix-102');
     expect(await ensureKioskName(data, hostname)).toBe('Empire State of Mix');
   });
-
-  it("takes the name a Pi's kiosk.env gave Soloist before", async () => {
-    const data = await folder();
-    await mkdir(path.join(data, 'the-max-mix'), { recursive: true });
-    await writeFile(path.join(data, DATA_PATHS.kioskEnv), '# This Pi\nKIOSK_NAME="Kitchen"\nKIOSK_SSH=off\n');
-    expect(await ensureKioskName(data, 'the-max-mix-4')).toBe('Kitchen');
-    expect(await readFile(path.join(data, DATA_PATHS.kioskName), 'utf8')).toBe('Kitchen\n');
-  });
 });
 
 describe('ensureIdentity', () => {
