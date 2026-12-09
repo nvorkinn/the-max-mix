@@ -147,6 +147,45 @@ describe('DebugConsole', () => {
     history.replaceState(null, '', '/');
   });
 
+  it.each([
+    ['off', 'Off'],
+    ['not-joined', 'Not joined'],
+    ['waiting', 'Waiting for approval'],
+    ['joined', 'Joined'],
+    ['something-new', 'Unknown']
+  ])('on the kiosk, says whether the Pi is on the tailnet: %s', async (state, words) => {
+    history.replaceState(null, '', '/?kiosk=1');
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ state }));
+    vi.stubGlobal('fetch', fetchMock);
+    render(<DebugConsole isOpen onClose={vi.fn()} status={[]} />);
+    await settle();
+    showStatus();
+    expect(screen.getByText('Tailscale').nextSibling).toHaveTextContent(words);
+    expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:7341/tailscale/status', expect.anything());
+    vi.unstubAllGlobals();
+    localStorage.clear();
+    history.replaceState(null, '', '/');
+  });
+
+  it('on the kiosk, Tailscale is unknown when the kiosk does not say; off the kiosk it is not asked', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { unmount } = render(<DebugConsole isOpen onClose={vi.fn()} status={[]} />);
+    await settle();
+    showStatus();
+    expect(screen.queryByText('Tailscale')).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    unmount();
+
+    history.replaceState(null, '', '/?kiosk=1');
+    render(<DebugConsole isOpen onClose={vi.fn()} status={[]} />);
+    await settle();
+    expect(screen.getByText('Tailscale').nextSibling).toHaveTextContent('Unknown');
+    vi.unstubAllGlobals();
+    localStorage.clear();
+    history.replaceState(null, '', '/');
+  });
+
   it('offers Register again and Factory reset only on the kiosk', () => {
     render(<DebugConsole isOpen onClose={vi.fn()} status={[]} />);
     showStatus();

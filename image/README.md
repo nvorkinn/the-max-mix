@@ -63,6 +63,10 @@ code block.
 | `KIOSK_SCALE`      | kiosk.service, `screen-setup.ts --scale`      | Such as 1.5, for a screen it does not know          |
 | `KIOSK_VIDEO_MODE` | kiosk.service, `screen-setup.ts --video-mode` | Such as 1280x800@60, for a screen with a wrong EDID |
 
+Tailscale needs no `sudo tailscale up` by hand: once the setup has paired the Pi, `kiosk-tailscale-join.service` asks
+the production countdown-server for a short-lived auth key and joins the owner's tailnet, where the node waits for
+approval in the admin console (`sudo kiosk-status` shows its state). A Pi that is not paired does not join.
+
 Every kiosk's name is picked once, by its first boot, from the host name set in Raspberry Pi Imager, and kept in
 `/data/the-max-mix/kiosk-name` (`kioskNameFor` in [shared/src/brand.ts](../shared/src/brand.ts)): `the-max-mix-4` is
 The Max Mix 4, so two kiosks on one Spotify account differ. A friend's kiosk has a name of its own in place of that:

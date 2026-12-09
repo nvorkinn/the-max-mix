@@ -49,8 +49,10 @@ THE MAX MIX is a client-only app: static files that run in the browser. The kios
   the pull's and the restart's journal), restart or reboot the Pi, turn the screen on, or route the
   sound to at most 16 speaker names. Routing only links the browser's audio stream to PipeWire sinks with `pw-link`;
   commands run by absolute path with an argument list and no shell. The polkit rule (`50-kiosk-power.rules`) lets the
-  `kiosk` user restart `kiosk.service`, start `kiosk-update.service`, `kiosk-restart.service` and `kiosk-reset.service`, and reboot, and nothing
-  else to do with units or power. The `kiosk` user is in the `systemd-journal` group, so it can read the journal (which
+  `kiosk` user restart `kiosk.service`, start `kiosk-update.service`, `kiosk-restart.service`, `kiosk-reset.service` and
+  `kiosk-tailscale-join.service`, and reboot, and nothing
+  else to do with units or power. The last of those joins the owner's tailnet as root with a short-lived auth key from
+  countdown-server, which it keeps in a root-only file under `/run` while `tailscale up` reads it and never logs. The `kiosk` user is in the `systemd-journal` group, so it can read the journal (which
   holds the output of the updater, not secrets). A page on the app's origin can therefore restart or reboot the kiosk, which is a nuisance at worst. Node comes
   from NodeSource's apt archive (Debian's is too old to run TypeScript), whose signing key is committed with the image (`image/rootfs/etc/apt/keyrings`);
   that archive is trusted like Debian's and Raspberry Pi's. The service's one npm package, `ws`, is installed with

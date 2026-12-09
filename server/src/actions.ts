@@ -2,7 +2,7 @@
 // from the request). The service runs as the kiosk user, so polkit (50-kiosk-power.rules) still decides what it may do.
 import { execFile } from 'node:child_process';
 
-export type Action = 'restart' | 'reboot' | 'reset' | 'wake' | 'session';
+export type Action = 'restart' | 'reboot' | 'reset' | 'wake' | 'session' | 'tailscale-join';
 
 const SYSTEMCTL = '/usr/bin/systemctl';
 const COMMANDS: Record<Action, string[]> = {
@@ -14,7 +14,9 @@ const COMMANDS: Record<Action, string[]> = {
   // Turns the screen back on; it needs Cage's Wayland socket.
   wake: ['/usr/local/bin/kiosk-display', 'on'],
   // Starts Cage and Chromium afresh (and kiosk-server with them), so they take a new time zone (timezone.ts).
-  session: [SYSTEMCTL, 'restart', '--no-block', 'kiosk.service']
+  session: [SYSTEMCTL, 'restart', '--no-block', 'kiosk.service'],
+  // Joins the owner's tailnet as root (kiosk-tailscale-join.ts), once the Pi is paired; no route asks for it by name.
+  'tailscale-join': [SYSTEMCTL, 'start', '--no-block', 'kiosk-tailscale-join.service']
 };
 
 export type Execute = (argv: string[]) => Promise<void>;
