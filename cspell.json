@@ -251,6 +251,7 @@
     "tmpfiles",
     "tmpfs",
     "tryboot",
+    "tskey",
     "ttyv",
     "ttyvt",
     "tzdata",

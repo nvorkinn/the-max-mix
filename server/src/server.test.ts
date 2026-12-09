@@ -204,6 +204,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
         return Promise.resolve();
       }
     },
+    tailscale: () => Promise.resolve('waiting'),
     app: url =>
       Promise.resolve(
         url.split('?', 1)[0] === '/'
@@ -994,6 +995,38 @@ describe('POST /registry', () => {
     expect(kept).toEqual([identity]);
   });
 
+  it('starts the join of the tailnet once the identity is kept, and only then', async () => {
+    const { deps, kept, performed } = fakes();
+    const base = await start(deps, LOCAL_ORIGIN);
+    const handed = { api: 'https://api.countdown.run', ...identity };
+    const dev = { ...handed, api: 'https://api.countdown.build' };
+    expect((await post(base, '/registry', { origin: LOCAL_ORIGIN, body: dev })).status).toBe(409);
+    const broken = { ...handed, secret: 'short' };
+    expect((await post(base, '/registry', { origin: LOCAL_ORIGIN, body: broken })).status).toBe(400);
+    expect((await post(base, '/registry', { origin: 'https://evil.example', body: handed })).status).toBe(403);
+    expect(performed).toEqual([]);
+    expect((await post(base, '/registry', { origin: LOCAL_ORIGIN, body: handed })).status).toBe(204);
+    expect(kept).toEqual([identity]);
+    expect(performed).toEqual(['tailscale-join']);
+  });
+
+  it('keeps the identity and answers 204 when the join could not be started', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(vi.fn());
+    const perform = vi
+      .fn<Deps['perform']>()
+      .mockRejectedValue(new Error('Unit kiosk-tailscale-join.service not found.'));
+    const { deps, kept } = fakes({ perform });
+    const base = await start(deps, LOCAL_ORIGIN);
+    const handed = { api: 'https://api.countdown.run', ...identity };
+    expect((await post(base, '/registry', { origin: LOCAL_ORIGIN, body: handed })).status).toBe(204);
+    expect(kept).toEqual([identity]);
+    expect(perform).toHaveBeenCalledExactlyOnceWith('tailscale-join');
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      'registry: could not start kiosk-tailscale-join.service: Unit kiosk-tailscale-join.service not found.'
+    );
+    warn.mockRestore();
+  });
+
   it('refuses other pages and a hosted app', async () => {
     const { deps, kept } = fakes();
     const handed = { api: 'https://api.countdown.run', ...identity };
@@ -1094,6 +1127,17 @@ describe('Wi-Fi', () => {
     await expect(response.json()).resolves.toEqual({ ssid: 'Home', address: PI_ADDRESS });
     expect((await fetch(`${base}/wifi/status`)).status).toBe(403);
     expect((await fetch(`${base}/wifi/status`, { headers: { Origin: LOCAL_ORIGIN } })).status).toBe(403);
+  });
+
+  it('tells the app, and only the app, whether the Pi is on the tailnet', async () => {
+    const base = await start(fakes().deps);
+    const response = await fetch(`${base}/tailscale/status`, { headers: { Origin: ORIGIN } });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ state: 'waiting' });
+    expect((await fetch(`${base}/tailscale/status`)).status).toBe(403);
+    const unknown = await start(fakes({ tailscale: () => Promise.resolve('unknown') }).deps);
+    const unread = await fetch(`${unknown}/tailscale/status`, { headers: { Origin: ORIGIN } });
+    await expect(unread.json()).resolves.toEqual({ state: 'unknown' });
   });
 
   it('says why a scan failed', async () => {

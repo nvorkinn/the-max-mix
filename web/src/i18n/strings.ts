@@ -470,6 +470,14 @@ export const STRINGS = {
   'about.reboot': { en: 'Reboot Pi', nb: 'Start Pi-en på nytt' },
   'about.reboot_confirm': { en: 'Tap again to reboot', nb: 'Trykk igjen for å starte på nytt' },
 
+  // The debug console's Tailscale row (the kiosk's GET /tailscale/status).
+  'debug.tailscale': { en: 'Tailscale', nb: 'Tailscale' },
+  'debug.tailscale.off': { en: 'Off', nb: 'Av' },
+  'debug.tailscale.not-joined': { en: 'Not joined', nb: 'Ikke med' },
+  'debug.tailscale.waiting': { en: 'Waiting for approval', nb: 'Venter på godkjenning' },
+  'debug.tailscale.joined': { en: 'Joined', nb: 'Med' },
+  'debug.tailscale.unknown': { en: 'Unknown', nb: 'Ukjent' },
+
   // More words several screens use.
   'common.try_again': { en: 'Try again', nb: 'Prøv igjen' },
   'common.details': { en: 'Details', nb: 'Detaljer' },

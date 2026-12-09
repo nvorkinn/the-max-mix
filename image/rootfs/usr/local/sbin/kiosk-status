@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints the kiosk's state in one go, for a look over SSH or Tailscale: the running release and slot, the last nightly
-# update and the last Check for updates, the health check after a boot, whether the services run, how often the
+# update and the last Check for updates, the health check after a boot, whether the services run, Tailscale, how often the
 # watchdog restarted Chromium, the app's recent errors and the kiosk's warnings. Only reads; changes nothing.
 # Usage: sudo kiosk-status [DAYS]   (how far back to look in the journal, default 7)
 set -uo pipefail
@@ -67,6 +67,30 @@ for unit in kiosk kiosk-update-nightly.timer kiosk-health ssh tailscaled; do
   printf '%-22s %s\n' "$unit" "$(systemctl is-active "$unit" 2> /dev/null)"
 done
 printf '%-22s %s\n' kiosk-server "$(systemctl --user --machine=kiosk@ is-active kiosk-server 2> /dev/null)"
+
+heading Tailscale
+# NeedsLogin: not on a tailnet. NeedsMachineAuth: joined, and waiting for approval in the admin console. The join's own
+# lines (kiosk-tailscale-join) say why a paired Pi has not joined; they never hold the key.
+if systemctl is-active --quiet tailscaled; then
+  # shellcheck disable=SC2016 # JavaScript for Node, not for the shell
+  tailscale status --json 2> /dev/null | /usr/bin/node -e '
+    let text = "";
+    process.stdin.on("data", chunk => (text += chunk)).on("end", () => {
+      let status = {};
+      try {
+        status = JSON.parse(text) ?? {};
+      } catch {
+        // Printed as unknown below.
+      }
+      console.log(`State:      ${status.BackendState ?? "unknown"}`);
+      if (status.BackendState !== "Running") return;
+      console.log(`Tailnet:    ${status.CurrentTailnet?.Name ?? "unknown"}`);
+      console.log(`Address:    ${(status.Self?.TailscaleIPs ?? []).join(", ") || "none"}`);
+    });'
+else
+  echo 'State:      off (tailscaled does not run)'
+fi
+journalctl --quiet --no-pager --output=short-iso -u kiosk-tailscale-join.service --since "$since" | tail -n 3
 
 heading "Chromium restarts by the watchdog (last $days days)"
 restarts=$(server_journal --since "$since" --grep 'No heartbeat from the app')

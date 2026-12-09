@@ -28,6 +28,23 @@ export async function currentWifi(
   }
 }
 
+/** Whether the Pi is on the owner's tailnet (server/src/tailscale.ts): "waiting" for the admin's approval. */
+export type TailscaleState = 'off' | 'not-joined' | 'waiting' | 'joined' | 'unknown';
+
+const TAILSCALE_STATES = new Set<string>(['off', 'not-joined', 'waiting', 'joined']);
+
+/** What the kiosk says of Tailscale; "unknown" when it could not say, or its service is older than this question. */
+export async function tailscaleState(signal: AbortSignal | null = null): Promise<TailscaleState> {
+  try {
+    const response = await fetch(`${KIOSK_SERVICE}/tailscale/status`, { signal });
+    if (!response.ok) return 'unknown';
+    const state = ((await response.json()) as { state?: unknown } | null)?.state;
+    return typeof state === 'string' && TAILSCALE_STATES.has(state) ? (state as TailscaleState) : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
 function read(key: string): boolean {
   try {
     return localStorage.getItem(key) === 'true';

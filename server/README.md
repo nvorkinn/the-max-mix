@@ -282,6 +282,7 @@ kiosk) and every 15 minutes (`web/src/countdown/health.ts`). This service makes 
 | `GET /camera/stream`                   | The camera's picture as JPEG frames while the request is open (the app's origin only)                        |
 | `GET /camera/stream?mode=clip`         | The same, 640x480 at 15 frames a second, for a video message (the Messages tab)                              |
 | `GET /wifi/status`                     | `{"ssid"}`: the network the Wi-Fi is on, or null (the app only)                                              |
+| `GET /tailscale/status`                | `{"state"}`: off, not-joined, waiting (for approval), joined or unknown (the app only)                       |
 | `GET /wifi/networks`                   | The Wi-Fi networks in range, strongest first                                                                 |
 | `POST /wifi/connect`                   | Joins one (`{"ssid", "password", "hidden", "security"}`)                                                     |
 
@@ -395,7 +396,8 @@ code path the timer, the screen and `kiosk-rollback` share:
 
 - **Channels.** `stable` (the latest release) or `beta` (the rolling `beta` pre-release, which names the current beta
   release), as the production countdown-server's registry says (`registry.ts`). The stable app hands its device ID and
-  secret there to kiosk-server (`POST /registry`), which keeps them in `~kiosk/.local/state/the-max-mix/registry.json`;
+  secret there to kiosk-server (`POST /registry`), which keeps them in `~kiosk/.local/state/the-max-mix/registry.json`
+  (and starts `kiosk-tailscale-join.service`, which joins the owner's tailnet with them, see Security);
   each check asks `GET /api/devices/config` on api.countdown.run with them for `update_channel`, and keeps the answer in
   the state for when it can't ask (stable until it has answered once). Every Pi checks at 04:30
   (`kiosk-update-nightly.timer`, `run --nightly`), and whenever someone taps Check for updates. Each release has
@@ -446,6 +448,11 @@ State lives in `/data/the-max-mix/update/state.json`; `sudo kiosk-update check` 
   list, no shell. `POST /sonos/play` takes a room name (one line, at most 64 characters, not starting with `-`) and a
   `spotify:<kind>:<22-character id>` URI, and hands them to the sonos-ts library, which runs no program. polkit (`50-kiosk-power.rules`) limits what the `kiosk` user may do with systemd and power.
 - Everything runs as the `kiosk` user, next to that user's PipeWire.
+- Joining the owner's tailnet is not this service's work: `POST /registry` only starts `kiosk-tailscale-join.service`
+  (`kiosk-tailscale-join.ts`, as root, also started when the network comes up). That helper reads the kept identity,
+  asks api.countdown.run for a short-lived Tailscale auth key (`POST /api/devices/tailscale/key`) and gives it to
+  `tailscale up` in a root-only file under `/run`, deleted straight after. The key never reaches the browser, this
+  service, a command line or the journal, and the node then waits for the admin's approval in Tailscale's console.
 
 ## On the device
 

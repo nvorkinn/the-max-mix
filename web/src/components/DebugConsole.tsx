@@ -10,7 +10,9 @@ import { getHttpLogMode, getMutedHttpGroups, HTTP_GROUPS, setHttpGroupMuted, set
 import type { HttpLogMode } from '../utils/httpLog';
 import { useSpotifyPolling } from '../hooks/useSpotifyPolling';
 import { setPollSpotify } from '../spotify/polling';
-import { factoryReset, isKiosk } from '../utils/kiosk';
+import { factoryReset, isKiosk, tailscaleState } from '../utils/kiosk';
+import type { TailscaleState } from '../utils/kiosk';
+import { useT } from '../i18n/translate';
 import BluetoothDebug from './BluetoothDebug';
 import Modal from './Modal';
 
@@ -162,6 +164,20 @@ function LogOptions({ status }: Readonly<{ status: DebugStatus }>) {
 
 type DebugTab = 'log' | 'bluetooth';
 
+/** Whether the Pi is on the owner's tailnet, asked once as the console opens on the kiosk; null off it. */
+function useTailscaleState(): TailscaleState | null {
+  const [state, setState] = useState<TailscaleState | null>(() => (isKiosk() ? 'unknown' : null));
+  useEffect(() => {
+    if (!isKiosk()) return;
+    const controller = new AbortController();
+    void tailscaleState(controller.signal).then(answer => {
+      if (!controller.signal.aborted) setState(answer);
+    });
+    return () => controller.abort();
+  }, []);
+  return state;
+}
+
 /** How long the factory reset's first tap waits for the second. */
 const RESET_CONFIRM_MS = 4000;
 
@@ -213,9 +229,12 @@ function DebugConsolePanel({
 }>) {
   const entries = useSyncExternalStore(subscribeDebugLog, getDebugEntries);
   const [tab, setTab] = useState<DebugTab>('log');
+  const t = useT();
+  const tailscale = useTailscaleState();
   const rows: DebugStatus = [
     ['Version', appVersion()],
     ...status,
+    ...(tailscale ? ([[t('debug.tailscale'), t(`debug.tailscale.${tailscale}`)]] as const) : []),
     ['Device ID', deviceCredentials()?.deviceId ?? 'Not registered'],
     ['Browser', navigator.userAgent]
   ];

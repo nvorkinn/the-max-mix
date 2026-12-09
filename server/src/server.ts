@@ -30,6 +30,9 @@
 //                           {"kind": "now"} when what a group plays (or its volume) changes (sonos-events.ts)
 //   GET  /wifi/status       {"ssid": "Home", "address": "192.168.1.42"}: the network the Wi-Fi is on and the Pi's IPv4
 //                           address on it, each or null (the app's origin only)
+//   GET  /tailscale/status  {"state": "off" | "not-joined" | "waiting" | "joined" | "unknown"}: whether the Pi is on the
+//                           owner's tailnet, for the debug console (tailscale.ts): "waiting" for the admin's approval,
+//                           "unknown" when Tailscale would not say (the app's origin only)
 //   GET  /wifi/networks     {"networks": [{"ssid", "signal", "bars", "security"}, …]}   or 503 {"error"}: a safe message
 //   POST /wifi/connect      {"ssid", "password", "hidden", "security"}   join a network: {"ok": true} or {"ok": false, "error"};
 //                           once joined, the Pi forgets every other saved network, so it keeps only the one it is on
@@ -87,7 +90,8 @@
 //   POST /health/report/ack {"at"}   countdown-server took the report carrying the failure of that time (204)
 //   POST /registry          {"api", "deviceId", "secret"}   the app's identity on countdown-server, kept for the updater
 //                           when that is the production registry (registry.ts): 204, or 409 for another server; the
-//                           copy of the app this service serves only
+//                           copy of the app this service serves only. A kept identity also starts
+//                           kiosk-tailscale-join.service, which joins the owner's tailnet with it as root
 //   WS   /soloist           Spotify Soloist's events, and the app's commands to it (soloist-socket.ts)
 //   Home Assistant's lights (lights.ts), the ones the kiosk's config allows; the app's origin only:
 //   POST /lights/config     {"server", "secret"}   read the kiosk's config from countdown-server for its lights: 200, the
@@ -150,6 +154,7 @@ import type { PresenceStatus } from './presence.ts';
 import { raucOverDbus } from './rauc.ts';
 import { parseHandedIdentity, REGISTRY_API, registryFile } from './registry.ts';
 import type { RegistryIdentity } from './registry.ts';
+import { runCommand } from './run-command.ts';
 import { screenInfo } from './screen.ts';
 import type { ScreenInfo } from './screen.ts';
 import { SOLOIST_PATH, SoloistBridge } from './soloist-socket.ts';
@@ -162,6 +167,8 @@ import { parseRoom, parseSonosRequest, runSonosRequest, sonos, SonosError } from
 import type { SonosOperations, SonosRequest } from './sonos.ts';
 import { speakerOutputs, speakerSinks, validChoices, validVolume } from './speakers.ts';
 import { DEFAULT_STREAM_PORT, serveTabletStream, tabletStreamUrl } from './tablet-stream.ts';
+import { tailscaleState } from './tailscale.ts';
+import type { TailscaleState } from './tailscale.ts';
 import { setTimezone, validTimezone } from './timezone.ts';
 import type { TimezoneResult } from './timezone.ts';
 import { attachUpdateSocket } from './update-socket.ts';
@@ -229,6 +236,8 @@ export interface Deps {
   handover: HandoverStore;
   /** Keeps the Pi's identity on the production registry, for the updater (registry.ts). */
   registry: { save: (identity: RegistryIdentity) => Promise<void> };
+  /** Whether the Pi is on the owner's tailnet (tailscale.ts); it never rejects. */
+  tailscale: () => Promise<TailscaleState>;
   /** The web app installed on the Pi (app-files.ts): the file a GET of the URL asks for, or null. */
   app: (url: string) => Promise<AppFile | null>;
   /** Lyrics for a song, or null; rejects when no source could be reached, or once `signal` aborts. */
@@ -883,7 +892,8 @@ const LOCAL_POSTS = new Set(['/wifi/connect', '/wifi/forget', '/wifi/hotspot', '
 
 /**
  * POST /registry: keeps the app's identity on countdown-server when that server is the production registry, which the
- * updater asks for the Pi's channel. Only the copy of the app this service serves, never a hosted one.
+ * updater asks for the Pi's channel. Only the copy of the app this service serves, never a hosted one. With the identity
+ * kept, the Pi can join the owner's tailnet (kiosk-tailscale-join.service, as root, which reads the identity itself).
  */
 async function postRegistry(
   request: IncomingMessage,
@@ -905,6 +915,12 @@ async function postRegistry(
     return;
   }
   await deps.registry.save(handed.identity);
+  try {
+    await deps.perform('tailscale-join');
+  } catch (error) {
+    // The identity is kept all the same; the next network connection starts the join again (50-kiosk-online).
+    console.warn(`registry: could not start kiosk-tailscale-join.service: ${describeError(error)}`);
+  }
   response.writeHead(204).end();
 }
 
@@ -1155,6 +1171,12 @@ function appOnlyGet(
       sendJson(response, 200, { available: await deps.camera.available() });
     };
   }
+  // Whether the Pi is on the owner's tailnet is for the debug console, not for any page that asks.
+  if (url === '/tailscale/status') {
+    return async () => {
+      sendJson(response, 200, { state: await deps.tailscale() });
+    };
+  }
   if (url === '/camera/stream') return () => streamCamera(request, response, deps, 'scan');
   if (url === '/camera/stream?mode=clip') return () => streamCamera(request, response, deps, 'clip');
   // The access points around the Pi say where it is, so only the app's setup wizard may ask.
@@ -1319,6 +1341,7 @@ export function serveSpeakers(
     app: appFiles(deps.appFolder, deps.kioskName),
     handover: handoverFile(deps.handoverFile),
     registry: { save: registryFile(deps.registryFile).write },
+    tailscale: () => tailscaleState(runCommand),
     lyrics: lyricsLookup(),
     bluetooth,
     bluetoothMonitor,
