@@ -416,10 +416,9 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   // Owned, and the server hasn't yet said where the setup stands: nothing to show but that the kiosk is waiting.
   const isAsking = registered && status === undefined;
   // The server's first word on the setup. When that is `done`, Done was tapped before, but the kiosk lost the setupDone
-  // it kept: the dashboard's first start sets the Pi's time zone from the new config, which restarts Chromium
-  // (server/src/timezone.ts) before it had written out its storage. There is nothing left to do here, so the wizard
-  // keeps the setup finished and opens the app at once, rather than coming back on Complete. A step that moves on to
-  // `done` while the wizard is up still ends on Complete and Done.
+  // it kept, and the kiosk service's record of it too (restoreSetupDone, which covers Done's own restart): there is
+  // nothing left to do here, so the wizard keeps the setup finished and opens the app at once, rather than coming back
+  // on Complete. A step that moves on to `done` while the wizard is up still ends on Complete and Done.
   const [firstStep, setFirstStep] = useState<SetupStep | undefined>();
   if (firstStep === undefined && step !== undefined) setFirstStep(step);
   const wasDone = firstStep === 'done';
@@ -490,7 +489,8 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
     // The kiosk takes the time zone of the place saved on Location and restarts the session, so the dashboard opens
     // with its zone set and doesn't restart for it as it first opens. The browser that comes back opens the wizard on a
     // setup the server has as done, which opens the app. Off the Pi, or if the kiosk doesn't answer, it opens now.
-    if (await finishKioskSetup(cachedDeviceConfig()?.timezone ?? null)) setIsRestarting(true);
+    const deviceId = deviceCredentials()?.deviceId ?? null;
+    if (await finishKioskSetup(cachedDeviceConfig()?.timezone ?? null, deviceId)) setIsRestarting(true);
     else onFinished();
   };
   const onDone = () => void finish();

@@ -25,7 +25,7 @@ import { BRAND_NAME, OWN_NAME } from '../brand';
 import { challengeFor, newVerifier, peopleOnKiosk, SCOPES } from '../spotify/auth';
 import { getClientId } from '../spotify/settings';
 import { isLocalCopy } from '../utils/handover';
-import { isKiosk } from '../utils/kiosk';
+import { isKiosk, kioskSetupDoneFor } from '../utils/kiosk';
 import { KIOSK_SERVICE } from '../utils/kioskService';
 import { appVersion } from '../config/runtimeConfig';
 import { countdownApi, countdownServer } from './server';
@@ -183,6 +183,18 @@ export function needsSetup(): boolean {
   return (
     isKiosk() && countdownServer() !== null && countdownApi() !== null && read(SETUP_DONE_KEY) === null && canStore()
   );
+}
+
+/**
+ * Takes the kiosk's word that this device finished its setup, when the app's own record of it is missing. Done restarts
+ * the session a second after it is written, and Chromium can stop before it has written its storage out; without this,
+ * the browser that came back showed the wizard until countdown-server said the setup was done. Resolves once the
+ * kiosk has answered (or not), before the app is drawn.
+ */
+export async function restoreSetupDone(): Promise<void> {
+  const credentials = deviceCredentials();
+  if (!credentials || !needsSetup()) return;
+  if ((await kioskSetupDoneFor()) === credentials.deviceId) finishSetup();
 }
 
 /** The wizard is done: the next start opens the app. */

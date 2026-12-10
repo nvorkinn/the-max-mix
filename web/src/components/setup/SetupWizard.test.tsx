@@ -496,7 +496,7 @@ describe('SetupWizard, following the setup on the server', () => {
       expect(onFinished).toHaveBeenCalledTimes(1);
     });
     // Location was skipped, so there is no time zone to set.
-    expect(finishKioskSetup).toHaveBeenCalledWith(null);
+    expect(finishKioskSetup).toHaveBeenCalledWith(null, CREDENTIALS.deviceId);
   });
 
   it('has the kiosk take the time zone from Location and restart at Done, waiting for that, not opening the app', async () => {
@@ -512,7 +512,7 @@ describe('SetupWizard, following the setup on the server', () => {
     });
     expect(finishSetup).toHaveBeenCalled();
     expect(report).toHaveBeenLastCalledWith({ finished: true });
-    expect(finishKioskSetup).toHaveBeenCalledWith('America/New_York');
+    expect(finishKioskSetup).toHaveBeenCalledWith('America/New_York', CREDENTIALS.deviceId);
     // The restart reopens the browser on a finished setup, which opens the app.
     expect(onFinished).not.toHaveBeenCalled();
   });

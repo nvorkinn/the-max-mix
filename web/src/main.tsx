@@ -4,7 +4,7 @@ import { BRAND_LABEL } from './brand';
 import App from './App';
 import { loadRuntimeConfig } from './config/runtimeConfig';
 import { startHealthReports } from './countdown/health';
-import { matchIdentityToApi, needsSetup, shareIdentity } from './countdown/registration';
+import { matchIdentityToApi, needsSetup, restoreSetupDone, shareIdentity } from './countdown/registration';
 import { startSoloistPerson } from './countdown/soloist';
 import { captureBrowserErrors } from './utils/debugLog';
 import { installHttpLog } from './utils/httpLog';
@@ -55,6 +55,8 @@ void loadRuntimeConfig().then(async () => {
     await takeHandover();
     // The identity for the server config.json names, before the kiosk's services or the app read it.
     matchIdentityToApi();
+    // A finished setup the browser lost as the session restarted at Done opens the app, not the wizard.
+    await restoreSetupDone();
     startKioskServices();
   }
   startApp();
