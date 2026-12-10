@@ -226,10 +226,14 @@ describe("the wizard's calls to countdown-server", () => {
     expect(path).toBe(`${BASE}/location/save`);
     // The contract's own example of a save: the postcode, its position, and each stop as the config has one.
     expect(body).toEqual(SAVE_REQUEST);
-    refuse('not_a_postcode');
-    expect(await saveLocation(DEVICE, PLACE, [])).toEqual({ kind: 'problem', problem: 'not_a_postcode', us: false });
+    // A save's refusal says nothing of the country.
+    answer(422, { error: 'not_a_postcode' });
+    expect(await saveLocation(DEVICE, PLACE, [])).toEqual({ kind: 'problem', problem: 'not_a_postcode' });
     answer(422, { error: 'unavailable' });
     expect(await saveLocation(DEVICE, PLACE, [])).toEqual({ kind: 'problem', problem: 'unavailable' });
+    // A body the server doesn't take, such as a stop whose source isn't its id's.
+    answer(400, { error: 'invalid' });
+    expect(await saveLocation(DEVICE, PLACE, ticked)).toEqual({ kind: 'problem', problem: 'unavailable' });
     refuse('not_at_step');
     expect(await saveLocation(DEVICE, PLACE, [])).toEqual({ kind: 'not_at_step' });
     answer(200, {});

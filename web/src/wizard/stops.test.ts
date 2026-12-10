@@ -164,6 +164,19 @@ describe("a station's lines", () => {
   });
 });
 
+describe('a stop as the server itself answers it', () => {
+  it('is drawn from its name, lines and letter, whatever its subtitle says', () => {
+    // A Tube station's name comes without "Underground Station" already, and its subtitle in other words.
+    const kennington = { ...stop('Kennington'), name: 'Kennington', subtitle: 'Underground • Northern' };
+    expect(stationName(kennington)).toBe('Kennington');
+    expect(lineChips(kennington)).toEqual(lineChips(stop('Kennington')));
+    const nine = LONDON_STOPS.bus_stops.find(candidate => candidate.letter === 'M');
+    const worded = nine && { ...nine, subtitle: 'Stop M • 12, 68, 148, 171, 176, 468 (+3 more)' };
+    expect(worded && busRoutes(worded)).toEqual(nine && busRoutes(nine));
+    expect(worded && busRoutes(worded).more).toBe(3);
+  });
+});
+
 describe('a bus stop', () => {
   it('shows its first routes as chips, and counts the rest', () => {
     expect(MOST_ROUTES).toBe(6);
