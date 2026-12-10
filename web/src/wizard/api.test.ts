@@ -138,8 +138,8 @@ describe("the wizard's calls to countdown-server", () => {
     expect(sent(fetched)).toMatchObject({ path: `${BASE}/soloist-key`, body: { api_key: 'a-key' } });
     refuse('invalid');
     expect(await saveSoloistKey(DEVICE, '')).toBe('invalid');
-    refuse('spent');
-    expect(await saveSoloistKey(DEVICE, 'a-key')).toBe('spent');
+    refuse('not_at_step');
+    expect(await saveSoloistKey(DEVICE, 'a-key')).toBe('failed');
     answer(500);
     expect(await saveSoloistKey(DEVICE, 'a-key')).toBe('failed');
     // A POST the server didn't take as its own page's.

@@ -22,12 +22,6 @@ vi.mock('./browser', () => ({ goTo: vi.fn(), closePage: vi.fn() }));
 const API = `/device/${WIZARD_DEVICE}/setup/api`;
 type Answer = Readonly<{ status?: number; json?: unknown }>;
 
-/** One of the contract's refusals (setup_wizard.json's `errors`), as a route answers it. */
-const refusal = (error: keyof typeof REFUSALS): Answer => ({
-  status: REFUSALS[error].status,
-  json: REFUSALS[error].body
-});
-
 /**
  * The server, with the setup at `step` and the touchscreen's Soloist going by `device`, and what it answers each of the
  * wizard's own routes (by its path after /api).
@@ -97,14 +91,15 @@ describe('Wizard', () => {
     await expect(screen.container).toMatchScreenshot('soloist-key');
   });
 
-  it('says so under a cross when the key was not saved', async () => {
-    serve('soloist_key', { '/soloist-key': refusal('spent') });
-    const screen = await open('Paste your key');
+  it('says the key is saved under a tick, on the key step alone', async () => {
+    serve('done');
+    const screen = await render(<Wizard deviceId={WIZARD_DEVICE} step="soloist_key" />);
     await screen.getByLabelText('API key').fill('a-key');
     await screen.getByRole('button', { name: 'Save key' }).click();
-    await expect.element(screen.getByText("The key wasn't saved")).toBeVisible();
+    await expect.element(screen.getByText('Key saved')).toBeVisible();
+    expectTouchTargets(screen.container, 60);
     expectFits(screen.getByRole('main').element());
-    await expect(screen.container).toMatchScreenshot('soloist-key-spent');
+    await expect(screen.container).toMatchScreenshot('soloist-key-saved');
   });
 
   it('asks where the touchscreen is, with the ways to say so one under the other', async () => {

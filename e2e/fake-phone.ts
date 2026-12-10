@@ -64,7 +64,8 @@ function answerWizard(setup: Setup, path: string, body: Record<string, unknown>)
   }
   if (path === '/soloist-key') {
     if (!body['api_key']) return refusal('invalid');
-    return setup.phone.savesKey() ? { status: 204 } : refusal('spent');
+    setup.phone.savesKey();
+    return { status: 204 };
   }
   return path.startsWith('/location') ? answerLocation(setup, path.replace('/location', ''), body) : { status: 404 };
 }

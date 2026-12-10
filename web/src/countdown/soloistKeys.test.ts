@@ -1,11 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json';
-import { forgetSoloistKey, newSoloistKeyCode, soloistKeyPeople } from './soloistKeys';
+import { soloistKeyPage, soloistKeyStatus } from './soloistKeys';
 
 const SECRET = fixture.registration.secret;
 const CLIENT = { baseUrl: 'https://countdown.build', secret: SECRET };
 const SITE = 'https://app.countdown.build';
-const PERSON = fixture.soloist_code_request.person;
 
 function answer(status: number, body?: unknown) {
   const fetch = vi.fn<(input: string | URL | Request, init?: RequestInit) => Promise<Response>>(() =>
@@ -38,70 +37,37 @@ function requestOf(fetch: ReturnType<typeof answer>): Request {
 
 const signal = () => new AbortController().signal;
 
-beforeEach(() => {
-  vi.useFakeTimers({ now: new Date('2026-11-24T12:00:00Z') });
-});
-
 afterEach(() => {
-  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-describe('soloistKeyPeople', () => {
-  it('lists the people with a key, with the device secret', async () => {
-    const fetch = answer(200, fixture.soloist_keys);
-    await expect(soloistKeyPeople(CLIENT, signal())).resolves.toEqual([PERSON]);
+describe('soloistKeyStatus', () => {
+  it('says whether the kiosk has its key, asked with the device secret', async () => {
+    const fetch = answer(200, fixture.soloist_key_status);
+    await expect(soloistKeyStatus(CLIENT, signal())).resolves.toBe('saved');
     const request = requestOf(fetch);
-    expect(request.url).toBe('https://countdown.build/api/devices/soloist/keys');
+    expect(request.url).toBe('https://countdown.build/api/devices/soloist');
     expect(request.method).toBe('GET');
     expect(request.headers.get('Authorization')).toBe(`Bearer ${SECRET}`);
+    answer(200, { saved: false });
+    await expect(soloistKeyStatus(CLIENT, signal())).resolves.toBe('missing');
   });
 
-  it('says so while nobody owns the kiosk, and cannot tell when the server refuses or cannot be reached', async () => {
+  it('cannot tell while nobody owns the kiosk, or when the server refuses or cannot be reached', async () => {
     answer(409, { error: "the device isn't paired yet" });
-    await expect(soloistKeyPeople(CLIENT, signal())).resolves.toBe('unpaired');
+    await expect(soloistKeyStatus(CLIENT, signal())).resolves.toBeNull();
     answer(401);
-    await expect(soloistKeyPeople(CLIENT, signal())).resolves.toBeNull();
+    await expect(soloistKeyStatus(CLIENT, signal())).resolves.toBeNull();
+    answer(200, { people: [] });
+    await expect(soloistKeyStatus(CLIENT, signal())).resolves.toBeNull();
     unreachable();
-    await expect(soloistKeyPeople(CLIENT, signal())).resolves.toBeNull();
+    await expect(soloistKeyStatus(CLIENT, signal())).resolves.toBeNull();
   });
 });
 
-describe('newSoloistKeyCode', () => {
-  it("asks for a code for the person, as the settings site's page, lasting as long as the server says", async () => {
-    const fetch = answer(201, fixture.soloist_code);
-    await expect(newSoloistKeyCode(CLIENT, SITE, PERSON, signal())).resolves.toEqual({
-      pageUrl: `${SITE}/soloist?code=${fixture.soloist_page.code}`,
-      expiresAt: Date.now() + fixture.soloist_code.expires_in * 1000
-    });
-    const request = requestOf(fetch);
-    expect(request.url).toBe('https://countdown.build/api/devices/soloist/codes');
-    expect(request.method).toBe('POST');
-    expect(request.headers.get('Authorization')).toBe(`Bearer ${SECRET}`);
-    await expect(request.json()).resolves.toEqual(fixture.soloist_code_request);
-  });
-
-  it('says so while nobody owns the kiosk, and cannot tell when the server refuses or cannot be reached', async () => {
-    answer(409, { error: "the device isn't paired yet" });
-    await expect(newSoloistKeyCode(CLIENT, SITE, PERSON, signal())).resolves.toBe('unpaired');
-    answer(400, { error: 'bad person' });
-    await expect(newSoloistKeyCode(CLIENT, SITE, PERSON, signal())).resolves.toBeNull();
-    unreachable();
-    await expect(newSoloistKeyCode(CLIENT, SITE, PERSON, signal())).resolves.toBeNull();
-  });
-});
-
-describe('forgetSoloistKey', () => {
-  it("asks the server to forget the person's key, and asks nothing with no server", () => {
-    const fetch = answer(204);
-    forgetSoloistKey(PERSON, null);
-    expect(fetch).not.toHaveBeenCalled();
-    forgetSoloistKey(PERSON, CLIENT);
-    expect(fetch).toHaveBeenCalledOnce();
-    const request = requestOf(fetch);
-    expect(request.url).toBe(`https://countdown.build/api/devices/soloist/keys/${PERSON}`);
-    expect(request.method).toBe('DELETE');
-    expect(request.headers.get('Authorization')).toBe(`Bearer ${SECRET}`);
+describe('soloistKeyPage', () => {
+  it("is the settings site's page for the kiosk's key", () => {
+    expect(soloistKeyPage(SITE, fixture.device_id)).toBe(`${SITE}/device/${fixture.device_id}/soloist-key`);
   });
 });

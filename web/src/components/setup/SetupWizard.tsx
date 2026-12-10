@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { AudioLines, Bluetooth, Check, KeyRound, LoaderCircle, MapPin, UserRound, Wifi } from 'lucide-react';
+import { AudioLines, LoaderCircle } from 'lucide-react';
 import type { SetupStep, SpotifySignIn as ServerSignIn } from 'countdown-api';
 import { BRAND_NAME } from '../../brand';
 import { cachedDeviceConfig, loadDeviceConfig } from '../../countdown/config';
@@ -12,31 +12,27 @@ import {
   pairingToken
 } from '../../countdown/registration';
 import { countdownServer } from '../../countdown/server';
-import { usePhonePairing } from '../../hooks/usePhonePairing';
+import { tellSoloistPerson } from '../../countdown/soloist';
 import { useSetupSignIn } from '../../hooks/usePhoneSignIn';
 import { useScreenSleep } from '../../hooks/useScreenSleep';
 import { useSetupStatus } from '../../hooks/useSetupStatus';
-import { useSoloistKey } from '../../hooks/useSoloistKey';
 import { useSoloistSignIn } from '../../hooks/useSoloistSignIn';
 import { useLanguage } from '../../i18n/language';
 import { useT } from '../../i18n/translate';
 import { peopleOnKiosk, takePhoneToPair } from '../../spotify/auth';
-import type { PersonOnKiosk } from '../../spotify/auth';
 import { finishKioskSetup, isKiosk } from '../../utils/kiosk';
 import { hasCamera } from '../../utils/kioskCamera';
 import { joinWifi } from '../../utils/kioskWifi';
 import { loadThemeColour } from '../../utils/themeColour';
-import PersonFace from '../PersonFace';
-import PhonePairingView from '../PhonePairingView';
 import QrCode from '../QrCode';
-import SpotifyIcon from '../SpotifyIcon';
 import { useWifi } from '../settings/wifi';
 import type { WifiState } from '../settings/wifi';
 import WifiJoinProgress from '../settings/WifiJoinProgress';
 import WifiScanView from '../settings/WifiScanView';
 import type { ReadNetwork } from '../settings/WifiScanView';
 import WifiSettings from '../settings/WifiSettings';
-import OpenBluetooth from './OpenBluetooth';
+import { ChapterLayout, Complete, Presence, Waiting } from './chapters';
+import type { Chapter } from './chapters';
 import PickInSpotify from './PickInSpotify';
 import ShareWifiCode from './ShareWifiCode';
 import { useRegistration } from './useRegistration';
@@ -48,8 +44,7 @@ const LOST_AFTER = 2;
 /** How long Done waits for the server to hear that the setup is finished before it opens the app anyway. */
 export const FINISH_REPORT_MS = 2000;
 
-const CHAPTERS = ['wifi', 'account', 'spotify', 'soloist', 'location', 'presence'] as const;
-type Chapter = (typeof CHAPTERS)[number];
+const CHAPTERS = ['wifi', 'account', 'spotify', 'soloist', 'location', 'presence'] as const satisfies Chapter[];
 
 /** The chapter each of the server's steps is on: Soloist's key and its sign-in share one, and `done` ends the last. */
 const STEP_CHAPTERS: Record<SetupStep, Chapter> = {
@@ -60,15 +55,6 @@ const STEP_CHAPTERS: Record<SetupStep, Chapter> = {
   location: 'location',
   presence: 'presence',
   done: 'presence'
-};
-
-const CHAPTER_ICONS: Record<Chapter, ReactNode> = {
-  wifi: <Wifi className="w-6 h-6 shrink-0" aria-hidden="true" />,
-  account: <UserRound className="w-6 h-6 shrink-0" aria-hidden="true" />,
-  spotify: <SpotifyIcon className="w-6 h-6 shrink-0" />,
-  soloist: <KeyRound className="w-6 h-6 shrink-0" aria-hidden="true" />,
-  location: <MapPin className="w-6 h-6 shrink-0" aria-hidden="true" />,
-  presence: <Bluetooth className="w-6 h-6 shrink-0" aria-hidden="true" />
 };
 
 /** A network the camera's chapter read from its code, and whether Continue has been tapped once the kiosk is on it. */
@@ -106,34 +92,6 @@ function useSetupAddress(): string | null {
 function SpotifySignIn({ signIn }: Readonly<{ signIn: ServerSignIn | undefined }>) {
   useSetupSignIn(signIn, reloadPage);
   return null;
-}
-
-/** The end of the setup: the owner's face when there is one, that it is complete, and Done. */
-function Complete({ person, onDone }: Readonly<{ person: PersonOnKiosk | undefined; onDone: () => void }>) {
-  const t = useT();
-  return (
-    <div className="setup-wizard-center">
-      {person && (
-        <div className="pair-phone-face">
-          <PersonFace name={person.name} imageUrl={person.imageUrl} className="pair-phone-face-picture" />
-          <Check className="pair-phone-face-tick" aria-hidden="true" />
-        </div>
-      )}
-      <p className="setup-wizard-complete">{t('setup.complete')}</p>
-      <p className="setup-wizard-lead">{t('setup.restart')}</p>
-      <button type="button" className="button search-dialog-confirm setup-wizard-button" onClick={onDone}>
-        {t('common.done')}
-      </button>
-    </div>
-  );
-}
-
-function Waiting() {
-  return (
-    <div className="setup-wizard-center">
-      <LoaderCircle className="w-10 h-10 animate-spin text-accent" aria-hidden="true" />
-    </div>
-  );
 }
 
 /**
@@ -268,63 +226,6 @@ function WifiByCamera({
 }
 
 /**
- * The Presence chapter: what to do on the phone, with a drawing of it, then (once OK'd) the phones the Pi hears, then
- * Done.
- */
-function Presence({
-  person,
-  isPaired,
-  onPaired,
-  onDone
-}: Readonly<{ person: PersonOnKiosk; isPaired: boolean; onPaired: () => void; onDone: () => void }>) {
-  const t = useT();
-  const [isLooking, setIsLooking] = useState(false);
-  const { pairing, error, pick, retry } = usePhonePairing(person.spotifyId, isLooking && !isPaired);
-  const justPaired = pairing.state === 'paired';
-  useEffect(() => {
-    if (justPaired) onPaired();
-  }, [justPaired, onPaired]);
-  if (isPaired) return <Complete person={person} onDone={onDone} />;
-  if (!isLooking) {
-    return (
-      <div className="setup-wizard-center">
-        <p className="setup-wizard-lead">
-          {t('setup.presence')}
-          <span className="setup-wizard-aside">{t('setup.presence_open')}</span>
-        </p>
-        <OpenBluetooth />
-        <button
-          type="button"
-          className="button search-dialog-confirm setup-wizard-button"
-          onClick={() => setIsLooking(true)}
-        >
-          {t('common.ok')}
-        </button>
-      </div>
-    );
-  }
-  if (error) {
-    return (
-      <div className="setup-wizard-center">
-        <p role="alert" className="settings-error status-danger">
-          {error}
-        </p>
-        <button type="button" className="button search-dialog-confirm setup-wizard-button" onClick={retry}>
-          {t('common.try_again')}
-        </button>
-      </div>
-    );
-  }
-  return (
-    <div className="setup-wizard-presence">
-      <PhonePairingView pairing={pairing} onPick={pick}>
-        <p className="setup-wizard-lead">{t('setup.presence_pick')}</p>
-      </PhonePairingView>
-    </div>
-  );
-}
-
-/**
  * A new kiosk's first-time setup, over the whole app, laid out like Settings: the chapters down the left, each ticked
  * once it is done, and the current one on the right. It can't be left half done.
  *
@@ -334,7 +235,8 @@ function Presence({
  * - Account, Spotify, Soloist and Location share one QR code, of countdown-server's pairing page. The owner scans it
  *   once, on Account; the others only say what happens on the phone, with the code behind a line for whoever lost the
  *   page (OnPhone). Their phone then goes through all of them: signing in to Countdown makes the kiosk theirs, then
- *   Spotify signs them in, then they save their Soloist key, then they say where the kiosk is.
+ *   Spotify signs them in, then they save the kiosk's one Soloist key (skipped when it has one), then they say where
+ *   the kiosk is.
  * - Soloist has a second page: the key only starts it, and it signs in to their Spotify account the first time they
  *   pick the kiosk in Spotify's device list on their phone.
  * - Location is done on the phone alone, which knows where it is: the postcode, which sets the notice board and the
@@ -343,10 +245,11 @@ function Presence({
  *
  * The kiosk and the phone show the same step, because both ask countdown-server where the setup stands
  * (useSetupStatus): once someone owns the kiosk, the chapter is the server's step, and the kiosk tells the server what
- * only it knows (what its Soloist is called and that it has signed in, that the phone is paired, that Done was
- * tapped). On Spotify the server makes the sign-in itself, from the challenge the kiosk reported when it registered,
- * and the kiosk finishes it with the verifier it kept (useSetupSignIn), then asks for the person's Soloist key code,
- * which is what moves the step on. Wi-Fi stays the kiosk's own business, as the phone has no part in it.
+ * only it knows (that it has the first person's Spotify sign-in, what its Soloist is called and that it has signed in,
+ * that the phone is paired, that Done was tapped). On Spotify the server makes the sign-in itself, from the challenge
+ * the kiosk reported when it registered, and the kiosk finishes it with the verifier it kept (useSetupSignIn), then
+ * tells the server, which is what moves the step on. Wi-Fi stays the kiosk's own business, as the phone has no part in
+ * it.
  *
  * Pairing and signing in reload the page, so every chapter's state is read from what the kiosk keeps and what the
  * server says. Done marks the setup finished and opens the app.
@@ -400,11 +303,6 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
 
   const [people] = useState(peopleOnKiosk);
   const person = people.find(someone => someone.active) ?? people[0];
-  const key = useSoloistKey(person?.spotifyId ?? '', registered && person !== undefined);
-  // The key starts Soloist; it is signed in once they have picked the kiosk in Spotify on their phone.
-  const [soloistSignedIn, setSoloistSignedIn] = useState(false);
-  const isSoloistSignedIn = useSoloistSignIn(key === 'saved' && !soloistSignedIn);
-  if (!soloistSignedIn && isSoloistSignedIn) setSoloistSignedIn(true);
   const [phonePaired, setPhonePaired] = useState(person !== undefined && person.phoneAddress !== '');
   const markPaired = useCallback(() => setPhonePaired(true), []);
   const address = useSetupAddress();
@@ -413,6 +311,17 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   // Account, whatever the server says, so the kiosk's own word is enough until then.
   const { status, report } = useSetupStatus(wifiDone);
   const step = registered ? status?.step : undefined;
+
+  // The server moves on to Soloist's sign-in once the kiosk has its key (saved on the phone, or there from before). The
+  // kiosk's service then starts Soloist with it, which signs in once they have picked the kiosk in Spotify on their
+  // phone.
+  const isSoloistStarting = step === 'soloist_sign_in';
+  useEffect(() => {
+    if (isSoloistStarting) void tellSoloistPerson();
+  }, [isSoloistStarting]);
+  const [soloistSignedIn, setSoloistSignedIn] = useState(false);
+  const isSoloistSignedIn = useSoloistSignIn(isSoloistStarting && !soloistSignedIn);
+  if (!soloistSignedIn && isSoloistSignedIn) setSoloistSignedIn(true);
   // Owned, and the server hasn't yet said where the setup stands: nothing to show but that the kiosk is waiting.
   const isAsking = registered && status === undefined;
   // The server's first word on the setup. When that is `done`, Done was tapped before, but the kiosk lost the setupDone
@@ -462,6 +371,12 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   // What only the kiosk knows of its setup, told to the server as each thing comes to be so.
   // Soloist goes by the kiosk's name in Spotify (server/src/kiosk-name.ts), which the server has had since the first
   // report (setupStart); every later report says it again.
+  // On Spotify, someone signed in here is the first person's sign-in taken and exchanged (the page reloaded on the way),
+  // which ends the step.
+  const hasSpotifySignIn = step === 'spotify' && person !== undefined;
+  useEffect(() => {
+    if (hasSpotifySignIn) void report({ soloist_device: BRAND_NAME, spotify_signed_in: true });
+  }, [hasSpotifySignIn, report]);
   useEffect(() => {
     if (!registered || (!soloistSignedIn && !phonePaired)) return;
     void report({
@@ -575,31 +490,9 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
         className="app-modal-panel settings-panel setup-wizard text-left select-none"
         aria-label={t('pairing.title')}
       >
-        <nav className="settings-nav" aria-label={t('pairing.title')}>
-          <div className="setup-wizard-brand">
-            <span className="setup-wizard-mark" aria-hidden="true">
-              <AudioLines className="lucide" />
-            </span>
-            <span className="setup-wizard-name">{BRAND_NAME}.</span>
-          </div>
-          <ol className="settings-nav-list">
-            {CHAPTERS.map(chapter => (
-              <li
-                key={chapter}
-                aria-current={chapter === current ? 'step' : undefined}
-                className={`settings-nav-item setup-wizard-chapter${done[chapter] ? ' is-done' : ''}`}
-              >
-                {done[chapter] ? <Check className="w-6 h-6 shrink-0" aria-hidden="true" /> : CHAPTER_ICONS[chapter]}
-                <span className="truncate">{t(`setup.chapter_${chapter}`)}</span>
-              </li>
-            ))}
-          </ol>
-        </nav>
-        <section className="settings-content" aria-label={t(`setup.chapter_${current}`)}>
-          <div className="settings-content-body setup-wizard-body" key={current}>
-            {page}
-          </div>
-        </section>
+        <ChapterLayout label={t('pairing.title')} chapters={CHAPTERS} current={current} done={done}>
+          {page}
+        </ChapterLayout>
       </main>
     </div>
   );

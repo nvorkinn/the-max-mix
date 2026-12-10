@@ -1,7 +1,7 @@
-// What the wizard's pages are made of: the marks of a step that went through and of one that didn't, as the
-// touchscreen shows them, the wait between steps, and a name set in bold within a line.
+// What the wizard's pages are made of: the mark of a step that went through, as the touchscreen shows it, the wait
+// between steps, and a name set in bold within a line.
 import type { ReactNode } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { useT } from '../i18n/translate';
 import type { StringId } from '../i18n/strings';
 
@@ -10,15 +10,6 @@ export function Tick() {
   return (
     <div className="mark" aria-hidden="true">
       <Check strokeWidth={2.5} />
-    </div>
-  );
-}
-
-/** A cross in a round patch: a step that didn't. */
-export function Cross() {
-  return (
-    <div className="mark is-problem" aria-hidden="true">
-      <X strokeWidth={2.5} />
     </div>
   );
 }

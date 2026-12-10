@@ -34,7 +34,8 @@ export function describePlayback(notice: PlayerNotice, t: Translate, fixes: Play
     'sign-in': { title: t('notice.sign_in_title'), action: fix(t('notice.reconnect_spotify'), fixes.onSettings) },
     'choose-speaker': { title: t('notice.no_speaker'), action: fix(t('notice.choose_speaker'), fixes.onChooseSpeaker) },
     settings: { title: t('notice.settings_title'), action: fix(t('settings.title'), fixes.onSettings) },
-    'soloist-key': { title: t('notice.soloist_key_title'), action: fix(t('settings.title'), fixes.onSettings) },
+    // Only the owner can add the kiosk's key, on their phone: nothing here fixes it.
+    'soloist-key': { title: t('notice.soloist_key_title') },
     'pick-on-phone': {
       // The name the kiosk's Soloist reported, which differs per kiosk (server/src/soloist.ts).
       title: notice.problem.device

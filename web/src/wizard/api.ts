@@ -110,16 +110,15 @@ export async function spotifySignIn(deviceId: string): Promise<string | null> {
   return typeof url === 'string' && url.startsWith('/') && !url.startsWith('//') ? url : null;
 }
 
-/** How saving a Soloist key went: `spent` when the touchscreen's code for it is no longer open. */
-export type KeySave = 'saved' | 'invalid' | 'spent' | 'failed';
+/** How saving a Soloist key went. */
+export type KeySave = 'saved' | 'invalid' | 'failed';
 
-/** Saves the first person's Soloist API key, against the code the touchscreen last asked for. */
+/** Saves the touchscreen's one Soloist API key, over any it had. */
 export async function saveSoloistKey(deviceId: string, key: string): Promise<KeySave> {
   const answer = await ask(deviceId, client => saveSetupSoloistKey(client, { device_id: deviceId }, { api_key: key }));
   const status = answer?.response.status;
   if (status === NO_CONTENT) return 'saved';
   if (status === UNPROCESSABLE) return 'invalid';
-  if (status === CONFLICT) return 'spent';
   return 'failed';
 }
 
