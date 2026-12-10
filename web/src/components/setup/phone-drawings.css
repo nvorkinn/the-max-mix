@@ -1,8 +1,7 @@
 /*
   The drawn phones of the setup wizard (PickInSpotify.tsx, ShareWifiCode.tsx, OpenBluetooth.tsx). The same drawings
-  run on the owner's phone during setup, on countdown-server's pages: scripts/export-phone-drawings.ts renders them
-  with this file into countdown-server, so they are drawn in one place. Only the colours (the app's tokens) come from
-  the page around them.
+  run on the owner's phone during setup, in the phone wizard (src/wizard), which imports this file too, so they are
+  drawn in one place. Only the colours (the app's tokens) come from the page around them.
 */
 /*
   The drawing of what to do in Spotify on the phone (components/setup/PickInSpotify.tsx): a phone with the bar of what
