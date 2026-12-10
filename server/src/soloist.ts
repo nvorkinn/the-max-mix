@@ -1,9 +1,8 @@
 // Spotify Soloist, Spotify's headless Spotify Connect player, run by this service for whoever is active on the kiosk.
-// Every person has their own Soloist API key (Spotify's terms: a key is its maker's alone), which countdown-server keeps
-// by Spotify ID. The app says who is active (POST /soloist/person), with the device secret; this fetches that person's
-// key from countdown-server (its key route answers no web page, on purpose), holds it in memory only, and runs Soloist
-// with it and the person's own data folder, where Soloist keeps their Spotify session. The key is fetched again at every
-// start, so a replaced key takes effect. Soloist takes the key on its command line, so its command is never logged.
+// The kiosk has one Soloist API key, its owner's, which countdown-server keeps for it. The app says who is active
+// (POST /soloist/person), with the device secret; this fetches the kiosk's key from countdown-server (its key route
+// answers no web page, on purpose), holds it in memory only, and runs Soloist with it and the person's own data folder,
+// where Soloist keeps their Spotify session. The key is fetched again at every start, so a replaced key takes effect. Soloist takes the key on its command line, so its command is never logged.
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
@@ -24,7 +23,7 @@ const MAX_TEXT = 512;
 
 /** Who Soloist plays for, and how to ask countdown-server for their key. */
 export interface SoloistRequest {
-  /** Their Spotify user ID, which names their key on countdown-server and their data folder here. */
+  /** Their Spotify user ID, which names their data folder here. */
   person: string;
   /** countdown-server's API origin. */
   server: string;
@@ -64,14 +63,13 @@ export function validSoloistRequest(body: unknown): SoloistRequest | null {
   return url.protocol === 'https:' ? { person, server: url.origin, secret } : null;
 }
 
-/** What fetching a person's key gave: the key, or why there is none. */
+/** What fetching the kiosk's key gave: the key, or why there is none. */
 export type KeyResult = { key: string } | { error: 'no-key' | 'not-paired' | 'unknown-device' | 'failed' };
 export type FetchKey = (request: SoloistRequest) => Promise<KeyResult>;
 
-/** Asks countdown-server for the person's key (GET /api/devices/soloist/key?person=…). */
-export const fetchSoloistKey: FetchKey = async ({ person, server, secret }) => {
+/** Asks countdown-server for the kiosk's key (GET /api/devices/soloist/key). */
+export const fetchSoloistKey: FetchKey = async ({ server, secret }) => {
   const url = new URL('/api/devices/soloist/key', server);
-  url.searchParams.set('person', person);
   try {
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${secret}` },

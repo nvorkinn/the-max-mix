@@ -491,7 +491,11 @@ export function useSpotifyPlayer(): UseSpotifyPlayer {
     const startTimer = setTimeout(() => {
       setPlayerError(
         lastSoloistState() === 'no-key'
-          ? { message: 'To play on the kiosk, add your Soloist key under Settings.', recovery: 'soloist-key' }
+          ? {
+              message:
+                "To play on the kiosk, its owner adds its Soloist key on their phone, from this screen's page in Countdown's settings.",
+              recovery: 'soloist-key'
+            }
           : { message: 'The kiosk player did not start. Try reconnecting.', recovery: 'reconnect' }
       );
     }, PLAYER_START_MS);

@@ -8,7 +8,8 @@ import * as registration from './registration';
 import { lastSoloistState, startSoloistPerson, tellSoloistPerson } from './soloist';
 
 const SECRET = fixture.registration.secret;
-const PERSON = fixture.soloist_key_query.person;
+// Their Spotify ID, which names their data folder on the Pi.
+const PERSON = 'max';
 
 const someone: PersonOnKiosk = {
   spotifyId: PERSON,

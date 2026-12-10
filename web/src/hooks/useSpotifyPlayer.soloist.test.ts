@@ -207,7 +207,9 @@ describe('useSpotifyPlayer with the kiosk player', () => {
     const { result } = renderHook(() => useSpotifyPlayer());
     await advance(0);
     await advance(20_000);
-    expect(result.current.error).toBe('To play on the kiosk, add your Soloist key under Settings.');
+    expect(result.current.error).toBe(
+      "To play on the kiosk, its owner adds its Soloist key on their phone, from this screen's page in Countdown's settings."
+    );
     expect(result.current.problem?.recovery).toBe('soloist-key');
   });
 

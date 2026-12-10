@@ -17,10 +17,9 @@ const CODE = 'QR code to set up this screen on your phone';
 
 // How long the wizard waits between reads, which the journey skips with the page's clock: the Pi's network
 // (SetupWizard's NETWORK_POLL_MS), the server's setup, pairing and sign-in (SETUP_POLL_MS, PAIRING_POLL_MS,
-// PHONE_SIGN_IN_POLL_MS), the Soloist key (SOLOIST_KEY_POLL_MS) and the Pi's Bluetooth (usePhonePairing's POLL_MS).
+// PHONE_SIGN_IN_POLL_MS) and the Pi's Bluetooth (usePhonePairing's POLL_MS).
 const NETWORK_READ_MS = 3000;
 const SERVER_READ_MS = 2000;
-const SOLOIST_KEY_READ_MS = 5000;
 /** How long Soloist has to say it is signed out before the wizard takes it as so (useSoloistSignIn). */
 const BLUETOOTH_READ_MS = 1500;
 
@@ -265,8 +264,9 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     await phoneShot('3-spotify-wait');
     await skip(SERVER_READ_MS);
 
-    // Signed in: the kiosk asks for the Soloist key code at once, which moves both on to the key.
-    await expect.poll(() => owned.soloistCodes).toContain('max');
+    // Signed in: the page reloads with them, and the kiosk tells the server it has the sign-in, which moves both on to
+    // the key, as the kiosk has none yet.
+    await expect.poll(() => setup.reports.some(report => report.spotify_signed_in === true)).toBe(true);
     await skip(SERVER_READ_MS);
     await expect(page.getByRole('region', { name: 'Soloist' })).toBeVisible();
     await expect(page.getByText('Soloist needs an API key from you.')).toBeVisible();
@@ -275,7 +275,11 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     expect(exchanges[0]?.get('code')).toBe('the-code');
     expect(exchanges[0]?.get('code_verifier')).toBe(verifier);
     expect(exchanges[0]?.get('redirect_uri')).toBe(SPOTIFY_REDIRECT);
-    expect(setup.reports.every(report => report.spotify?.code_challenge === challenge)).toBe(true);
+    // Every report of a sign-in to make is of the first one, and the last says the kiosk has it.
+    expect(setup.reports.filter(report => report.spotify).every(r => r.spotify?.code_challenge === challenge)).toBe(
+      true
+    );
+    expect(setup.reports.at(-1)).toEqual({ soloist_device: 'The Max Mix', spotify_signed_in: true });
     expect(await page.evaluate(() => localStorage.getItem('maxmix.setupVerifier'))).toBeNull();
     await expect(code).toHaveCount(0);
     await shot('4-soloist');
@@ -287,8 +291,8 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     await phoneShot('4-soloist-key');
     await phone.getByLabel('API key').fill('a-soloist-key');
     await phone.getByRole('button', { name: 'Save key' }).click();
-    await expect.poll(() => owned.soloistKeys.has('max')).toBe(true);
-    await skip(SOLOIST_KEY_READ_MS);
+    await expect.poll(() => owned.soloistKey.saved).toBe(true);
+    await skip(SERVER_READ_MS);
     await expect.poll(soloist.saidSignedOut).toBe(true);
 
     // The key starts Soloist, which signs in once they pick the kiosk in Spotify on their phone. It goes by the kiosk's

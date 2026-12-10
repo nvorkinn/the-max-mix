@@ -40,7 +40,7 @@ export const AREAS: Area[] = [
       /^web\/wizard\//,
       /^web\/vite\.wizard\.config\.ts$/,
       /^web\/src\/hooks\/useSoloistSignIn/,
-      /^web\/src\/hooks\/(useSetupStatus|usePhoneSignIn)/,
+      /^web\/src\/hooks\/(useSetupStatus|usePhoneSignIn|useSoloistKeyStatus)/,
       /^web\/src\/spotify\/soloistSignIn/,
       /^\.env\.(production|development)$/
     ]
