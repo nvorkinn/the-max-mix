@@ -85,12 +85,9 @@ When you add a feature:
    test covers it yet_: that is on purpose, and the unit tests in `scripts/e2e-areas.test.ts` keep the tags, areas and
    this map in step.
 
-## Traces and shards
+## Traces
 
-CI discovers the tests and assigns them to two machines using the median durations in `shard-timings.json`.
-New or renamed tests get the suite median. The reports are merged into one. To refresh the timing estimates, download
-the JSON reports from several recent CI runs and run `node scripts/e2e-shard.ts timings <report1.json> <report2.json>`.
-Each test runs once, with no retries, so a flaky test fails the run. CI records no traces, because tracing every test
+CI runs every test in one job, four at a time. Each test runs once, with no retries, so a flaky test fails the run. CI records no traces, because tracing every test
 took a third or more of the run. For a report with a trace of every test, dispatch the workflow on a branch:
 `gh workflow run e2e.yml --ref <branch>` (or **Run workflow** on the E2E workflow's page), then download the run's
 `playwright-report` artifact and open it with `npx playwright show-report`. Locally, a failed test keeps its trace.

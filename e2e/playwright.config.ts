@@ -18,9 +18,14 @@ export default defineConfig({
   expect: { toPass: { intervals: [50] } },
   // Each test runs once: no retries, so a flaky test fails the job rather than passing on a second try.
   forbidOnly: !!process.env['CI'],
-  // CI runs the tests in shards on separate machines (.github/workflows/e2e.yml), each writing a blob report; the job
-  // that merges them makes the HTML report and the JSON one the pull request comment (scripts/screenshot-comment.ts) reads.
-  reporter: process.env['CI'] ? [['list'], ['blob', { outputDir: 'blob-report' }]] : 'list',
+  // CI also writes the HTML report and the JSON one the pull request comment (scripts/screenshot-comment.ts) reads.
+  reporter: process.env['CI']
+    ? [
+        ['list'],
+        ['html', { outputFolder: 'playwright-report', open: 'never' }],
+        ['json', { outputFile: 'test-results/results.json' }]
+      ]
+    : 'list',
   outputDir: 'test-results',
   // One baseline per screenshot, not per OS: they are only compared on the CI browser.
   snapshotPathTemplate: '{testDir}/screenshots/{testFileName}/{arg}{ext}',
