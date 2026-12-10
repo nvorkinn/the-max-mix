@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import SpotifySetup from './SpotifySetup';
 
-// The QR code's dialog has tests of its own; here it only shows that it opened, and can be closed.
-vi.mock('./SpotifySignInDialog', () => ({
-  default: ({ onClose }: { onClose: () => void }) => (
-    <div role="dialog" aria-label="Sign in to Spotify">
+// The wizard has tests of its own (setup/PersonWizard.test.tsx); here it only shows what it opened for, and closes.
+vi.mock('./setup/PersonWizard', () => ({
+  default: ({ task, onClose }: { task: { kind: string }; onClose: () => void }) => (
+    <div role="dialog" aria-label="Add person" data-kind={task.kind}>
       <button type="button" onClick={onClose}>
-        Back
+        Cancel
       </button>
     </div>
   )
@@ -20,11 +20,11 @@ function setup(overrides: Partial<{ offline: boolean; signInError: string | null
 }
 
 describe('SpotifySetup', () => {
-  it('opens the QR code to sign in on a phone, and closes it on Back', () => {
+  it("adds the first person in the setup's wizard, and closes it on Cancel", () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Connect Spotify' }));
-    expect(screen.getByRole('dialog', { name: 'Sign in to Spotify' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('dialog', { name: 'Add person' })).toHaveAttribute('data-kind', 'add');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

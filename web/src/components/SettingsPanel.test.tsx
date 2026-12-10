@@ -26,26 +26,21 @@ const settings = vi.hoisted(() => ({
 }));
 vi.mock('../spotify/auth', () => ({ ...auth, PEOPLE_LIMIT: 5 }));
 vi.mock('../spotify/settings', () => settings);
-// The QR code's dialog has tests of its own; here it shows whom it signs in ('' for someone new), and signs them in.
-vi.mock('./SpotifySignInDialog', () => ({
-  default: ({ as, onSignedIn, onClose }: { as?: string; onSignedIn: () => void; onClose: () => void }) => (
-    <div role="dialog" aria-label="Sign in to Spotify" data-as={as}>
-      <button type="button" onClick={onSignedIn}>
-        Signed in
-      </button>
-      <button type="button" onClick={onClose}>
-        Back
-      </button>
-    </div>
-  )
-}));
-const signInDialog = () => screen.getByRole('dialog', { name: 'Sign in to Spotify' });
-// Adding a person has tests of its own too (setup/AddPersonWizard.test.tsx); here it adds them, or is closed first.
-vi.mock('./setup/AddPersonWizard', () => ({
-  default: ({ onAdded, onClose }: { onAdded: () => void; onClose: () => void }) => (
-    <div role="dialog" aria-label="Add person">
-      <button type="button" onClick={onAdded}>
-        Added
+// The wizard has tests of its own (setup/PersonWizard.test.tsx); here it shows what it is for and whom, and signs them
+// in (Done) or is closed first (Cancel).
+vi.mock('./setup/PersonWizard', () => ({
+  default: ({
+    task,
+    onDone,
+    onClose
+  }: {
+    task: { kind: string; person?: { spotifyId: string } };
+    onDone: () => void;
+    onClose: () => void;
+  }) => (
+    <div role="dialog" aria-label="Wizard" data-kind={task.kind} data-person={task.person?.spotifyId}>
+      <button type="button" onClick={onDone}>
+        Done
       </button>
       <button type="button" onClick={onClose}>
         Cancel
@@ -53,6 +48,7 @@ vi.mock('./setup/AddPersonWizard', () => ({
     </div>
   )
 }));
+const wizard = () => screen.queryByRole('dialog', { name: 'Wizard' });
 const SettingsPanel = partialProps(SettingsPanelFull);
 
 describe('SettingsPanel', () => {
@@ -143,19 +139,20 @@ describe('SettingsPanel', () => {
     expect(document.body).not.toHaveTextContent(/server environment|restart/i);
   });
 
-  it('opens the QR code to sign in on a phone from the login button, and reloads once someone has', async () => {
+  it("adds the first person in the setup's wizard from the login button, and reloads once they are added", async () => {
     render(<SettingsPanel {...base} initialSection="spotify" />);
     await userEvent.click(screen.getByRole('button', { name: 'Log in with Spotify' }));
-    expect(signInDialog()).toHaveAttribute('data-as', '');
-    await userEvent.click(screen.getByRole('button', { name: 'Signed in' }));
+    expect(wizard()).toHaveAttribute('data-kind', 'add');
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(base.onReload).toHaveBeenCalledOnce();
   });
 
-  it('closes the QR code on Back', async () => {
+  it('closes the wizard on Cancel, changing nothing', async () => {
     render(<SettingsPanel {...base} initialSection="spotify" />);
     await userEvent.click(screen.getByRole('button', { name: 'Log in with Spotify' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.queryByRole('dialog', { name: 'Sign in to Spotify' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(wizard()).not.toBeInTheDocument();
+    expect(base.onReload).not.toHaveBeenCalled();
   });
 
   it('shows why the login stopped working', () => {
@@ -554,7 +551,8 @@ describe('SettingsPanel', () => {
       await userEvent.click(
         within(screen.getByRole('group', { name: 'Friend' })).getByRole('button', { name: 'Sign in' })
       );
-      expect(signInDialog()).toHaveAttribute('data-as', 'Friend');
+      expect(wizard()).toHaveAttribute('data-kind', 'sign-in');
+      expect(wizard()).toHaveAttribute('data-person', 'Friend');
     });
 
     it('removes a person on the second tap, and reloads only when the active person changes', async () => {
@@ -588,14 +586,12 @@ describe('SettingsPanel', () => {
       auth.peopleOnKiosk.mockReturnValue([person('Nikolai', true)]);
       const { unmount } = render(<SettingsPanel {...base} initialSection="spotify" />);
       await userEvent.click(screen.getByRole('button', { name: 'Add person' }));
-      const wizard = () => screen.queryByRole('dialog', { name: 'Add person' });
-      expect(wizard()).toBeInTheDocument();
-      expect(screen.queryByRole('dialog', { name: 'Sign in to Spotify' })).not.toBeInTheDocument();
+      expect(wizard()).toHaveAttribute('data-kind', 'add');
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       expect(wizard()).not.toBeInTheDocument();
       expect(base.onReload).not.toHaveBeenCalled();
       await userEvent.click(screen.getByRole('button', { name: 'Add person' }));
-      await userEvent.click(screen.getByRole('button', { name: 'Added' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Done' }));
       expect(base.onReload).toHaveBeenCalledOnce();
       unmount();
       auth.peopleOnKiosk.mockReturnValue(['a', 'b', 'c', 'd', 'e'].map(id => person(id, id === 'a')));

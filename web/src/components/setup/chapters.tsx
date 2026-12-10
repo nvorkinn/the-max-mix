@@ -1,5 +1,5 @@
-// What the first-time setup wizard (SetupWizard.tsx) and the one for adding a person from Settings › Spotify
-// (AddPersonWizard.tsx) share: the chapters down the left and the page on the right, and the pages both have.
+// What the first-time setup wizard (SetupWizard.tsx) and the one for each later sign-in and phone pairing
+// (PersonWizard.tsx) share: the chapters down the left and the page on the right, and the pages both have.
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AudioLines, Bluetooth, Check, KeyRound, LoaderCircle, MapPin, UserRound, Wifi } from 'lucide-react';
@@ -88,13 +88,19 @@ export function Waiting() {
 
 /**
  * The end: the person's face when there is one, that it is complete (`title`, or that the setup is), that the app
- * restarts, and Done.
+ * restarts (unless `restarts` is false), and Done.
  */
 export function Complete({
   person,
   title,
+  restarts = true,
   onDone
-}: Readonly<{ person: PersonOnKiosk | undefined; title?: string | undefined; onDone: () => void }>) {
+}: Readonly<{
+  person: PersonOnKiosk | undefined;
+  title?: string | undefined;
+  restarts?: boolean;
+  onDone: () => void;
+}>) {
   const t = useT();
   return (
     <div className="setup-wizard-center">
@@ -105,7 +111,7 @@ export function Complete({
         </div>
       )}
       <p className="setup-wizard-complete">{title ?? t('setup.complete')}</p>
-      <p className="setup-wizard-lead">{t('setup.restart')}</p>
+      {restarts && <p className="setup-wizard-lead">{t('setup.restart')}</p>}
       <button type="button" className="button search-dialog-confirm setup-wizard-button" onClick={onDone}>
         {t('common.done')}
       </button>
@@ -115,18 +121,20 @@ export function Complete({
 
 /**
  * The Presence chapter: what to do on the phone, with a drawing of it, then (once OK'd) the phones the Pi hears, then
- * Complete (with `title`) and Done.
+ * Complete (with `title` and `restarts`) and Done.
  */
 export function Presence({
   person,
   isPaired,
   title,
+  restarts = true,
   onPaired,
   onDone
 }: Readonly<{
   person: PersonOnKiosk;
   isPaired: boolean;
   title?: string | undefined;
+  restarts?: boolean;
   onPaired: () => void;
   onDone: () => void;
 }>) {
@@ -137,7 +145,7 @@ export function Presence({
   useEffect(() => {
     if (justPaired) onPaired();
   }, [justPaired, onPaired]);
-  if (isPaired) return <Complete person={person} title={title} onDone={onDone} />;
+  if (isPaired) return <Complete person={person} title={title} restarts={restarts} onDone={onDone} />;
   if (!isLooking) {
     return (
       <div className="setup-wizard-center">

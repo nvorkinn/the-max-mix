@@ -11,7 +11,7 @@ import { useSetupSignIn } from '../../hooks/usePhoneSignIn';
 import { useScreenSleep } from '../../hooks/useScreenSleep';
 import { useSetupStatus } from '../../hooks/useSetupStatus';
 import { useSoloistSignIn } from '../../hooks/useSoloistSignIn';
-import { peopleOnKiosk, takePhoneToPair } from '../../spotify/auth';
+import { peopleOnKiosk } from '../../spotify/auth';
 import type { PersonOnKiosk } from '../../spotify/auth';
 import { finishKioskSetup } from '../../utils/kiosk';
 import { hasCamera } from '../../utils/kioskCamera';
@@ -35,7 +35,7 @@ vi.mock('../../hooks/usePhoneSignIn', () => ({ useSetupSignIn: vi.fn() }));
 vi.mock('../../hooks/useScreenSleep', () => ({ useScreenSleep: vi.fn() }));
 vi.mock('../../hooks/useSetupStatus', () => ({ useSetupStatus: vi.fn() }));
 vi.mock('../../hooks/useSoloistSignIn', () => ({ useSoloistSignIn: vi.fn() }));
-vi.mock('../../spotify/auth', () => ({ peopleOnKiosk: vi.fn(), takePhoneToPair: vi.fn() }));
+vi.mock('../../spotify/auth', () => ({ peopleOnKiosk: vi.fn() }));
 vi.mock('../../utils/kiosk', async importOriginal => ({
   ...(await importOriginal<typeof import('../../utils/kiosk')>()),
   finishKioskSetup: vi.fn()
@@ -490,7 +490,6 @@ describe('SetupWizard, following the setup on the server', () => {
     expect(finishSetup).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(report).toHaveBeenLastCalledWith({ finished: true });
-    expect(takePhoneToPair).toHaveBeenCalled();
     expect(finishSetup).toHaveBeenCalled();
     await waitFor(() => {
       expect(onFinished).toHaveBeenCalledTimes(1);

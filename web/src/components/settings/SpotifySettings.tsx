@@ -13,10 +13,10 @@ import ConfirmButton from '../ConfirmButton';
 import PhonePicker from '../PhonePicker';
 import { forgetUnlinkedPhone } from '../../utils/phoneLinks';
 import SpotifyIcon from '../SpotifyIcon';
-import SpotifySignInDialog from '../SpotifySignInDialog';
 import { useT } from '../../i18n/translate';
 import type { StringId } from '../../i18n/strings';
-import AddPersonWizard from '../setup/AddPersonWizard';
+import PersonWizard from '../setup/PersonWizard';
+import type { PersonTask } from '../setup/PersonWizard';
 import SettingsSection from './SettingsSection';
 
 type ShownStatus = Exclude<PersonStatus, 'unknown'>;
@@ -44,8 +44,8 @@ function Face({ person }: Readonly<{ person: PersonOnKiosk }>) {
 /**
  * The Spotify page. Everyone signed in on this kiosk as a row of faces, each with a dot for whether their login works
  * (asked of Spotify when the page opens) and a mark on the one playing; then the chosen face's login, phone and
- * removal; then Add, which adds a person in a wizard of the setup's chapters (AddPersonWizard), or the first sign-in
- * when nobody is signed in.
+ * removal; then Add. Adding someone, signing someone in again and pairing a phone all run in the wizard of the setup's
+ * chapters (PersonWizard), as does the first sign-in when nobody is signed in.
  */
 export default function SpotifySettings({
   signInError,
@@ -55,9 +55,8 @@ export default function SpotifySettings({
   onReload: () => void;
 }>) {
   const t = useT();
-  // Who is signing in on a phone: '' for someone new, a person's Spotify ID to sign them in again, null for nobody.
-  const [signingInAs, setSigningInAs] = useState<string | null>(null);
-  const [isAdding, setIsAdding] = useState(false);
+  // What the wizard is open for, if it is.
+  const [task, setTask] = useState<PersonTask | null>(null);
   const [people, setPeople] = useState(peopleOnKiosk);
   const [statuses, setStatuses] = useState<Record<string, PersonStatus>>({});
   const [chosenId, setChosenId] = useState<string | undefined>();
@@ -123,7 +122,7 @@ export default function SpotifySettings({
               <button
                 type="button"
                 disabled={people.length >= PEOPLE_LIMIT}
-                onClick={() => setIsAdding(true)}
+                onClick={() => setTask({ kind: 'add' })}
                 className="person-face"
                 aria-label={t('spotify.add_person')}
               >
@@ -140,7 +139,7 @@ export default function SpotifySettings({
             key={chosen.spotifyId}
             person={chosen}
             status={statusOf(chosen)}
-            onSignIn={() => setSigningInAs(chosen.spotifyId)}
+            onSignIn={() => setTask({ kind: 'sign-in', person: chosen })}
             onPhoneChange={() => setPeople(peopleOnKiosk())}
             onRemove={() => {
               const outcome = removePerson(chosen.spotifyId);
@@ -154,7 +153,7 @@ export default function SpotifySettings({
       ) : (
         <button
           type="button"
-          onClick={() => setSigningInAs('')}
+          onClick={() => setTask({ kind: 'add' })}
           className="spotify-sign-in settings-wide-button font-extrabold rounded-xl flex items-center justify-center gap-2 active:scale-98 transition-all"
         >
           <SpotifyIcon className="w-5 h-5" />
@@ -162,10 +161,7 @@ export default function SpotifySettings({
         </button>
       )}
 
-      {isAdding && <AddPersonWizard onClose={() => setIsAdding(false)} onAdded={onReload} />}
-      {signingInAs !== null && (
-        <SpotifySignInDialog as={signingInAs} onSignedIn={onReload} onClose={() => setSigningInAs(null)} />
-      )}
+      {task && <PersonWizard task={task} onClose={() => setTask(null)} onDone={onReload} />}
     </div>
   );
 }
@@ -205,15 +201,7 @@ function PersonDetail({
           {t('spotify.sign_in')}
         </button>
       )}
-      {isKiosk() && (
-        <PhonePicker
-          spotifyId={person.spotifyId}
-          name={name}
-          imageUrl={person.imageUrl}
-          phoneAddress={person.phoneAddress}
-          onChange={onPhoneChange}
-        />
-      )}
+      {isKiosk() && <PhonePicker person={person} name={name} onChange={onPhoneChange} />}
       <ConfirmButton
         label={t('spotify.remove')}
         confirmLabel={t('spotify.remove_confirm')}

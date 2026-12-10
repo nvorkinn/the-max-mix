@@ -11,8 +11,6 @@ import { recordOf } from './parse';
 const PEOPLE_KEY = 'maxmix.people';
 // The single login kept before there were people; moved into the people list the first time it is read.
 const LEGACY_AUTH_KEY = 'maxmix.auth';
-// Who just signed in without a phone linked, until the app has offered to pair one (takePhoneToPair).
-const PAIR_PHONE_KEY = 'maxmix.pairPhoneFor';
 // Each person's remembered speakers (knownDevices.ts), dropped with the person.
 const KNOWN_SPEAKERS_KEY = 'maxmix.knownSpeakers';
 /** What the kiosk asks Spotify for when someone signs in. */
@@ -336,33 +334,12 @@ export async function finishSignIn(reply: PhoneReply, verifier: string, as = '')
       { ...profile, refreshToken: tokens.refreshToken, phoneAddress: known?.phoneAddress ?? '' },
       Boolean(as)
     );
-    if (!known?.phoneAddress && profile.spotifyId) {
-      try {
-        sessionStorage.setItem(PAIR_PHONE_KEY, profile.spotifyId);
-      } catch {
-        // Storage is unavailable; they can still pair from Settings.
-      }
-    }
     const access = { token: tokens.accessToken, expiresAt: Date.now() + tokens.expiresInMs - EXPIRY_MARGIN_MS };
     if (active) cachedAccess = { ...access, clientId };
     else otherAccess.set(profile.spotifyId, access);
     return { ok: true as const };
   } catch (cause) {
     return failure(cause instanceof Error ? cause.message : 'Spotify sign-in failed.');
-  }
-}
-
-/**
- * The Spotify ID of someone who has just signed in (or been added) with no phone linked, once: the app then offers to
- * pair their phone. Null when there is nobody to offer it to.
- */
-export function takePhoneToPair(): string | null {
-  try {
-    const spotifyId = sessionStorage.getItem(PAIR_PHONE_KEY);
-    sessionStorage.removeItem(PAIR_PHONE_KEY);
-    return spotifyId || null;
-  } catch {
-    return null;
   }
 }
 

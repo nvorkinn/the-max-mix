@@ -81,7 +81,7 @@ export const AREAS: Area[] = [
     sources: [
       /^web\/src\/components\/SettingsPanel/,
       /^web\/src\/components\/settings\//,
-      /^web\/src\/components\/(KioskSystem|ConfirmButton|PhonePicker|PairPhoneSheet|PhonePairingView)/,
+      /^web\/src\/components\/(KioskSystem|ConfirmButton|PhonePicker|PhonePairingView)/,
       /^web\/src\/hooks\/usePhonePairing/,
       /^web\/src\/hooks\/(useSavedPhones|useAutoSwitch)/,
       /^web\/src\/utils\/(themeColour|clockFormat|phoneLinks)/,

@@ -12,7 +12,7 @@ test.describe('Setup and signing in', { tag: '@setup' }, () => {
     );
   });
 
-  test('Connect shows a code for a phone, and the kiosk signs in with its own verifier once the phone is back', async ({
+  test("Connect opens the setup's wizard with a code for a phone, and the kiosk signs in with its own verifier once the phone is back", async ({
     page
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -28,8 +28,9 @@ test.describe('Setup and signing in', { tag: '@setup' }, () => {
     await openSpotifyTab(page);
     await page.getByRole('button', { name: 'Connect Spotify' }).click();
 
-    // Nothing of Spotify's own sign-in on the kiosk: a code for the phone, of the settings site's sign-in page.
-    const dialog = page.getByRole('dialog', { name: 'Sign in to Spotify' });
+    // Nothing of Spotify's own sign-in on the kiosk: the setup's wizard, with a code for the phone, of the settings
+    // site's sign-in page.
+    const dialog = page.getByRole('dialog', { name: 'Add person' });
     await expect(dialog.getByRole('img', { name: 'Sign in to Spotify' })).toBeVisible();
     expect(page.url()).not.toContain('accounts.spotify.com');
     await expect.poll(() => spotifySignIns.started.length).toBe(1);
@@ -38,7 +39,8 @@ test.describe('Setup and signing in', { tag: '@setup' }, () => {
     expect(asked).not.toHaveProperty('code_verifier');
 
     spotifySignIns.phoneComesBack({ code: 'the-code' });
-    // The app reloads once it has signed in. A read that lands in the reload is thrown out, and the next one answers.
+    // The kiosk has signed them in, and the wizard goes on. A read that lands in a reload is thrown out, and the next
+    // one answers.
     await expect
       .poll(async () => {
         try {
