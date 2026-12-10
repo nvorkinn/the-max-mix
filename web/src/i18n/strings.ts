@@ -434,7 +434,7 @@ export const STRINGS = {
   },
   'add.complete': { en: '{name} is added', nb: '{name} er lagt til' },
   'add.signed_in': { en: '{name} is signed in', nb: '{name} er logget inn' },
-  'add.paired': { en: '{name}’s phone is paired', nb: 'Telefonen til {name} er koblet sammen' },
+  'add.paired': { en: '{name}’s phone is paired', nb: '{name}s telefon er tilkoblet' },
 
   // Settings › Lyrics.
   'lyrics.sample_1': { en: 'Under the kitchen light', nb: 'Under lyset på kjøkkenet' },

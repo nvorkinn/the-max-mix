@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpotifySignIn } from 'countdown-api';
 import { serverClient } from '../countdown/config';
 import { forgetSetupVerifier, setupVerifier } from '../countdown/registration';
-import { phoneSignInReply } from '../countdown/spotifySignIn';
+import { phoneSignInReply, startPhoneSignIn } from '../countdown/spotifySignIn';
 import { finishSignIn } from '../spotify/auth';
-import { PHONE_SIGN_IN_POLL_MS, useSetupSignIn } from './usePhoneSignIn';
+import { PHONE_SIGN_IN_POLL_MS, usePhoneSignIn, useSetupSignIn } from './usePhoneSignIn';
 
 vi.mock('../countdown/config', () => ({ serverClient: vi.fn() }));
 vi.mock('../countdown/registration', () => ({ forgetSetupVerifier: vi.fn(), setupVerifier: vi.fn() }));
@@ -145,5 +145,108 @@ describe('useSetupSignIn', () => {
     });
     expect(onSignedIn).not.toHaveBeenCalled();
     expect(forgetSetupVerifier).not.toHaveBeenCalled();
+  });
+});
+
+describe('usePhoneSignIn', () => {
+  const signInNumber = (n: number) => ({
+    id: `id-${n}`,
+    pageUrl: `https://countdown.build/spotify/sign-in?id=id-${n}`,
+    redirectUri: REDIRECT,
+    verifier: `verifier-${n}`,
+    expiresAt: Date.now() + 600_000
+  });
+
+  beforeEach(() => {
+    let started = 0;
+    vi.mocked(startPhoneSignIn).mockImplementation(() => Promise.resolve(signInNumber(++started)));
+  });
+
+  it('shows a code for a phone, and finishes the sign-in with the kiosk’s verifier once the phone is back', async () => {
+    const onSignedIn = vi.fn();
+    const { result } = renderHook(() => usePhoneSignIn(onSignedIn, 'friend'));
+    await waitFor(() => {
+      expect(result.current.code).toEqual({ pageUrl: 'https://countdown.build/spotify/sign-in?id=id-1' });
+    });
+    await advance(PHONE_SIGN_IN_POLL_MS);
+    expect(phoneSignInReply).toHaveBeenCalledWith(
+      CLIENT,
+      expect.objectContaining({ id: 'id-1' }),
+      expect.any(AbortSignal)
+    );
+    expect(onSignedIn).not.toHaveBeenCalled();
+
+    vi.mocked(phoneSignInReply).mockResolvedValue(REPLY);
+    await advance(PHONE_SIGN_IN_POLL_MS);
+    await waitFor(() => {
+      expect(onSignedIn).toHaveBeenCalledOnce();
+    });
+    expect(finishSignIn).toHaveBeenCalledExactlyOnceWith(REPLY, 'verifier-1', 'friend');
+  });
+
+  it('says why a sign-in didn’t work, and shows a new code', async () => {
+    vi.mocked(finishSignIn).mockResolvedValue({ ok: false, error: 'Spotify sign-in was declined.' });
+    const onSignedIn = vi.fn();
+    const { result } = renderHook(() => usePhoneSignIn(onSignedIn));
+    await waitFor(() => {
+      expect(startPhoneSignIn).toHaveBeenCalledTimes(1);
+    });
+    vi.mocked(phoneSignInReply).mockResolvedValueOnce({
+      error: 'access_denied',
+      code: undefined,
+      redirectUri: REDIRECT
+    });
+    await advance(PHONE_SIGN_IN_POLL_MS);
+    await waitFor(() => {
+      expect(result.current.error).toBe('Spotify sign-in was declined.');
+    });
+    expect(startPhoneSignIn).toHaveBeenCalledTimes(2);
+    expect(result.current.code).toEqual({ pageUrl: 'https://countdown.build/spotify/sign-in?id=id-2' });
+    expect(onSignedIn).not.toHaveBeenCalled();
+  });
+
+  it('starts a new sign-in when the server no longer has the one shown, or it has lapsed', async () => {
+    renderHook(() => usePhoneSignIn(vi.fn()));
+    await waitFor(() => {
+      expect(startPhoneSignIn).toHaveBeenCalledTimes(1);
+    });
+    vi.mocked(phoneSignInReply).mockResolvedValueOnce('gone');
+    await advance(PHONE_SIGN_IN_POLL_MS);
+    await advance(PHONE_SIGN_IN_POLL_MS);
+    expect(startPhoneSignIn).toHaveBeenCalledTimes(2);
+    await advance(600_000);
+    expect(vi.mocked(startPhoneSignIn).mock.calls.length).toBeGreaterThan(2);
+  });
+
+  it('keeps asking while the server cannot be asked, or cannot make a sign-in', async () => {
+    vi.mocked(startPhoneSignIn).mockResolvedValueOnce(null);
+    const { result } = renderHook(() => usePhoneSignIn(vi.fn()));
+    await waitFor(() => {
+      expect(startPhoneSignIn).toHaveBeenCalledTimes(1);
+    });
+    expect(result.current.code).toBe('starting');
+    await advance(PHONE_SIGN_IN_POLL_MS);
+    expect(startPhoneSignIn).toHaveBeenCalledTimes(2);
+    vi.mocked(phoneSignInReply).mockResolvedValueOnce(null);
+    await advance(PHONE_SIGN_IN_POLL_MS);
+    await advance(PHONE_SIGN_IN_POLL_MS);
+    expect(vi.mocked(phoneSignInReply).mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('is unavailable while the kiosk isn’t registered with countdown-server', () => {
+    vi.mocked(serverClient).mockReturnValue(null);
+    const { result } = renderHook(() => usePhoneSignIn(vi.fn()));
+    expect(result.current.code).toBe('unavailable');
+    expect(startPhoneSignIn).not.toHaveBeenCalled();
+  });
+
+  it('stops asking once it is gone', async () => {
+    const { unmount } = renderHook(() => usePhoneSignIn(vi.fn()));
+    await waitFor(() => {
+      expect(startPhoneSignIn).toHaveBeenCalledTimes(1);
+    });
+    unmount();
+    await advance(PHONE_SIGN_IN_POLL_MS * 3);
+    expect(phoneSignInReply).not.toHaveBeenCalled();
   });
 });
