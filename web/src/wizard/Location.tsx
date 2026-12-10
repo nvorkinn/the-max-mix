@@ -1,10 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SyntheticEvent } from 'react';
+import type { DepartureStop, NearbyStopResult, SetupPostcodeAnswer, SetupSaved } from 'countdown-api';
 import type { StringId } from '../i18n/strings';
 import { useT } from '../i18n/translate';
 import { findPostcode, locationInUs, postcodesNear, saveLocation, skipLocation } from './api';
-import type { BusStop, Found, Problem, Saved, Station, StopsNear } from './api';
+import type { Found, Problem } from './api';
 import { Tick } from './parts';
+import {
+  busRoutes,
+  distanceText,
+  hasBullets,
+  hasLaMetro,
+  isPlain,
+  isZipCode,
+  isZipCodes,
+  lineChips,
+  offered,
+  stationName,
+  stopsKind
+} from './stops';
 
 /** Long enough for a phone indoors to find itself by Wi-Fi, short enough that waiting never feels stuck. */
 export const LOCATE_TIMEOUT_MS = 15_000;
@@ -16,8 +30,8 @@ type Page =
   | { name: 'start' }
   | { name: 'postcodes'; best: string; others: string[] }
   | { name: 'type'; typed: string; note?: StringId; error?: StringId }
-  | { name: 'stops'; stops: StopsNear }
-  | { name: 'done'; saved: Saved };
+  | { name: 'stops'; stops: SetupPostcodeAnswer }
+  | { name: 'done'; saved: SetupSaved };
 
 const PROBLEMS: Record<Problem['problem'], StringId> = {
   not_a_postcode: 'wizard.not_a_postcode',
@@ -80,42 +94,43 @@ function TypePostcode({
   );
 }
 
-function StationCard({ stop }: Readonly<{ stop: Station }>) {
+/** A station as the server found it (stops.ts draws it): its name, its lines in their colours, and how far it is. */
+function StationCard({ stop }: Readonly<{ stop: NearbyStopResult }>) {
+  const chip = hasBullets(stop) ? 'chip is-bullet' : 'chip';
   return (
     <>
-      <span className="stop-name">{stop.name}</span>
+      <span className="stop-name">{stationName(stop)}</span>
       <span className="stop-lines">
-        {stop.lines.map(line => (
-          <span
-            key={line.name}
-            className={stop.bullets ? 'chip is-bullet' : 'chip'}
-            style={{ background: line.background, color: line.text }}
-          >
+        {lineChips(stop).map(line => (
+          <span key={line.name} className={chip} style={{ background: line.background, color: line.text }}>
             {line.name}
           </span>
         ))}
       </span>
-      <span className="stop-distance">{stop.distance}</span>
+      <span className="stop-distance">{distanceText(stop.distance)}</span>
     </>
   );
 }
 
-function BusStopCard({ stop }: Readonly<{ stop: BusStop }>) {
+/** A bus stop as the server found it: its letter and name, its first routes with the rest counted, and how far it is. */
+function BusStopCard({ stop }: Readonly<{ stop: NearbyStopResult }>) {
+  const plain = isPlain(stop);
+  const { routes, more } = busRoutes(stop);
   return (
     <>
       <span className="stop-name">
-        {stop.letter && <span className={stop.plain ? 'stop-letter is-plain' : 'stop-letter'}>{stop.letter}</span>}
+        {stop.letter && <span className={plain ? 'stop-letter is-plain' : 'stop-letter'}>{stop.letter}</span>}
         {stop.name}
       </span>
       <span className="stop-lines">
-        {stop.routes.map(route => (
-          <span key={route} className={stop.plain ? 'chip is-plain' : 'chip is-bus'}>
+        {routes.map(route => (
+          <span key={route} className={plain ? 'chip is-plain' : 'chip is-bus'}>
             {route}
           </span>
         ))}
-        {stop.more_routes > 0 && <span className="chip is-more">+{stop.more_routes}</span>}
+        {more > 0 && <span className="chip is-more">+{more}</span>}
       </span>
-      <span className="stop-distance">{stop.distance}</span>
+      <span className="stop-distance">{distanceText(stop.distance)}</span>
     </>
   );
 }
@@ -125,34 +140,36 @@ function Stops({
   stops,
   isBusy,
   onSave
-}: Readonly<{ stops: StopsNear; isBusy: boolean; onSave: (stopIds: string[]) => void }>) {
+}: Readonly<{ stops: SetupPostcodeAnswer; isBusy: boolean; onSave: (ticked: DepartureStop[]) => void }>) {
   const t = useT();
-  const [ticked, setTicked] = useState<readonly string[]>([]);
-  const tick = (id: string, isTicked: boolean) =>
-    setTicked(current => (isTicked ? [...current, id] : current.filter(other => other !== id)));
+  // The ticked results, in the order they were ticked: a save sends each one's `value`.
+  const [ticked, setTicked] = useState<readonly NearbyStopResult[]>([]);
+  const tick = (stop: NearbyStopResult, isTicked: boolean) =>
+    setTicked(current => (isTicked ? [...current, stop] : current.filter(other => other.id !== stop.id)));
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
-    onSave([...ticked]);
+    onSave(ticked.map(stop => stop.value));
   };
-  const card = (id: string, content: React.ReactNode) => (
-    <label key={id} className="stop">
-      <input type="checkbox" checked={ticked.includes(id)} onChange={event => tick(id, event.target.checked)} />
+  const card = (stop: NearbyStopResult, content: React.ReactNode) => (
+    <label key={stop.id} className="stop">
+      <input
+        type="checkbox"
+        checked={ticked.some(other => other.id === stop.id)}
+        onChange={event => tick(stop, event.target.checked)}
+      />
       {content}
     </label>
   );
-  let kind = 'bus';
-  if (stops.subway) kind = 'subway';
-  else if (stops.lametro) kind = 'metro';
   return (
     <>
-      <h2 className="lead">{t('wizard.stops_lead', { kind })}</h2>
+      <h2 className="lead">{t('wizard.stops_lead', { kind: stopsKind(stops) })}</h2>
       <p className="note">{t('wizard.stops_note')}</p>
       <form className="stops" onSubmit={submit}>
         {stops.stations.length > 0 && <h3 className="stops-title">{t('wizard.stations')}</h3>}
-        {stops.stations.map(stop => card(stop.id, <StationCard stop={stop} />))}
+        {stops.stations.map(stop => card(stop, <StationCard stop={stop} />))}
         {stops.bus_stops.length > 0 && <h3 className="stops-title">{t('wizard.bus_stops')}</h3>}
-        {stops.bus_stops.map(stop => card(stop.id, <BusStopCard stop={stop} />))}
-        {stops.lametro && <p className="note credit">{t('wizard.lametro_credit')}</p>}
+        {stops.bus_stops.map(stop => card(stop, <BusStopCard stop={stop} />))}
+        {hasLaMetro(stops) && <p className="note credit">{t('wizard.lametro_credit')}</p>}
         <button type="submit" className="button" disabled={isBusy}>
           {t('common.continue')}
         </button>
@@ -191,12 +208,16 @@ export default function Location({
   const [isUs, setIsUs] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  // What the server said of where the touchscreen seems to be, for when nothing found since says otherwise.
+  const seemsInUsRef = useRef(false);
   const code = codeOf(isUs);
 
   useEffect(() => {
     let isCurrent = true;
     void locationInUs(deviceId).then(answer => {
-      if (isCurrent && answer) setIsUs(true);
+      if (!isCurrent || !answer) return;
+      seemsInUsRef.current = true;
+      setIsUs(true);
     });
     return () => {
       isCurrent = false;
@@ -216,14 +237,14 @@ export default function Location({
     if (problem.us !== undefined) setIsUs(problem.us);
     setPage({ name: 'type', typed, error: PROBLEMS[problem.problem] });
   };
-  const saved = (answer: Saved) => {
+  const saved = (answer: SetupSaved) => {
     setPage({ name: 'done', saved: answer });
     onSaved();
   };
   const take = (typed: string, answer: Found) => {
     switch (answer.kind) {
       case 'stops': {
-        setIsUs(answer.stops.us);
+        setIsUs(isZipCode(answer.stops));
         setPage({ name: 'stops', stops: answer.stops });
         break;
       }
@@ -244,8 +265,8 @@ export default function Location({
   const use = async (typed: string) => {
     take(typed, await busy(() => findPostcode(deviceId, typed.trim())));
   };
-  const save = async (stops: StopsNear, stopIds: string[]) => {
-    take(stops.place.postcode, await busy(() => saveLocation(deviceId, stops.place, stopIds)));
+  const save = async ({ postcode }: SetupPostcodeAnswer, ticked: DepartureStop[]) => {
+    take(postcode.postcode, await busy(() => saveLocation(deviceId, postcode, ticked)));
   };
   const skip = async () => {
     if (await busy(() => skipLocation(deviceId))) onSkipped();
@@ -259,14 +280,11 @@ export default function Location({
     setIsLocating(false);
     switch (answer.kind) {
       case 'postcodes': {
-        const [best, ...others] = answer.postcodes;
-        setIsUs(answer.us);
+        const offer = offered(answer.postcodes);
+        // With none found, they say nothing of the country: it is where the touchscreen seems to be.
+        setIsUs(isZipCodes(answer.postcodes) ?? seemsInUsRef.current);
         // With no postcode near it (outside the UK, say), or the lookup down, the owner types theirs.
-        setPage(
-          best === undefined
-            ? { name: 'type', typed: '', note: 'wizard.none_near' }
-            : { name: 'postcodes', best, others }
-        );
+        setPage(offer ? { name: 'postcodes', ...offer } : { name: 'type', typed: '', note: 'wizard.none_near' });
         break;
       }
       case 'no_position': {
@@ -390,7 +408,7 @@ export default function Location({
       );
     }
     case 'stops': {
-      return <Stops stops={page.stops} isBusy={isBusy} onSave={stopIds => void save(page.stops, stopIds)} />;
+      return <Stops stops={page.stops} isBusy={isBusy} onSave={ticked => void save(page.stops, ticked)} />;
     }
     case 'done': {
       return (

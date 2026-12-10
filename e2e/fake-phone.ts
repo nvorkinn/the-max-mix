@@ -2,23 +2,33 @@
 // beside the kiosk's. The site's setup address sends the phone to the wizard of the kiosk's release (the built
 // web/dist-wizard, served from /wizard/<tag>/ as countdown-server unpacks a release's wizard-<tag>.tar.gz), and the
 // routes the wizard asks (web/src/wizard/api.ts) are answered from the same setup the kiosk reads (fake-countdown.ts's
-// fakeSetup), so the two stay in step as with the real server.
+// fakeSetup), so the two stay in step as with the real server, in the contract's shapes (fake-wizard.ts).
 import type { Page, Route } from '@playwright/test';
 import type { fakeSetup } from './fake-countdown.ts';
-import { LONDON_STOPS, POSTCODES_NEAR, savedLocation, WIZARD_DEVICE } from './fake-wizard.ts';
+import {
+  LOCATED,
+  LONDON_STOPS,
+  POSTCODES_NEAR,
+  REFUSALS,
+  savedLocation,
+  WIZARD_DEVICE,
+  WIZARD_PATH
+} from './fake-wizard.ts';
 
 export const SETTINGS_SITE = 'https://app.countdown.build';
-/** The release whose wizard the site serves the phone, as if the kiosk's QR code had named it. */
-const WIZARD_TAG = 'v2.54.0-beta';
+/** The folder the site serves the wizard from: its release's, as if the kiosk's QR code had named it. */
+const WIZARD_FOLDER = new URL(WIZARD_PATH, SETTINGS_SITE).pathname;
 /** Where the phone ends up: the wizard, for the kiosk. */
-export const WIZARD_ADDRESS = `${SETTINGS_SITE}/wizard/${WIZARD_TAG}/?device=${WIZARD_DEVICE}`;
+export const WIZARD_ADDRESS = `${SETTINGS_SITE}${WIZARD_PATH}`;
 /** The phone's half of the setup wizard, as `npm run build` leaves it (web/vite.wizard.config.ts). */
 const WIZARD_FILES = new URL('../web/dist-wizard/', import.meta.url).pathname;
 const SETUP_ADDRESS = `/device/${WIZARD_DEVICE}/setup`;
 
 type Setup = Awaited<ReturnType<typeof fakeSetup>>;
 
-const NOT_AT_STEP = { status: 409, json: { error: 'not_at_step' } };
+/** One of the contract's refusals, as a route answers it. */
+const refusal = (error: keyof typeof REFUSALS) => ({ status: REFUSALS[error].status, json: REFUSALS[error].body });
+const NOT_AT_STEP = refusal('not_at_step');
 
 // A page that sends the phone on, as the server's own wait page does once the wizard is there. Not a redirect: the
 // browser would follow one past the page's routes, to the real site.
@@ -35,11 +45,12 @@ function answerLocation(setup: Setup, path: string, body: Record<string, unknown
     return { status: 204 };
   }
   if (setup.step() !== 'location') return NOT_AT_STEP;
-  if (path === '') return { json: { us: false } };
+  if (path === '') return { json: LOCATED };
   if (path === '/near') return { json: POSTCODES_NEAR };
   if (path === '/postcode') return { json: LONDON_STOPS };
   if (path !== '/save') return { status: 404 };
-  const stops = (body['stop_ids'] ?? []) as string[];
+  // A SetupSaveRequest: the stops ticked, each its result's `value`.
+  const stops = (body['stops'] ?? []) as object[];
   setup.phone.savesLocation({ notice_board: { postcode: body['postcode'], country: 'GB', address: null } });
   return { json: savedLocation(stops.length) };
 }
@@ -52,8 +63,8 @@ function answerWizard(setup: Setup, path: string, body: Record<string, unknown>)
     return { json: { url: id === null ? null : `/spotify/sign-in?id=${id}` } };
   }
   if (path === '/soloist-key') {
-    if (!body['api_key']) return { status: 422, json: { error: 'invalid' } };
-    return setup.phone.savesKey() ? { status: 204 } : { status: 409, json: { error: 'spent' } };
+    if (!body['api_key']) return refusal('invalid');
+    return setup.phone.savesKey() ? { status: 204 } : refusal('spent');
   }
   return path.startsWith('/location') ? answerLocation(setup, path.replace('/location', ''), body) : { status: 404 };
 }
@@ -68,11 +79,9 @@ export async function openPhoneWizard(phone: Page, setup: Setup): Promise<string
   // Anything else of the settings site's: not there.
   await phone.route(`${SETTINGS_SITE}/**`, route => route.fulfill({ status: 404 }));
   // The setup's one address sends the phone to the wizard of the kiosk's release.
-  await phone.route(`${SETTINGS_SITE}${SETUP_ADDRESS}`, route =>
-    sendOn(route, `/wizard/${WIZARD_TAG}/?device=${WIZARD_DEVICE}`)
-  );
-  await phone.route(`${SETTINGS_SITE}/wizard/${WIZARD_TAG}/**`, route => {
-    const file = new URL(route.request().url()).pathname.replace(`/wizard/${WIZARD_TAG}/`, '');
+  await phone.route(`${SETTINGS_SITE}${SETUP_ADDRESS}`, route => sendOn(route, WIZARD_PATH));
+  await phone.route(`${SETTINGS_SITE}${WIZARD_FOLDER}**`, route => {
+    const file = new URL(route.request().url()).pathname.replace(WIZARD_FOLDER, '');
     return route.fulfill({ path: `${WIZARD_FILES}${file || 'index.html'}` });
   });
   await phone.route(`${SETTINGS_SITE}/api/devices/setup?*`, route => route.fulfill({ json: setup.status() }));

@@ -1,139 +1,84 @@
-// cspell:ignore GZZLUEAC GZZLUKNG
-// What countdown-server answers the phone's half of the setup wizard (web/src/wizard/api.ts) at the location step, for
-// the browser tests (fake-countdown.ts's fakeSetup) and the wizard's visual tests: the postcodes near a phone in
-// Walworth, and the stops near a London postcode, a New York ZIP code and a Los Angeles one.
+// What countdown-server answers the phone's half of the setup wizard (web/src/wizard/api.ts), for the browser tests
+// (fake-phone.ts) and the wizard's unit and visual tests: the contract's own examples of those routes (countdown-api's
+// fixtures setup_wizard.json and locate.json), so the fakes answer in the shapes the server does. The postcodes near a
+// phone in Walworth, and the stops near a London postcode, a New York ZIP code and a Los Angeles one.
+import locateJson from '../vendor/countdown-api/src/countdown_api/fixtures/locate.json' with { type: 'json' };
+import wizardJson from '../vendor/countdown-api/src/countdown_api/fixtures/setup_wizard.json' with { type: 'json' };
+import type {
+  NearbyPostcode,
+  NearPostcodesRequest,
+  SetupError,
+  SetupLocated,
+  SetupPostcodeAnswer,
+  SetupSaved,
+  SetupSaveRequest,
+  SetupSpotifyTarget,
+  SetupWizardStatus
+} from '../vendor/countdown-api/src/countdown_api/store.d.ts';
+
+/** A refusal, with the status it comes with. */
+interface Refusal {
+  status: number;
+  body: SetupError;
+}
+
+// The examples are JSON, whose words (a stop's `source`, a postcode's `country`) TypeScript reads as any text.
+const wizard = wizardJson as unknown as {
+  device_id: string;
+  wizard_ready: SetupWizardStatus & { url: string };
+  spotify_target: SetupSpotifyTarget;
+  spotify_waiting: SetupSpotifyTarget;
+  located: SetupLocated;
+  london_stops: SetupPostcodeAnswer;
+  new_york_stops: SetupPostcodeAnswer;
+  los_angeles_stops: SetupPostcodeAnswer;
+  saved_at_once: SetupPostcodeAnswer & { saved: SetupSaved };
+  save_request: SetupSaveRequest;
+  saved: SetupSaved;
+  errors: Record<SetupError['error'], Refusal>;
+};
+const locate = locateJson as unknown as {
+  near_postcodes_request: Required<NearPostcodesRequest>;
+  near_postcodes: NearbyPostcode[];
+};
 
 /** The touchscreen the wizard is opened for. */
-export const WIZARD_DEVICE = '0a1b2c3d4e5f';
+export const WIZARD_DEVICE = wizard.device_id;
+
+/** The wizard's address on the settings site for it, as GET …/setup/wizard answers once its bundle is there. */
+export const WIZARD_PATH = wizard.wizard_ready.url;
+
+/** POST …/spotify: somewhere to go, and nowhere yet. */
+export const SPOTIFY_TARGET = wizard.spotify_target;
+export const SPOTIFY_WAITING = wizard.spotify_waiting;
 
 /** Where the phone is: Walworth, London. */
-export const WALWORTH = { latitude: 51.4847, longitude: -0.0919, accuracy: 35 };
+export const WALWORTH = locate.near_postcodes_request;
 
-/** POST …/location/near there: the best guess first, the rest in order. */
-export const POSTCODES_NEAR = {
-  us: false,
-  postcodes: ['SE17 2PU', 'SE17 1JE', 'SE17 2NA', 'SE17 2PT', 'SE17 2PX', 'SE17 2QA', 'SE17 3AB']
-};
+/** GET …/location for a touchscreen there. */
+export const LOCATED = wizard.located;
 
-/** POST …/location/postcode for SE17 2PU: Tube stations in TfL's colours, and London's bus stops with their letters. */
-export const LONDON_STOPS = {
-  saved: null,
-  us: false,
-  place: { postcode: 'SE17 2PU', latitude: 51.4847, longitude: -0.0919 },
-  subway: false,
-  lametro: false,
-  stations: [
-    {
-      id: '940GZZLUEAC',
-      name: 'Elephant & Castle',
-      distance: '650 m',
-      bullets: false,
-      lines: [
-        { name: 'Bakerloo', background: '#a45a2a', text: '#fff' },
-        { name: 'Northern', background: '#111', text: '#fff' }
-      ]
-    },
-    {
-      id: '940GZZLUKNG',
-      name: 'Kennington',
-      distance: '1.1 km',
-      bullets: false,
-      lines: [{ name: 'Northern', background: '#111', text: '#fff' }]
-    }
-  ],
-  bus_stops: [
-    {
-      id: '490013767E',
-      name: 'East Street',
-      letter: 'E',
-      plain: false,
-      distance: '140 m',
-      routes: ['12', '35', '40', '45', '68'],
-      more_routes: 4
-    },
-    {
-      id: '490008296W',
-      name: 'Larcom Street',
-      letter: 'W',
-      plain: false,
-      distance: '210 m',
-      routes: ['136', '343'],
-      more_routes: 0
-    }
-  ]
-};
+/** POST …/location/near there: the nearest first, which the wizard offers as its best guess. */
+export const POSTCODES_NEAR = locate.near_postcodes;
 
-/** For 10036: New York's subway, its lines as bullets in the MTA's colours, and no bus stop. */
-export const NEW_YORK_STOPS = {
-  saved: null,
-  us: true,
-  place: { postcode: '10036', latitude: 40.7573, longitude: -73.986 },
-  subway: true,
-  lametro: false,
-  stations: [
-    {
-      id: 'mta:127',
-      name: 'Times Sq-42 St',
-      distance: '120 m',
-      bullets: true,
-      lines: [
-        { name: '1', background: '#ee352e', text: '#fff' },
-        { name: '2', background: '#ee352e', text: '#fff' },
-        { name: '3', background: '#ee352e', text: '#fff' },
-        { name: '7', background: '#b933ad', text: '#fff' },
-        { name: 'N', background: '#fccc0a', text: '#000' },
-        { name: 'Q', background: '#fccc0a', text: '#000' }
-      ]
-    },
-    {
-      id: 'mta:D15',
-      name: '47-50 Sts-Rockefeller Ctr',
-      distance: '480 m',
-      bullets: true,
-      lines: [
-        { name: 'B', background: '#ff6319', text: '#fff' },
-        { name: 'D', background: '#ff6319', text: '#fff' }
-      ]
-    }
-  ],
-  bus_stops: []
-};
+/** POST …/location/postcode for SE17 2PU: Tube stations, and London's bus stops with their letters. */
+export const LONDON_STOPS = wizard.london_stops;
 
-/** For 90017: LA Metro's rail lines as letters in circles, and its bus lines plain, with the way the buses go. */
-export const LOS_ANGELES_STOPS = {
-  saved: null,
-  us: true,
-  place: { postcode: '90017', latitude: 34.0487, longitude: -118.2588 },
-  subway: false,
-  lametro: true,
-  stations: [
-    {
-      id: 'lametro:80122',
-      name: '7th Street / Metro Center',
-      distance: '90 m',
-      bullets: true,
-      lines: [
-        { name: 'A', background: '#0072bc', text: '#fff' },
-        { name: 'B', background: '#eb131b', text: '#fff' },
-        { name: 'D', background: '#a05da5', text: '#fff' },
-        { name: 'E', background: '#fdb913', text: '#000' }
-      ]
-    }
-  ],
-  bus_stops: [
-    {
-      id: 'lametro:5377',
-      name: '7th / Flower',
-      letter: 'SB',
-      plain: true,
-      distance: '110 m',
-      routes: ['20', '51', '60', '720'],
-      more_routes: 0
-    }
-  ]
-};
+/** For 10036: New York's subway, and no bus stop. */
+export const NEW_YORK_STOPS = wizard.new_york_stops;
+
+/** For 90017: LA Metro's rail lines, and a bus stop of its, with the way the buses go for a letter. */
+export const LOS_ANGELES_STOPS = wizard.los_angeles_stops;
+
+/** For a Norwegian postcode with no stop near, which is saved there and then. */
+export const SAVED_AT_ONCE = wizard.saved_at_once;
+
+/** What POST …/location/save takes for the London postcode with two of its stops ticked, and what it answers. */
+export const SAVE_REQUEST = wizard.save_request;
+export const SAVED = wizard.saved;
 
 /** POST …/location/save's answer for the London postcode with `stopCount` stops ticked. */
-export const savedLocation = (stopCount: number) => ({
-  saved: { postcode: 'SE17 2PU', place: 'London', stop_count: stopCount }
-});
+export const savedLocation = (stopCount: number): SetupSaved => ({ ...wizard.saved, stop_count: stopCount });
+
+/** The refusals, each with the status it comes with. */
+export const REFUSALS = wizard.errors;

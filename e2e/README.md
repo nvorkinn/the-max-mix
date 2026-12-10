@@ -47,7 +47,8 @@ opens Settings on a section; `spotify-tab.ts` opens the app (which starts on the
 `clock.ts` moves a faked clock where a journey has to skip a wait. `fake-countdown.ts`'s `fakeSetup` is the setup
 both the kiosk and its owner's phone follow: `fake-phone.ts` serves a second page the phone's half of the wizard
 (`web/src/wizard/`, built into `web/dist-wizard` by `npm run build`) from the fake settings site, with the routes it
-asks answered from that setup and from `fake-wizard.ts`.
+asks answered from that setup and from `fake-wizard.ts`: countdown-api's own examples of those routes
+(`setup_wizard.json` and `locate.json`), which the wizard's unit and visual tests answer with too.
 
 ## Screenshots: the visual tests
 
