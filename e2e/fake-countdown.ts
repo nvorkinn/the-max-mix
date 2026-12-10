@@ -357,8 +357,8 @@ interface SetupReport {
  *
  * `rest.server` is the rest of the fake server (fakeCountdownServer), once the test has made it: its Soloist keys and key
  * codes are what the step is read from, and its Spotify sign-ins are where the phone's sign-in is made. `phone` is
- * what the owner does on their phone, each a page of countdown-server's there. `reports` is every report the kiosk
- * sent.
+ * what the owner does on their phone, on the settings site: fake-phone.ts has a page do them, through the phone's
+ * half of the wizard. `status` is what both are answered, and `reports` is every report the kiosk sent.
  */
 export async function fakeSetup(page: Page, rest: { server?: Awaited<ReturnType<typeof fakeCountdownServer>> }) {
   const server = () => rest.server;
@@ -396,30 +396,44 @@ export async function fakeSetup(page: Page, rest: { server?: Awaited<ReturnType<
       reported === null ? { status: 404, headers: cors } : { status: 200, headers: cors, json: status() }
     );
   });
+  /** Whether the phone is back from Spotify, with the kiosk still to take the code. */
+  let isBackFromSpotify = false;
   return {
     reports,
     step,
+    status,
     phone: {
       /** Scans the kiosk's code and signs in to Countdown: the kiosk is theirs. */
       pair: () => {
         isOwned = true;
       },
-      /** Is sent on to Spotify, with a sign-in the server makes from the challenge the kiosk reported. */
-      goesToSpotify: () => {
-        if (!reported?.spotify) throw new Error('The kiosk has reported no Spotify challenge to make a sign-in from.');
+      /**
+       * Asks for the Spotify sign-in to go to, which the server makes from the challenge the kiosk reported: its id, or
+       * null with nothing reported yet, or just back from Spotify while the kiosk catches up.
+       */
+      goesToSpotify: (): string | null => {
+        if (isBackFromSpotify || !reported?.spotify) return null;
         signIn = server()?.spotifySignIns.make();
+        return signIn?.id ?? null;
       },
       /** Comes back from Spotify with its code, or its error. */
       comesBackFromSpotify: (reply: { code: string } | { error: string }) => {
         server()?.spotifySignIns.phoneComesBack(reply);
+        isBackFromSpotify = true;
       },
-      /** Saves their Soloist key, on the page of the code the kiosk asked for. */
-      savesKey: (person: string) => {
-        server()?.soloistKeys.add(person);
+      /** Saves a Soloist key for the person the kiosk last asked a key code for; false when it has asked for none. */
+      savesKey: (): boolean => {
+        const person = server()?.soloistCodes.at(-1);
+        if (person !== undefined) server()?.soloistKeys.add(person);
+        return person !== undefined;
       },
       /** Picks a postcode and stops on the Location pages, which the server saves to the kiosk's config. */
       savesLocation: (sections: Record<string, unknown>) => {
         server()?.change(sections);
+        isLocationDone = true;
+      },
+      /** Leaves the location for later. */
+      skipsLocation: () => {
         isLocationDone = true;
       }
     }

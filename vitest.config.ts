@@ -1,9 +1,48 @@
 import path from 'node:path';
 import { playwright } from '@vitest/browser-playwright';
 import { configDefaults, defineConfig } from 'vitest/config';
+import type { ViteUserConfig } from 'vitest/config';
 
 // The visual tests: one component at a time in a real browser, compared with a screenshot (npm run test:visual).
 const VISUAL_TESTS = 'web/src/**/*.visual.test.tsx';
+
+// The phone's half of the setup wizard (web/src/wizard/), whose visual tests run on a page of their own: a phone's
+// size, with the wizard's stylesheet alone, as countdown-server serves it.
+const PHONE_VISUAL_TESTS = 'web/src/wizard/**/*.visual.test.tsx';
+
+type VisualBrowser = NonNullable<NonNullable<ViteUserConfig['test']>['browser']>;
+
+/** Chrome for the visual tests, with a page of `viewport`'s size. */
+const visualBrowser = (viewport: { width: number; height: number }): VisualBrowser => ({
+  enabled: true,
+  headless: true,
+  viewport,
+  provider: playwright({
+    // As the e2e tests (e2e/playwright.config.ts): CI uses the Chrome preinstalled on ubuntu-latest; locally
+    // Playwright's own Chromium is used, or the binary in E2E_BROWSER_PATH.
+    launchOptions: process.env['CI']
+      ? { channel: 'chrome' }
+      : { ...(process.env['E2E_BROWSER_PATH'] && { executablePath: process.env['E2E_BROWSER_PATH'] }) },
+    // The app honours reduced motion, so nothing is caught halfway through a transition.
+    contextOptions: { reducedMotion: 'reduce' }
+  }),
+  instances: [{ browser: 'chromium' }],
+  expect: {
+    toMatchScreenshot: {
+      // As much difference as the e2e screenshots allowed.
+      comparatorName: 'pixelmatch',
+      comparatorOptions: { allowedMismatchedPixelRatio: 0.002 },
+      // One reference per screenshot in __screenshots__ beside its test, not one per browser and OS: like the
+      // e2e baselines they are only compared in CI's Chrome. The actual and diff images of a failed comparison,
+      // and the new image of a missing reference, go to .vitest/attachments as <name>-actual.png, -diff.png
+      // and -reference.png, beside a failed test's screenshot of the page (in failure-screenshots).
+      resolveScreenshotPath: ({ root, testFileDirectory, screenshotDirectory, testFileName, arg, ext }) =>
+        path.join(root, testFileDirectory, screenshotDirectory, testFileName, `${arg}${ext}`),
+      resolveDiffPath: ({ root, attachmentsDir, testFileDirectory, testFileName, arg, ext }) =>
+        path.join(root, attachmentsDir, testFileDirectory, testFileName, `${arg}${ext}`)
+    }
+  }
+});
 
 export default defineConfig({
   test: {
@@ -11,7 +50,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['web/src/**/*.{ts,tsx}'],
-      exclude: ['web/src/**/*.test.{ts,tsx}', 'web/src/test/**', 'web/src/types.ts'],
+      exclude: ['web/src/**/*.test.{ts,tsx}', 'web/src/test/**', 'web/src/wizard/visualSetup.ts', 'web/src/types.ts'],
       reporter: ['text-summary', 'lcov', 'json-summary'],
       reportsDirectory: './coverage',
       thresholds: {
@@ -43,39 +82,23 @@ export default defineConfig({
         test: {
           name: 'visual',
           include: [VISUAL_TESTS],
+          exclude: [...configDefaults.exclude, PHONE_VISUAL_TESTS],
           setupFiles: ['./web/src/test/visualSetup.ts'],
           restoreMocks: true,
-          browser: {
-            enabled: true,
-            headless: true,
-            // The 10.1 inch kiosk screen.
-            viewport: { width: 1280, height: 800 },
-            provider: playwright({
-              // As the e2e tests (e2e/playwright.config.ts): CI uses the Chrome preinstalled on ubuntu-latest; locally
-              // Playwright's own Chromium is used, or the binary in E2E_BROWSER_PATH.
-              launchOptions: process.env['CI']
-                ? { channel: 'chrome' }
-                : { ...(process.env['E2E_BROWSER_PATH'] && { executablePath: process.env['E2E_BROWSER_PATH'] }) },
-              // The app honours reduced motion, so nothing is caught halfway through a transition.
-              contextOptions: { reducedMotion: 'reduce' }
-            }),
-            instances: [{ browser: 'chromium' }],
-            expect: {
-              toMatchScreenshot: {
-                // As much difference as the e2e screenshots allowed.
-                comparatorName: 'pixelmatch',
-                comparatorOptions: { allowedMismatchedPixelRatio: 0.002 },
-                // One reference per screenshot in __screenshots__ beside its test, not one per browser and OS: like the
-                // e2e baselines they are only compared in CI's Chrome. The actual and diff images of a failed comparison,
-                // and the new image of a missing reference, go to .vitest/attachments as <name>-actual.png, -diff.png
-                // and -reference.png, beside a failed test's screenshot of the page (in failure-screenshots).
-                resolveScreenshotPath: ({ root, testFileDirectory, screenshotDirectory, testFileName, arg, ext }) =>
-                  path.join(root, testFileDirectory, screenshotDirectory, testFileName, `${arg}${ext}`),
-                resolveDiffPath: ({ root, attachmentsDir, testFileDirectory, testFileName, arg, ext }) =>
-                  path.join(root, attachmentsDir, testFileDirectory, testFileName, `${arg}${ext}`)
-              }
-            }
-          }
+          // The 10.1 inch kiosk screen.
+          browser: visualBrowser({ width: 1280, height: 800 })
+        }
+      },
+      {
+        // The same Vite config, for its React plugin; the wizard's stylesheet is plain CSS.
+        extends: './web/vite.config.ts',
+        test: {
+          name: 'visual-phone',
+          include: [PHONE_VISUAL_TESTS],
+          setupFiles: ['./web/src/wizard/visualSetup.ts'],
+          restoreMocks: true,
+          // A phone: an iPhone 14's page.
+          browser: visualBrowser({ width: 390, height: 844 })
         }
       }
     ]

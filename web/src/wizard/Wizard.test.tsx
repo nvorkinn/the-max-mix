@@ -1,0 +1,225 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SetupStatus, SetupStep } from 'countdown-api';
+import { deferred } from '../test/deferred';
+import { locationInUs, readStatus, saveSoloistKey, skipLocation, spotifySignIn } from './api';
+import { closePage, goTo } from './browser';
+import { POLL_MS, QUIET_FAILURES } from './useSetupPolling';
+import Wizard, { CLOSE_WAIT_MS } from './Wizard';
+
+vi.mock('./api', () => ({
+  readStatus: vi.fn(),
+  spotifySignIn: vi.fn(),
+  saveSoloistKey: vi.fn(),
+  locationInUs: vi.fn(),
+  skipLocation: vi.fn(),
+  findPostcode: vi.fn(),
+  postcodesNear: vi.fn(),
+  saveLocation: vi.fn()
+}));
+vi.mock('./browser', () => ({ goTo: vi.fn(), closePage: vi.fn() }));
+
+const DEVICE = '0a1b2c3d4e5f';
+const OFFLINE = 'Waiting for the touchscreen. Check that it is switched on and online.';
+const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+/** What the server says next: the setup at `step`. */
+const serverAt = (step: SetupStep, more: Partial<SetupStatus> = {}) =>
+  vi.mocked(readStatus).mockResolvedValue({ step, ...more });
+
+/** The wizard, once the server has said the setup is at `step`. */
+async function openAt(step: SetupStep, more: Partial<SetupStatus> = {}) {
+  serverAt(step, more);
+  render(<Wizard deviceId={DEVICE} />);
+  await advance(0);
+}
+
+const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.mocked(spotifySignIn).mockResolvedValue(null);
+  vi.mocked(locationInUs).mockResolvedValue(false);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe('Wizard', () => {
+  it('waits until the server has said where the setup stands', () => {
+    const status = deferred<SetupStatus | null>();
+    vi.mocked(readStatus).mockReturnValue(status.promise);
+    render(<Wizard deviceId={DEVICE} />);
+    expect(heading()).toBe('Setting up');
+    expect(screen.getByRole('status')).toHaveTextContent('One moment…');
+    expect(document.title).toBe('Setting up');
+    expect(readStatus).toHaveBeenCalledWith(DEVICE);
+  });
+
+  it('shows the step the touchscreen is on, and follows it', async () => {
+    await openAt('account');
+    expect(screen.getByRole('status')).toHaveTextContent('One moment…');
+    serverAt('presence');
+    await advance(POLL_MS);
+    expect(heading()).toBe('Bluetooth');
+    expect(screen.getByText('Next, the touchscreen pairs with this phone over Bluetooth.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Open Settings, then Bluetooth, on this phone, and tap OK on the touchscreen. Select your phone there when it appears.'
+      )
+    ).toBeInTheDocument();
+    expect(document.title).toBe('Setting up');
+  });
+
+  it('goes to the Spotify sign-in the server names, at once', async () => {
+    vi.mocked(spotifySignIn).mockResolvedValue('/spotify/sign-in?id=abc');
+    await openAt('spotify');
+    expect(spotifySignIn).toHaveBeenCalledExactlyOnceWith(DEVICE);
+    expect(goTo).toHaveBeenCalledExactlyOnceWith('/spotify/sign-in?id=abc');
+  });
+
+  it('waits while there is no sign-in to go to, and asks again with each status read', async () => {
+    await openAt('spotify');
+    expect(screen.getByRole('status')).toHaveTextContent('One moment…');
+    expect(spotifySignIn).toHaveBeenCalledTimes(1);
+    expect(goTo).not.toHaveBeenCalled();
+    await advance(POLL_MS);
+    expect(spotifySignIn).toHaveBeenCalledTimes(2);
+    vi.mocked(spotifySignIn).mockResolvedValue('/spotify/sign-in?id=abc');
+    await advance(POLL_MS);
+    expect(goTo).toHaveBeenCalledExactlyOnceWith('/spotify/sign-in?id=abc');
+  });
+
+  it('asks for one sign-in at a time, and goes nowhere once the setup has moved on', async () => {
+    const slow = deferred<string | null>();
+    vi.mocked(spotifySignIn).mockReturnValue(slow.promise);
+    await openAt('spotify');
+    await advance(POLL_MS);
+    expect(spotifySignIn).toHaveBeenCalledTimes(1);
+    serverAt('soloist_key');
+    await advance(POLL_MS);
+    expect(heading()).toBe('Your Spotify Soloist key');
+    slow.resolve('/spotify/sign-in?id=abc');
+    await advance(0);
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it('asks for the Soloist key, then waits for the touchscreen once it is saved, asking at once', async () => {
+    vi.mocked(saveSoloistKey).mockResolvedValue('saved');
+    await openAt('soloist_key');
+    expect(document.title).toBe('Your Spotify Soloist key');
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'a-key' } });
+    serverAt('soloist_sign_in');
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+    await advance(0);
+    expect(saveSoloistKey).toHaveBeenCalledExactlyOnceWith(DEVICE, 'a-key');
+    // No wait for the next turn.
+    expect(readStatus).toHaveBeenCalledTimes(2);
+    expect(heading()).toBe('Spotify');
+  });
+
+  it('keeps waiting after the key is saved while the server still names that step', async () => {
+    vi.mocked(saveSoloistKey).mockResolvedValue('saved');
+    await openAt('soloist_key');
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'a-key' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+    await advance(0);
+    expect(heading()).toBe('Setting up');
+    expect(screen.getByRole('status')).toHaveTextContent('One moment…');
+    expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
+  });
+
+  it('says which device to pick in Spotify, by its name once the touchscreen has reported it', async () => {
+    await openAt('soloist_sign_in');
+    expect(heading()).toBe('Spotify');
+    expect(screen.getByText('The touchscreen now needs to sign in to Spotify for the first time.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Open Spotify on this phone and pick the touchscreen in the device list. Then come back to this page.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText('the touchscreen', { selector: '.spotify-pick-kiosk span' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Spotify' })).toHaveAttribute('href', 'https://open.spotify.com/');
+
+    serverAt('soloist_sign_in', { soloist_device: 'THE MAX MIX' });
+    await advance(POLL_MS);
+    const named = screen.getByText('THE MAX MIX', { selector: 'b' });
+    expect(named.parentElement).toHaveTextContent(
+      'In your Spotify app, select THE MAX MIX as the speaker. Then come back to this page.'
+    );
+    expect(screen.getByText('THE MAX MIX', { selector: '.spotify-pick-kiosk span' })).toBeInTheDocument();
+  });
+
+  it('says the sign-in worked and waits for Continue, rather than moving on by itself', async () => {
+    await openAt('soloist_sign_in', { soloist_device: 'THE MAX MIX' });
+    serverAt('location');
+    await advance(POLL_MS);
+    expect(heading()).toBe('Spotify');
+    expect(screen.getByRole('status')).toHaveTextContent('Successful');
+    expect(screen.getByText('The touchscreen is signed in to Spotify.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open Spotify' })).not.toBeInTheDocument();
+    await advance(POLL_MS * 3);
+    expect(screen.getByRole('status')).toHaveTextContent('Successful');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(heading()).toBe('Location');
+    expect(document.title).toBe('Location');
+    expect(screen.getByText('Where is your touchscreen?')).toBeInTheDocument();
+  });
+
+  it('waits for the touchscreen after the location is skipped, and goes on with it', async () => {
+    vi.mocked(skipLocation).mockResolvedValue(true);
+    await openAt('location');
+    serverAt('presence');
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await advance(0);
+    expect(skipLocation).toHaveBeenCalledExactlyOnceWith(DEVICE);
+    expect(heading()).toBe('Bluetooth');
+  });
+
+  it("says it is waiting for the touchscreen when the server can't be reached, on the pages that wait for it", async () => {
+    await openAt('soloist_sign_in');
+    vi.mocked(readStatus).mockResolvedValue(null);
+    await advance(POLL_MS * (QUIET_FAILURES - 1));
+    expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument();
+    await advance(POLL_MS);
+    expect(screen.getByText(OFFLINE)).toHaveAttribute('role', 'status');
+    serverAt('location');
+    await advance(POLL_MS);
+    // Signed in: it says that, and no longer that it waits.
+    expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    vi.mocked(readStatus).mockResolvedValue(null);
+    await advance(POLL_MS * QUIET_FAILURES);
+    // Location's first page says so too.
+    expect(screen.getByText(OFFLINE)).toBeInTheDocument();
+  });
+
+  it('does not say so over the Soloist key', async () => {
+    await openAt('soloist_key');
+    vi.mocked(readStatus).mockResolvedValue(null);
+    await advance(POLL_MS * QUIET_FAILURES);
+    expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument();
+  });
+
+  it('says the screen is ready, stops asking, and closes the page where the browser lets it', async () => {
+    await openAt('done');
+    expect(heading()).toBe('All set');
+    expect(document.title).toBe('Screen added');
+    expect(screen.getByText('Your screen is ready.')).toBeInTheDocument();
+    expect(screen.getByText('You can close this page.')).toBeInTheDocument();
+    expect(closePage).toHaveBeenCalledTimes(1);
+    await advance(POLL_MS * 3);
+    expect(readStatus).toHaveBeenCalledTimes(1);
+
+    // Close tries again; still here after it, the button can't either, and goes.
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(closePage).toHaveBeenCalledTimes(2);
+    await advance(CLOSE_WAIT_MS - 1);
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    await advance(1);
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
+  });
+});
