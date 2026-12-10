@@ -4409,8 +4409,7 @@ input:disabled {
   border: 0;
   border-radius: 0;
 }
-/* Adding a person, signing in again and pairing a phone (PersonWizard.tsx): the same, as a dialog over the app, filling
-   the screen. */
+/* Adding a person, signing in again and pairing a phone (PersonWizard.tsx): the same, as a dialog over the app. */
 .app-dialog.setup-wizard {
   max-height: none;
   margin: 0;
