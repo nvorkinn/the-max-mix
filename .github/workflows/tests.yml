@@ -100,6 +100,37 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The phone's half of the setup wizard, built and packed as a release publishes it (release.yml's wizard job), so a
+  # broken build or archive is caught here and not at a release.
+  wizard:
+    needs: baseline-only
+    if: ${{ !cancelled() && needs.baseline-only.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # The same node_modules cache as `tests`.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: modules
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build:wizard
+      # Twice, to the same bytes: promote.yml republishes the archive under another name, by its digest.
+      - name: Pack the wizard
+        run: |
+          scripts/pack-wizard.sh web/dist-wizard "$RUNNER_TEMP/wizard-check.tar.gz"
+          scripts/pack-wizard.sh web/dist-wizard "$RUNNER_TEMP/wizard-again.tar.gz" > /dev/null
+          cmp "$RUNNER_TEMP/wizard-check.tar.gz" "$RUNNER_TEMP/wizard-again.tar.gz"
+
   # Browser tests of the built app, split over two machines and run in parallel with `tests` (see e2e.yml, which can
   # also be dispatched on its own for a report with a trace of every test).
   e2e:

@@ -7,7 +7,9 @@ name: Promote
 # > Run workflow with the beta tag (v1.2.3-beta, or v1.2.3-beta.2) makes v1.2.3 at the same commit:
 #   1. the beta's bundle, unchanged but for the app's config.json, which now names the production countdown-server
 #      (countdown.run), and the release's name (image/build.sh promote), signed again with the key from OpenBao;
-#   2. the GitHub release v1.2.3, the latest one, with notes since the previous stable release. Its bundle goes up last,
+#   2. the GitHub release v1.2.3, the latest one, with notes since the previous stable release. The beta's wizard for
+#      the owner's phone (wizard-v1.2.3-beta.tar.gz, release.yml) goes up first, byte for byte under the stable tag's
+#      name (wizard-v1.2.3.tar.gz), so the beta's attestation, which names it by its digest, still verifies it. Its bundle goes up last,
 #      then bundle.txt, which names it: stable Pis read releases/latest/download/bundle.txt (server/src/image-update.ts),
 #      so they install it only once it is all there;
 #   3. the flash image for Raspberry Pi Imager, so a freshly flashed card starts from it: the stable bundle's slot images,
@@ -50,6 +52,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write # the stable tag and release, and the flash-image pre-release
+      attestations: read # the beta's wizard is checked against its attestation
       id-token: write # GitHub's OIDC token, to log in to OpenBao
     steps:
       # First, and before the checkout: it needs nothing from the repository. STABLE and SHA are for the steps below.
@@ -101,6 +104,22 @@ jobs:
           gh release download "$BETA" --pattern bundle.txt --output "$RUNNER_TEMP/bundle.txt"
           gh release download "$BETA" --pattern "$(basename "$(< "$RUNNER_TEMP/bundle.txt")")" \
             --output "$RUNNER_TEMP/beta.raucb"
+      # The phone's half of the setup wizard, which countdown-server serves for a kiosk on this release: the beta's
+      # archive under the stable tag's name, unchanged, and checked here as the server checks it (built by release.yml
+      # in this repository), before anything is published. A beta from before releases carried a wizard has none, and
+      # neither does its stable release: such a kiosk names no release the server would look for.
+      - name: Download the beta's wizard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$BETA" --json assets --jq '.assets[].name' | grep -qx "wizard-$BETA.tar.gz"; then
+            echo "::warning::$BETA has no wizard-$BETA.tar.gz, so $STABLE gets none."
+            exit 0
+          fi
+          mkdir "$RUNNER_TEMP/wizard"
+          gh release download "$BETA" --pattern "wizard-$BETA.tar.gz" --output "$RUNNER_TEMP/wizard/wizard-$STABLE.tar.gz"
+          gh attestation verify "$RUNNER_TEMP/wizard/wizard-$STABLE.tar.gz" --repo "$GH_REPO" \
+            --signer-workflow "$GH_REPO/.github/workflows/release.yml"
       # The same key and secrets map as bundle.yml's.
       - name: Fetch the signing key from OpenBao
         uses: nvorkinn/.github/actions/openbao-secrets@46cf1cd22f1caa32775746efc56c59954aafa503 # v1.10.0
@@ -141,6 +160,9 @@ jobs:
           previous=$(gh release list --exclude-pre-releases --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // ""')
           gh release create "$STABLE" --verify-tag --latest --title "$STABLE" --generate-notes \
             ${previous:+--notes-start-tag "$previous"}
+          if [[ -f $RUNNER_TEMP/wizard/wizard-$STABLE.tar.gz ]]; then
+            gh release upload "$STABLE" "$RUNNER_TEMP/wizard/wizard-$STABLE.tar.gz" --clobber
+          fi
           stem="the-max-mix-$STABLE"
           gh release upload "$STABLE" "$RUNNER_TEMP/out/$stem".* --clobber
           mkdir "$RUNNER_TEMP/pointer"
