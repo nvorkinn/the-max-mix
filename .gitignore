@@ -9,6 +9,5 @@ dist-wizard
 coverage
 playwright-report
 test-results
-blob-report
 # The visual tests' failed and new screenshots (vitest.config.ts).
 .vitest

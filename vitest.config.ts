@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { playwright } from '@vitest/browser-playwright';
 import { configDefaults, defineConfig } from 'vitest/config';
@@ -68,6 +69,10 @@ export default defineConfig({
           // One jsdom per worker instead of one per test file (creating them was half the run's time), with each file
           // still in a context of its own.
           pool: 'vmThreads',
+          // Half again as many workers as CPUs (6 on CI's 4-CPU runner, instead of the default 3): a worker spends much
+          // of its time setting up and importing rather than on the CPU, and with coverage on the run took 43 s with 3,
+          // 34 s with 4 and 28 s with 6 on a 4-CPU machine, no faster with 8.
+          maxWorkers: Math.ceil(availableParallelism() * 1.5),
           setupFiles: ['./web/src/test/setup.ts'],
           // The kiosk's name, which a Pi's first boot keeps on /data (server/src/kiosk-name.ts).
           env: { KIOSK_NAME_FILE: 'server/src/test-fixtures/kiosk-name' },

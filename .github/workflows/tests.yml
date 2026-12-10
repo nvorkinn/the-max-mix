@@ -131,7 +131,7 @@ jobs:
           scripts/pack-wizard.sh web/dist-wizard "$RUNNER_TEMP/wizard-again.tar.gz" > /dev/null
           cmp "$RUNNER_TEMP/wizard-check.tar.gz" "$RUNNER_TEMP/wizard-again.tar.gz"
 
-  # Browser tests of the built app, split over two machines and run in parallel with `tests` (see e2e.yml, which can
+  # Browser tests of the built app, run in parallel with `tests` (see e2e.yml, which can
   # also be dispatched on its own for a report with a trace of every test).
   e2e:
     uses: ./.github/workflows/e2e.yml
