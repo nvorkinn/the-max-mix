@@ -76,22 +76,38 @@ export function restartKiosk(): void {
 }
 
 /**
- * The setup wizard's Done: asks the kiosk to set the Pi's time zone to the config's (none: leave it), then restart the
- * session once. Setting the zone restarts the session anyway when it is new (server/src/timezone.ts), so it happens
- * here, with the setup's own restart, rather than over the dashboard as it first opens. False when the kiosk refused or
- * did not answer (as off the Pi), so the wizard opens the app itself.
+ * The setup wizard's Done: asks the kiosk to keep that this device finished its setup (kioskSetupDoneFor), set the
+ * Pi's time zone to the config's (none: leave it), then restart the session once. Setting the zone restarts the session
+ * anyway when it is new (server/src/timezone.ts), so it happens here, with the setup's own restart, rather than over the
+ * dashboard as it first opens. False when the kiosk refused or did not answer (as off the Pi), so the wizard opens the
+ * app itself.
  */
-export async function finishKioskSetup(timezone: string | null): Promise<boolean> {
+export async function finishKioskSetup(timezone: string | null, deviceId: string | null): Promise<boolean> {
   try {
     const response = await fetch(`${KIOSK_SERVICE}/setup/finish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(timezone ? { timezone } : {}),
+      body: JSON.stringify({ ...(timezone && { timezone }), ...(deviceId && { deviceId }) }),
       signal: AbortSignal.timeout(5000)
     });
     return response.ok;
   } catch {
     return false;
+  }
+}
+
+/**
+ * The device that finished its setup on this Pi, as the kiosk keeps it (server/src/setup-done.ts), or null when none
+ * has or the kiosk doesn't answer. Chromium can lose the app's own record of it when the session restarts at Done.
+ */
+export async function kioskSetupDoneFor(): Promise<string | null> {
+  try {
+    const response = await fetch(`${KIOSK_SERVICE}/setup`, { signal: AbortSignal.timeout(2000) });
+    if (!response.ok) return null;
+    const { deviceId } = (await response.json()) as { deviceId?: unknown };
+    return typeof deviceId === 'string' ? deviceId : null;
+  } catch {
+    return null;
   }
 }
 

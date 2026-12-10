@@ -74,9 +74,11 @@
 //   POST /soloist/person   {"person", "server", "secret"}   run Spotify Soloist for the active person (their Spotify ID),
 //                           with their key from countdown-server (soloist.ts): 200 {"state"}
 //   POST /soloist/stop      stop it, when nobody is signed in on the kiosk: 204
-//   POST /setup/finish      {"timezone"?: "America/New_York"}   the setup wizard's Done: set the Pi's time zone to the
-//                           config's (400: no zone's name, 422: one tzdata doesn't have), then restart the session
-//                           once, whether or not the zone changed: 204
+//   POST /setup/finish      {"timezone"?: "America/New_York", "deviceId"?}   the setup wizard's Done: keep the device
+//                           that finished (setup-done.ts), set the Pi's time zone to the config's (400: no zone's
+//                           name or device ID, 422: a zone tzdata doesn't have), then restart the session once,
+//                           whether or not the zone changed: 204
+//   GET  /setup             {"deviceId"}: the device that finished its setup on this Pi, or null
 //   POST /power/restart, /power/reboot   restart the kiosk, reboot the Pi; /power/reset   an image-based Pi's factory
 //                           reset (kiosk-reset): wipe /data and reboot; /display/wake   turn the screen on: 204
 //   WS   /power/update      run kiosk-update.service (check, install anything newer in the background, offer the
@@ -157,6 +159,7 @@ import type { RegistryIdentity } from './registry.ts';
 import { runCommand } from './run-command.ts';
 import { screenInfo } from './screen.ts';
 import type { ScreenInfo } from './screen.ts';
+import { parseDeviceId, setupDoneFile } from './setup-done.ts';
 import { SOLOIST_PATH, SoloistBridge } from './soloist-socket.ts';
 import { SoloistPlayer, validSoloistRequest } from './soloist.ts';
 import type { SoloistRequest, SoloistState } from './soloist.ts';
@@ -268,7 +271,9 @@ export interface Deps {
    * The end of the setup: sets the Pi's time zone when one is given (without setTimezone's own restart), then restarts
    * the session once. 'unknown' for a zone tzdata doesn't have, which restarts nothing.
    */
-  finishSetup: (zone: string | null) => Promise<TimezoneResult | 'none'>;
+  finishSetup: (zone: string | null, deviceId: string | null) => Promise<TimezoneResult | 'none'>;
+  /** The device that finished its setup on this Pi (setup-done.ts), or null when none has. */
+  setupDone: () => Promise<string | null>;
   /** Runs Spotify Soloist for the person asked for, with their own key (soloist.ts). */
   soloist: (request: SoloistRequest) => Promise<SoloistState>;
   /** Stops Spotify Soloist until someone is asked for again. */
@@ -456,14 +461,18 @@ async function timezoneStatus(request: IncomingMessage, deps: Deps): Promise<num
  * POST /setup/finish: the setup wizard's Done. 400 for a timezone that is no zone's name, 422 for a name tzdata doesn't
  * have, else 204, and the session restarts a moment later. The dashboard that comes back then finds the zone set
  * already, so its own POST /clock/timezone restarts nothing (#887: that restart, over the dashboard, was a flicker).
+ * The device ID it is given is kept first (setup-done.ts), so the app that comes back knows the setup is done even when
+ * Chromium was stopped before it wrote its own storage out.
  */
 async function setupFinishStatus(request: IncomingMessage, deps: Deps): Promise<number> {
   const text = await readBody(request);
-  const body = (text ? JSON.parse(text) : {}) as { timezone?: unknown } | null;
+  const body = (text ? JSON.parse(text) : {}) as { timezone?: unknown; deviceId?: unknown } | null;
   const asked = body?.timezone ?? null;
   const zone = asked === null ? null : validTimezone(body);
   if (asked !== null && zone === null) return 400;
-  return (await deps.finishSetup(zone)) === 'unknown' ? 422 : 204;
+  const deviceId = parseDeviceId(body?.deviceId);
+  if (deviceId === null && body?.deviceId !== undefined) return 400;
+  return (await deps.finishSetup(zone, deviceId)) === 'unknown' ? 422 : 204;
 }
 
 async function volumeStatus(request: IncomingMessage, deps: Deps): Promise<number> {
@@ -1008,6 +1017,11 @@ async function get(url: string, response: ServerResponse, deps: Deps, isApp: boo
 
       break;
     }
+    case '/setup': {
+      sendJson(response, 200, { deviceId: await deps.setupDone() });
+
+      break;
+    }
     case '/screen': {
       const screen = await deps.screen();
       if (screen) sendJson(response, 200, screen);
@@ -1256,6 +1270,8 @@ export function serveSpeakers(
     lightsSessionFile: string;
     /** Where the time of the last failure reported is kept (health-report.ts). */
     healthReportedFile: string;
+    /** Where the device that finished its setup is kept (setup-done.ts). */
+    setupDoneFile: string;
   },
   update?: Update
 ): Server {
@@ -1271,6 +1287,7 @@ export function serveSpeakers(
   };
   const runAnUpdate: Update = update ?? ((send, signal) => runUpdate(send, signal, installedUpdate));
   const reported = reportedFile(deps.healthReportedFile);
+  const setupDone = setupDoneFile(deps.setupDoneFile);
   let lastBeat: number | null = null;
   const watchdog = new Watchdog({
     now: monotonicNow,
@@ -1341,6 +1358,7 @@ export function serveSpeakers(
     app: appFiles(deps.appFolder, deps.kioskName),
     handover: handoverFile(deps.handoverFile),
     registry: { save: registryFile(deps.registryFile).write },
+    setupDone: setupDone.read,
     tailscale: () => tailscaleState(runCommand),
     lyrics: lyricsLookup(),
     bluetooth,
@@ -1358,7 +1376,8 @@ export function serveSpeakers(
       }
       return result;
     },
-    finishSetup: async zone => {
+    finishSetup: async (zone, deviceId) => {
+      if (deviceId !== null) await setupDone.write(deviceId);
       const result = zone === null ? 'none' : await setTimezone(zone);
       if (result !== 'unknown') {
         const zoneNote = zone ? ` (time zone ${zone})` : '';

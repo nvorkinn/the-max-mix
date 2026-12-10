@@ -124,6 +124,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
   const brightnesses: (number | { percent: number; fade: boolean })[] = [];
   const zones: string[] = [];
   const finishes: (string | null)[] = [];
+  const finishedDevices: string[] = [];
   const soloistRequests: SoloistRequest[] = [];
   const soloistStops: true[] = [];
   const lightCalls: unknown[] = [];
@@ -247,11 +248,13 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
       zones.push(zone);
       return Promise.resolve(zone === 'Mars/Olympus_Mons' ? 'unknown' : 'changed');
     },
-    finishSetup: zone => {
+    finishSetup: (zone, deviceId) => {
       finishes.push(zone);
+      if (deviceId !== null) finishedDevices.push(deviceId);
       if (zone === null) return Promise.resolve('none');
       return Promise.resolve(zone === 'Mars/Olympus_Mons' ? 'unknown' : 'changed');
     },
+    setupDone: () => Promise.resolve(finishedDevices.at(-1) ?? null),
     soloist: request => {
       soloistRequests.push(request);
       return Promise.resolve(request.person === 'no-key-person' ? 'no-key' : 'playing');
@@ -349,6 +352,7 @@ function fakes(overrides: Partial<Deps> = {}, hotspotError?: Error, isPairingFai
     brightnesses,
     zones,
     finishes,
+    finishedDevices,
     soloistRequests,
     soloistStops,
     lightCalls,
@@ -649,6 +653,16 @@ describe('POST /setup/finish', () => {
     expect((await post(base, '/setup/finish', { body: { timezone: 'America/New_York' } })).status).toBe(204);
     expect((await post(base, '/setup/finish', { body: {} })).status).toBe(204);
     expect(finishes).toEqual(['America/New_York', null]);
+  });
+
+  it('keeps the device that finished, which GET /setup then names', async () => {
+    const { deps, finishedDevices } = fakes();
+    const base = await start(deps);
+    await expect((await fetch(`${base}/setup`)).json()).resolves.toEqual({ deviceId: null });
+    expect((await post(base, '/setup/finish', { body: { deviceId: 'device-1' } })).status).toBe(204);
+    expect(finishedDevices).toEqual(['device-1']);
+    await expect((await fetch(`${base}/setup`)).json()).resolves.toEqual({ deviceId: 'device-1' });
+    expect((await post(base, '/setup/finish', { body: { deviceId: '../x' } })).status).toBe(400);
   });
 
   it("refuses a zone that is no zone's name, one tzdata doesn't have, and another origin", async () => {

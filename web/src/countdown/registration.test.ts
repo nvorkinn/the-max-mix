@@ -17,6 +17,7 @@ import {
   pairingState,
   pairingToken,
   registerScreen,
+  restoreSetupDone,
   secretHash,
   sendSetupReport,
   setupStart,
@@ -91,6 +92,41 @@ describe('needsSetup', () => {
     stubRuntimeConfig('countdownApi', 'https://api.countdown.build');
     finishSetup();
     expect(needsSetup()).toBe(false);
+  });
+});
+
+describe('restoreSetupDone', () => {
+  beforeEach(() => {
+    visit('?kiosk=1');
+    localStorage.setItem('maxmix.deviceSecret', EXAMPLE_SECRET);
+    localStorage.setItem('maxmix.deviceId', '0a1b2c3d4e5f');
+  });
+
+  it('finishes the setup the kiosk has as finished by this device', async () => {
+    const fetchMock = answers(Response.json({ deviceId: '0a1b2c3d4e5f' }));
+    await restoreSetupDone();
+    expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:7341/setup', expect.anything());
+    expect(needsSetup()).toBe(false);
+  });
+
+  it.each([
+    ['another device', Response.json({ deviceId: 'another' })],
+    ['none', Response.json({ deviceId: null })],
+    ['no answer', new Error('down')]
+  ])('leaves the setup to go through when the kiosk names %s', async (_, answer) => {
+    answers(answer);
+    await restoreSetupDone();
+    expect(needsSetup()).toBe(true);
+  });
+
+  it('asks nothing before the kiosk is registered, or once its setup is finished', async () => {
+    const fetchMock = answers(Response.json({ deviceId: '0a1b2c3d4e5f' }));
+    finishSetup();
+    await restoreSetupDone();
+    localStorage.clear();
+    visit('?kiosk=1');
+    await restoreSetupDone();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

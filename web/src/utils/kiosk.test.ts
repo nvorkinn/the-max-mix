@@ -4,6 +4,7 @@ import {
   currentWifi,
   factoryReset,
   finishKioskSetup,
+  kioskSetupDoneFor,
   getDismissedOffer,
   isKiosk,
   isRelease,
@@ -162,20 +163,44 @@ describe('finishKioskSetup', () => {
   it('asks the kiosk to finish the setup with the time zone, or none', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetchMock);
-    expect(await finishKioskSetup('America/New_York')).toBe(true);
-    expect(await finishKioskSetup(null)).toBe(true);
+    expect(await finishKioskSetup('America/New_York', 'device-1')).toBe(true);
+    expect(await finishKioskSetup(null, null)).toBe(true);
     const calls = fetchMock.mock.calls as [string, RequestInit][];
     expect(calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
-      ['http://127.0.0.1:7341/setup/finish', 'POST', JSON.stringify({ timezone: 'America/New_York' })],
+      [
+        'http://127.0.0.1:7341/setup/finish',
+        'POST',
+        JSON.stringify({ timezone: 'America/New_York', deviceId: 'device-1' })
+      ],
       ['http://127.0.0.1:7341/setup/finish', 'POST', '{}']
     ]);
   });
 
   it('says no when the kiosk refuses or does not answer, as off the Pi', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 422 })));
-    expect(await finishKioskSetup('Mars/Olympus_Mons')).toBe(false);
+    expect(await finishKioskSetup('Mars/Olympus_Mons', null)).toBe(false);
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
-    expect(await finishKioskSetup(null)).toBe(false);
+    expect(await finishKioskSetup(null, null)).toBe(false);
+  });
+});
+
+describe('kioskSetupDoneFor', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('names the device the kiosk has as finished', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ deviceId: 'device-1' }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await kioskSetupDoneFor()).toBe('device-1');
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://127.0.0.1:7341/setup');
+  });
+
+  it('names none when none finished, or the kiosk does not answer', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ deviceId: null })));
+    expect(await kioskSetupDoneFor()).toBeNull();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 404 })));
+    expect(await kioskSetupDoneFor()).toBeNull();
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    expect(await kioskSetupDoneFor()).toBeNull();
   });
 });
 
