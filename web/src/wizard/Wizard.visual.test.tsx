@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import {
+  LOCATED,
   LONDON_STOPS,
   LOS_ANGELES_STOPS,
   NEW_YORK_STOPS,
   POSTCODES_NEAR,
+  REFUSALS,
   savedLocation,
+  SPOTIFY_WAITING,
   WALWORTH,
   WIZARD_DEVICE
 } from '../../../e2e/fake-wizard';
@@ -19,12 +22,21 @@ vi.mock('./browser', () => ({ goTo: vi.fn(), closePage: vi.fn() }));
 const API = `/device/${WIZARD_DEVICE}/setup/api`;
 type Answer = Readonly<{ status?: number; json?: unknown }>;
 
-/** The server, with the setup at `step`, and what it answers each of the wizard's own routes (by its path after /api). */
-function serve(step: string, routes: Record<string, Answer> = {}, device: string | null = 'THE MAX MIX') {
+/** One of the contract's refusals (setup_wizard.json's `errors`), as a route answers it. */
+const refusal = (error: keyof typeof REFUSALS): Answer => ({
+  status: REFUSALS[error].status,
+  json: REFUSALS[error].body
+});
+
+/**
+ * The server, with the setup at `step` and the touchscreen's Soloist going by `device`, and what it answers each of the
+ * wizard's own routes (by its path after /api).
+ */
+function serve(step: string, routes: Record<string, Answer> = {}, device = 'THE MAX MIX') {
   answerFetches(request => {
     const { pathname } = new URL(request.url());
     return pathname === '/api/devices/setup'
-      ? { json: { step, spotify_sign_in: null, soloist_device: device } }
+      ? { json: { step, soloist_device: device } }
       : (routes[pathname.replace(API, '')] ?? { status: 204 });
   });
 }
@@ -49,7 +61,7 @@ describe('Wizard', () => {
   });
 
   it('waits for the touchscreen under a spinner, in the middle of the page', async () => {
-    serve('spotify', { '/spotify': { json: { url: null } } });
+    serve('spotify', { '/spotify': { json: SPOTIFY_WAITING } });
     const screen = await open('One moment…');
     await expect.element(screen.getByRole('heading', { name: 'Setting up' })).toBeVisible();
     const lead = boxOf(screen.getByText('One moment…'));
@@ -86,7 +98,7 @@ describe('Wizard', () => {
   });
 
   it('says so under a cross when the key was not saved', async () => {
-    serve('soloist_key', { '/soloist-key': { status: 409, json: { error: 'spent' } } });
+    serve('soloist_key', { '/soloist-key': refusal('spent') });
     const screen = await open('Paste your key');
     await screen.getByLabelText('API key').fill('a-key');
     await screen.getByRole('button', { name: 'Save key' }).click();
@@ -96,7 +108,7 @@ describe('Wizard', () => {
   });
 
   it('asks where the touchscreen is, with the ways to say so one under the other', async () => {
-    serve('location', { '/location': { json: { us: false } } });
+    serve('location', { '/location': { json: LOCATED } });
     const screen = await open('Where is your touchscreen?');
     expectTouchTargets(screen.container, 60);
     expectFits(screen.getByRole('main').element());
@@ -107,7 +119,7 @@ describe('Wizard', () => {
     vi.spyOn(navigator.geolocation, 'getCurrentPosition').mockImplementation(found => {
       found({ coords: WALWORTH } as GeolocationPosition);
     });
-    serve('location', { '/location': { json: { us: false } }, '/location/near': { json: POSTCODES_NEAR } });
+    serve('location', { '/location': { json: LOCATED }, '/location/near': { json: POSTCODES_NEAR } });
     const screen = await open('Where is your touchscreen?');
     await screen.getByRole('button', { name: 'Use my location' }).click();
     await expect.element(screen.getByText('Is this your postcode?')).toBeVisible();
@@ -118,8 +130,8 @@ describe('Wizard', () => {
 
   it('says what was wrong with a typed postcode over the box', async () => {
     serve('location', {
-      '/location': { json: { us: false } },
-      '/location/postcode': { status: 422, json: { error: 'unknown', us: false } }
+      '/location': { json: LOCATED },
+      '/location/postcode': { status: REFUSALS.unknown.status, json: { ...REFUSALS.unknown.body, us: false } }
     });
     const screen = await open('Where is your touchscreen?');
     await screen.getByRole('button', { name: 'Type my postcode' }).click();
@@ -148,10 +160,12 @@ describe('Wizard', () => {
   }
 
   it("lists London's stations and bus stops as cards, a ticked one marked in its corner too", async () => {
+    // Five stops are more than a phone's screen holds, and the picture is of them all.
+    await page.viewport(390, 1100);
     const screen = await openStops(LONDON_STOPS, 'SE17 2PU', 'Postcode');
     await expect.element(screen.getByText('The touchscreen can show live bus and Tube times')).toBeVisible();
-    await screen.getByRole('checkbox', { name: /East Street/ }).click();
-    await expect.element(screen.getByRole('checkbox', { name: /East Street/ })).toBeChecked();
+    await screen.getByRole('checkbox', { name: /Portland Street/ }).click();
+    await expect.element(screen.getByRole('checkbox', { name: /Portland Street/ })).toBeChecked();
     expectNoSideScroll();
     await expect(screen.container).toMatchScreenshot('location-stops-ticked');
   });
@@ -172,7 +186,7 @@ describe('Wizard', () => {
 
   it('says what the location step saved, under a tick', async () => {
     const screen = await openStops(LONDON_STOPS, 'SE17 2PU', 'Postcode');
-    await screen.getByRole('checkbox', { name: /East Street/ }).click();
+    await screen.getByRole('checkbox', { name: /Portland Street/ }).click();
     await screen.getByRole('button', { name: 'Continue' }).click();
     await expect.element(screen.getByText("You're all set!")).toBeVisible();
     expectFits(screen.getByRole('main').element());

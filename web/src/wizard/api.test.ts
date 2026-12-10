@@ -1,5 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  LOCATED,
+  LONDON_STOPS,
+  POSTCODES_NEAR,
+  REFUSALS,
+  SAVE_REQUEST,
+  SAVED,
+  SAVED_AT_ONCE,
+  SPOTIFY_TARGET,
+  SPOTIFY_WAITING,
+  WALWORTH,
+  WIZARD_DEVICE as DEVICE
+} from '../../../e2e/fake-wizard';
+import {
   findPostcode,
   locationInUs,
   postcodesNear,
@@ -14,21 +27,36 @@ import { goTo } from './browser';
 
 vi.mock('./browser', () => ({ goTo: vi.fn() }));
 
-const DEVICE = '0a1b2c3d4e5f';
 const BASE = `/device/${DEVICE}/setup/api`;
-const PLACE = { postcode: 'SE17 2PU', latitude: 51.48, longitude: -0.09 };
+const PLACE = LONDON_STOPS.postcode;
+/** What the server answered before its location step moved to the contract's shapes. */
+const BEFORE_THE_CONTRACT = { saved: null, us: false, place: { postcode: 'SE17 2PU' }, stations: [], bus_stops: [] };
 
 const answer = (status: number, body?: unknown) =>
   vi
     .spyOn(globalThis, 'fetch')
     .mockResolvedValue(body === undefined ? new Response(null, { status }) : Response.json(body, { status }));
 
+/** Answers one of the contract's refusals (setup_wizard.json's `errors`), with the status it comes with. */
+const refuse = (error: keyof typeof REFUSALS) => answer(REFUSALS[error].status, REFUSALS[error].body);
+
 /** What the one call sent: where, how, and its JSON body. */
 function sent(fetched: ReturnType<typeof answer>) {
   expect(fetched).toHaveBeenCalledTimes(1);
-  const [path, init] = fetched.mock.calls[0] ?? [];
-  return { path, init, body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined };
+  const [input, init] = fetched.mock.calls[0] ?? [];
+  // A path, or an address the contract's client made.
+  const url = new URL(input instanceof Request ? input.url : (input ?? ''), location.origin);
+  return {
+    origin: url.origin,
+    path: `${url.pathname}${url.search}`,
+    init,
+    headers: new Headers(init?.headers),
+    body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined
+  };
 }
+
+/** The login's cookie, never a cache, and never a redirect followed. */
+const AS_OWNER = { credentials: 'same-origin', cache: 'no-store', redirect: 'manual' };
 
 beforeEach(() => {
   vi.mocked(goTo).mockClear();
@@ -36,17 +64,12 @@ beforeEach(() => {
 
 describe("the wizard's calls to countdown-server", () => {
   it('reads the setup with the login, never from a cache, and never follows a redirect', async () => {
-    const fetched = answer(200, { step: 'spotify', spotify_sign_in: null, soloist_device: null });
-    expect(await readStatus(DEVICE)).toMatchObject({ step: 'spotify' });
-    const { path, init } = sent(fetched);
+    const fetched = answer(200, { step: 'spotify' });
+    expect(await readStatus(DEVICE)).toEqual({ step: 'spotify' });
+    const { path, init, headers } = sent(fetched);
     expect(path).toBe(`/api/devices/setup?device_id=${DEVICE}`);
-    expect(init).toMatchObject({
-      method: 'GET',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      redirect: 'manual',
-      headers: { Accept: 'application/json' }
-    });
+    expect(init).toMatchObject({ method: 'GET', ...AS_OWNER });
+    expect(headers.get('Accept')).toBe('application/json');
     expect(init?.body).toBeUndefined();
   });
 
@@ -67,114 +90,164 @@ describe("the wizard's calls to countdown-server", () => {
     answer(401, { error: 'sign in' });
     expect(await readStatus(DEVICE)).toBeNull();
     expect(goTo).toHaveBeenCalledExactlyOnceWith(`/device/${DEVICE}/setup`);
+    // The server's own 401, which is not JSON.
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Sign in required.', { status: 401 }));
+    expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'problem', problem: 'unavailable' });
+    expect(goTo).toHaveBeenCalledTimes(2);
     // A redirect to the sign-in, which the call doesn't follow.
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(null, { status: 302, headers: { Location: '/login' } })
     );
     expect(await skipLocation(DEVICE)).toBe(false);
-    expect(goTo).toHaveBeenCalledTimes(2);
+    expect(goTo).toHaveBeenCalledTimes(3);
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({ type: 'opaqueredirect', status: 0 } as Response);
     expect(await spotifySignIn(DEVICE)).toBeNull();
-    expect(goTo).toHaveBeenCalledTimes(3);
+    expect(goTo).toHaveBeenCalledTimes(4);
+    expect(goTo).toHaveBeenLastCalledWith(`/device/${DEVICE}/setup`);
   });
 
   it("asks for the Spotify sign-in to go to, and takes only an address on the server's own site", async () => {
-    const fetched = answer(200, { url: '/spotify/sign-in?id=abc' });
-    expect(await spotifySignIn(DEVICE)).toBe('/spotify/sign-in?id=abc');
-    const { path, init, body } = sent(fetched);
+    const fetched = answer(200, SPOTIFY_TARGET);
+    expect(await spotifySignIn(DEVICE)).toBe(SPOTIFY_TARGET.url);
+    const { origin, path, init, headers, body } = sent(fetched);
+    // The contract's client, on the site the wizard is served from, as the owner.
+    expect(origin).toBe(location.origin);
     expect(path).toBe(`${BASE}/spotify`);
-    expect(init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json' } });
+    expect(init).toMatchObject({ method: 'POST', ...AS_OWNER });
+    expect(headers.get('Content-Type')).toBe('application/json');
+    expect(headers.get('Accept')).toBe('application/json');
+    expect(headers.has('Authorization')).toBe(false);
     expect(body).toEqual({});
-    answer(200, { url: null });
+    answer(200, SPOTIFY_WAITING);
     expect(await spotifySignIn(DEVICE)).toBeNull();
-    answer(409, { error: 'not_at_step' });
+    refuse('not_at_step');
     expect(await spotifySignIn(DEVICE)).toBeNull();
     answer(200, { url: 'https://elsewhere.example/' });
     expect(await spotifySignIn(DEVICE)).toBeNull();
     answer(200, { url: '//elsewhere.example/' });
     expect(await spotifySignIn(DEVICE)).toBeNull();
+    // Not the JSON a 200 is.
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html>', { status: 200 }));
+    expect(await spotifySignIn(DEVICE)).toBeNull();
+    expect(goTo).not.toHaveBeenCalled();
   });
 
   it('saves a Soloist key, and says how that went', async () => {
     const fetched = answer(204);
     expect(await saveSoloistKey(DEVICE, 'a-key')).toBe('saved');
     expect(sent(fetched)).toMatchObject({ path: `${BASE}/soloist-key`, body: { api_key: 'a-key' } });
-    answer(422, { error: 'invalid' });
+    refuse('invalid');
     expect(await saveSoloistKey(DEVICE, '')).toBe('invalid');
-    answer(409, { error: 'spent' });
+    refuse('spent');
     expect(await saveSoloistKey(DEVICE, 'a-key')).toBe('spent');
     answer(500);
+    expect(await saveSoloistKey(DEVICE, 'a-key')).toBe('failed');
+    // A POST the server didn't take as its own page's.
+    answer(400, { error: 'not json' });
+    expect(await saveSoloistKey(DEVICE, 'a-key')).toBe('failed');
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
     expect(await saveSoloistKey(DEVICE, 'a-key')).toBe('failed');
   });
 
   it('asks whether the place is in the US, which it takes as not until the server says so', async () => {
     const fetched = answer(200, { us: true });
     expect(await locationInUs(DEVICE)).toBe(true);
-    expect(sent(fetched).path).toBe(`${BASE}/location`);
-    answer(200, { us: false });
+    const { path, init } = sent(fetched);
+    expect(path).toBe(`${BASE}/location`);
+    expect(init).toMatchObject({ method: 'GET', ...AS_OWNER });
+    answer(200, LOCATED);
     expect(await locationInUs(DEVICE)).toBe(false);
-    answer(409, { error: 'not_at_step' });
+    refuse('not_at_step');
+    expect(await locationInUs(DEVICE)).toBe(false);
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
     expect(await locationInUs(DEVICE)).toBe(false);
   });
 
-  it("posts the phone's position for the postcodes near it", async () => {
-    const position = { latitude: 51.48, longitude: -0.09, accuracy: 35 };
-    const fetched = answer(200, { us: false, postcodes: ['SE17 2PU', 'SE17 1JE'] });
-    expect(await postcodesNear(DEVICE, position)).toEqual({
-      kind: 'postcodes',
-      us: false,
-      postcodes: ['SE17 2PU', 'SE17 1JE']
-    });
+  it("posts the phone's position for the postcodes near it, and answers them as the server found them", async () => {
+    const fetched = answer(200, POSTCODES_NEAR);
+    expect(await postcodesNear(DEVICE, WALWORTH)).toEqual({ kind: 'postcodes', postcodes: POSTCODES_NEAR });
     const { path, body } = sent(fetched);
     // In the body, never in an address.
     expect(path).toBe(`${BASE}/location/near`);
-    expect(body).toEqual(position);
-    answer(200, { us: true });
-    expect(await postcodesNear(DEVICE, position)).toEqual({ kind: 'postcodes', us: true, postcodes: [] });
-    answer(422, { error: 'no_position' });
-    expect(await postcodesNear(DEVICE, position)).toEqual({ kind: 'no_position' });
-    answer(409, { error: 'not_at_step' });
-    expect(await postcodesNear(DEVICE, position)).toEqual({ kind: 'not_at_step' });
+    expect(body).toEqual(WALWORTH);
+    // None near, or the lookup down.
+    answer(200, []);
+    expect(await postcodesNear(DEVICE, WALWORTH)).toEqual({ kind: 'postcodes', postcodes: [] });
+    refuse('no_position');
+    expect(await postcodesNear(DEVICE, WALWORTH)).toEqual({ kind: 'no_position' });
+    refuse('not_at_step');
+    expect(await postcodesNear(DEVICE, WALWORTH)).toEqual({ kind: 'not_at_step' });
     answer(502);
-    expect(await postcodesNear(DEVICE, position)).toEqual({ kind: 'problem', problem: 'unavailable' });
+    expect(await postcodesNear(DEVICE, WALWORTH)).toEqual({ kind: 'problem', problem: 'unavailable' });
+    // Not the contract's list.
+    answer(200, { us: false, postcodes: ['SE17 2PU'] });
+    expect(await postcodesNear(DEVICE, WALWORTH)).toEqual({ kind: 'problem', problem: 'unavailable' });
+    answer(200, ['SE17 2PU', POSTCODES_NEAR[0]]);
+    expect(await postcodesNear(DEVICE, WALWORTH)).toEqual({ kind: 'postcodes', postcodes: [POSTCODES_NEAR[0]] });
   });
 
-  it('takes a postcode: the stops near it, or it saved at once, or why not', async () => {
-    const stops = { saved: null, us: false, place: PLACE, subway: false, lametro: false, stations: [], bus_stops: [] };
-    const fetched = answer(200, stops);
-    expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'stops', stops });
+  it('takes a postcode: the stops near it as the server found them, or it saved at once, or why not', async () => {
+    const fetched = answer(200, LONDON_STOPS);
+    expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'stops', stops: LONDON_STOPS });
     expect(sent(fetched)).toMatchObject({ path: `${BASE}/location/postcode`, body: { postcode: 'SE17 2PU' } });
-    const saved = { postcode: 'SE17 2PU', place: null, stop_count: 0 };
-    answer(200, { saved });
-    expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'saved', saved });
-    answer(422, { error: 'not_a_postcode', us: false });
+    answer(200, SAVED_AT_ONCE);
+    expect(await findPostcode(DEVICE, '0150')).toEqual({ kind: 'saved', saved: SAVED_AT_ONCE.saved });
+    refuse('not_a_postcode');
     expect(await findPostcode(DEVICE, 'nope')).toEqual({ kind: 'problem', problem: 'not_a_postcode', us: false });
-    answer(422, { error: 'unknown', us: true });
+    refuse('unknown');
     expect(await findPostcode(DEVICE, '00000')).toEqual({ kind: 'problem', problem: 'unknown', us: true });
+    refuse('unavailable');
+    expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'problem', problem: 'unavailable', us: false });
+    // No word on the country, and a 422 that says nothing.
     answer(422, { error: 'unavailable' });
     expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'problem', problem: 'unavailable' });
-    answer(409, { error: 'not_at_step' });
+    answer(422);
+    expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'problem', problem: 'unavailable' });
+    refuse('not_at_step');
     expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'not_at_step' });
+    // Not the contract's answer, which the page couldn't draw.
     answer(200, { saved: null });
+    expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'problem', problem: 'unavailable' });
+    answer(200, BEFORE_THE_CONTRACT);
     expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'problem', problem: 'unavailable' });
     answer(500);
     expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'problem', problem: 'unavailable' });
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'problem', problem: 'unavailable' });
   });
 
-  it('saves the postcode with the stops ticked', async () => {
-    const saved = { postcode: 'SE17 2PU', place: 'London', stop_count: 2 };
-    const fetched = answer(200, { saved });
-    expect(await saveLocation(DEVICE, PLACE, ['a', 'b'])).toEqual({ kind: 'saved', saved });
-    expect(sent(fetched)).toMatchObject({
-      path: `${BASE}/location/save`,
-      body: { postcode: 'SE17 2PU', latitude: 51.48, longitude: -0.09, stop_ids: ['a', 'b'] }
-    });
+  it("saves the postcode found with the ticked stops' values", async () => {
+    const [kennington] = LONDON_STOPS.stations;
+    const [westmorelandRoad] = LONDON_STOPS.bus_stops;
+    const ticked = [kennington, westmorelandRoad].flatMap(stop => (stop ? [stop.value] : []));
+    const fetched = answer(200, SAVED);
+    expect(await saveLocation(DEVICE, PLACE, ticked)).toEqual({ kind: 'saved', saved: SAVED });
+    const { path, body } = sent(fetched);
+    expect(path).toBe(`${BASE}/location/save`);
+    // The contract's own example of a save: the postcode, its position, and each stop as the config has one.
+    expect(body).toEqual(SAVE_REQUEST);
+    // A save's refusal says nothing of the country.
     answer(422, { error: 'not_a_postcode' });
     expect(await saveLocation(DEVICE, PLACE, [])).toEqual({ kind: 'problem', problem: 'not_a_postcode' });
-    answer(409, { error: 'not_at_step' });
+    answer(422, { error: 'unavailable' });
+    expect(await saveLocation(DEVICE, PLACE, [])).toEqual({ kind: 'problem', problem: 'unavailable' });
+    // A body the server doesn't take, such as a stop whose source isn't its id's.
+    answer(400, { error: 'invalid' });
+    expect(await saveLocation(DEVICE, PLACE, ticked)).toEqual({ kind: 'problem', problem: 'unavailable' });
+    refuse('not_at_step');
     expect(await saveLocation(DEVICE, PLACE, [])).toEqual({ kind: 'not_at_step' });
     answer(200, {});
     expect(await saveLocation(DEVICE, PLACE, [])).toEqual({ kind: 'problem', problem: 'unavailable' });
+    // Wrapped, as it was before the contract.
+    answer(200, { saved: SAVED });
+    expect(await saveLocation(DEVICE, PLACE, [])).toEqual({ kind: 'problem', problem: 'unavailable' });
+  });
+
+  it('sends no more stops than a save takes', async () => {
+    const fetched = answer(200, SAVED);
+    const many = Array.from({ length: 12 }, (_, index) => ({ source: 'tfl' as const, id: `stop-${index}` }));
+    await saveLocation(DEVICE, PLACE, many);
+    expect(sent(fetched).body).toMatchObject({ stops: many.slice(0, 10) });
   });
 
   it('skips the location', async () => {
