@@ -21,7 +21,8 @@ export interface PhoneSignInState {
 }
 
 /**
- * A QR code for signing in to Spotify on a phone, asked about every couple of seconds until the phone is back. Then the kiosk finishes the sign-in itself and calls `onSignedIn`. With `as`, it signs that person in again.
+ * A QR code for signing in to Spotify on a phone, asked about every couple of seconds until the phone is back. Then the kiosk finishes the sign-in itself and calls `onSignedIn`. With `as`, it signs that person in again;
+ * without, someone new, whose phone Spotify is told to ask who is signing in.
  * A code that lapses, or that didn't sign anyone in, is replaced by a new one.
  */
 export function usePhoneSignIn(onSignedIn: () => void, as = ''): PhoneSignInState {
@@ -46,7 +47,7 @@ export function usePhoneSignIn(onSignedIn: () => void, as = ''): PhoneSignInStat
     };
     const ask = async () => {
       if (!signIn || Date.now() >= signIn.expiresAt) {
-        signIn = await startPhoneSignIn(client, site, signal);
+        signIn = await startPhoneSignIn(client, site, !as, signal);
         if (stopped()) return;
         if (signIn) {
           const { pageUrl } = signIn;

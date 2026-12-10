@@ -182,6 +182,15 @@ describe('usePhoneSignIn', () => {
       expect(onSignedIn).toHaveBeenCalledOnce();
     });
     expect(finishSignIn).toHaveBeenCalledExactlyOnceWith(REPLY, 'verifier-1', 'friend');
+    // Someone the kiosk has is let through by Spotify as before.
+    expect(startPhoneSignIn).toHaveBeenCalledWith(CLIENT, expect.any(String), false, expect.any(AbortSignal));
+  });
+
+  it('asks Spotify who is signing in for someone new', async () => {
+    renderHook(() => usePhoneSignIn(vi.fn()));
+    await waitFor(() => {
+      expect(startPhoneSignIn).toHaveBeenCalledWith(CLIENT, expect.any(String), true, expect.any(AbortSignal));
+    });
   });
 
   it('says why a sign-in didn’t work, and shows a new code', async () => {

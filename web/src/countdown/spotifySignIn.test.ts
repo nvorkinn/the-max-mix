@@ -50,14 +50,20 @@ describe('startPhoneSignIn', () => {
   it('sends the challenge of a verifier it keeps, and shows the settings site’s page for the sign-in', async () => {
     const fetch = answer(201, STARTED);
 
-    const started = await startPhoneSignIn(CLIENT, SITE, signal());
+    const started = await startPhoneSignIn(CLIENT, SITE, true, signal());
 
     const request = requestOf(fetch);
     expect(request.url).toBe('https://api.countdown.build/api/devices/spotify/sign-ins');
     expect(request.method).toBe('POST');
     expect(request.headers.get('Authorization')).toBe(`Bearer ${SECRET}`);
-    const body = (await request.json()) as Record<string, string>;
-    expect(Object.keys(body).toSorted((a, b) => a.localeCompare(b))).toEqual(['client_id', 'code_challenge', 'scope']);
+    const body = (await request.json()) as Record<string, unknown>;
+    expect(Object.keys(body).toSorted((a, b) => a.localeCompare(b))).toEqual([
+      'client_id',
+      'code_challenge',
+      'scope',
+      'someone_new'
+    ]);
+    expect(body['someone_new']).toBe(true);
     expect(body['scope']).toContain('user-modify-playback-state');
     expect(started).toEqual({
       id: STARTED.id,
@@ -72,12 +78,12 @@ describe('startPhoneSignIn', () => {
 
   it('is null when the server refuses or can’t be reached', async () => {
     answer(409, { error: 'only a touchscreen signs in to Spotify' });
-    await expect(startPhoneSignIn(CLIENT, SITE, signal())).resolves.toBeNull();
+    await expect(startPhoneSignIn(CLIENT, SITE, true, signal())).resolves.toBeNull();
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.reject(new TypeError('Failed to fetch')))
     );
-    await expect(startPhoneSignIn(CLIENT, SITE, signal())).resolves.toBeNull();
+    await expect(startPhoneSignIn(CLIENT, SITE, true, signal())).resolves.toBeNull();
   });
 });
 
