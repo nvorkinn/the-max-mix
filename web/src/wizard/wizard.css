@@ -75,7 +75,7 @@ body {
 }
 
 /* A part of a step that the page swaps for another (Wizard.tsx): its lines sit in the step's own centred
-   column, with the step's gaps, as if the part weren't there. */
+  column, with the step's gaps, as if the part weren't there. */
 .step-part {
   display: contents;
 }
@@ -153,8 +153,8 @@ a {
 }
 
 /* The touchscreen's drawings of what to do on the phone (components/setup/PickInSpotify.tsx, OpenBluetooth.tsx). On a short phone the Spotify one is a
-   size smaller and comes after its button, so Open Spotify is in view without scrolling whatever the phone's font
-   makes of the lines above it. */
+  size smaller and comes after its button, so Open Spotify is in view without scrolling whatever the phone's font
+  makes of the lines above it. */
 @media (height < 760px) {
   .step .spotify-pick {
     order: 1;
@@ -292,7 +292,7 @@ a.button.is-quiet:visited {
 }
 
 /* The location step (Location.tsx): the postcodes near the phone, the largest the best guess, and the
-   stops near the postcode, each a card to tick. As the touchscreen drew them, in one column for a phone. */
+  stops near the postcode, each a card to tick. As the touchscreen drew them, in one column for a phone. */
 .postcodes,
 .stops {
   display: flex;

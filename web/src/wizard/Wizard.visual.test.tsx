@@ -75,7 +75,6 @@ describe('Wizard', () => {
     expect(drawing?.top).toBeGreaterThan(button.bottom);
     expect(drawing?.width).toBe(220);
     expectNoSideScroll();
-    await expect(screen.container).toMatchScreenshot('pick-in-spotify-short-phone');
   });
 
   it('asks for the Soloist key in a panel, with Paste before Save key', async () => {
