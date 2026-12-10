@@ -27,6 +27,7 @@ import { getClientId } from '../spotify/settings';
 import { isLocalCopy } from '../utils/handover';
 import { isKiosk } from '../utils/kiosk';
 import { KIOSK_SERVICE } from '../utils/kioskService';
+import { appVersion } from '../config/runtimeConfig';
 import { countdownApi, countdownServer } from './server';
 
 const SECRET_KEY = 'maxmix.deviceSecret';
@@ -157,9 +158,18 @@ export async function pairingToken(secret: string): Promise<string> {
   return sha256Hex(`pairing:${await secretHash(secret)}`);
 }
 
-/** The settings site's pairing page for a token, behind its sign-in: the address the kiosk's QR code holds. */
-export function pairingPageUrl(server: string, token: string): string {
+/** A release's tag (v1.2.3, v1.2.3-beta, v1.2.3-beta.2), which is what a build's version starts with, before its commit. */
+const RELEASE_VERSION = /^v\d+\.\d+\.\d+(-beta(\.\d+)?)?(\+|$)/;
+
+/**
+ * The settings site's pairing page for a token, behind its sign-in: the address the kiosk's QR code holds. It says
+ * which release the kiosk runs too (`v`, config.json's version), so that countdown-server takes the owner's phone
+ * through that release's half of the setup (web/src/wizard). A build that is no release (dev) names none, and the
+ * server shows the phone its own pages.
+ */
+export function pairingPageUrl(server: string, token: string, version = appVersion()): string {
   const url = new URL('/pair/add', server);
+  if (RELEASE_VERSION.test(version)) url.searchParams.set('v', version);
   url.searchParams.set('t', token);
   return url.href;
 }

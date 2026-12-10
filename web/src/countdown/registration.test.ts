@@ -109,9 +109,28 @@ describe('the secret and the pairing token', () => {
     expect(await pairingToken(EXAMPLE_SECRET)).toBe(EXAMPLE_TOKEN);
   });
 
-  it('puts only the token in the pairing page address', () => {
+  it('puts only the token in the pairing page address of a build that is no release', () => {
     expect(pairingPageUrl('https://countdown.build', EXAMPLE_TOKEN)).toBe(
       `https://countdown.build/pair/add?t=${EXAMPLE_TOKEN}`
+    );
+    expect(pairingPageUrl('https://countdown.build', EXAMPLE_TOKEN, 'dev')).toBe(
+      `https://countdown.build/pair/add?t=${EXAMPLE_TOKEN}`
+    );
+    expect(pairingPageUrl('https://countdown.build', EXAMPLE_TOKEN, 'check+5e8c0aa')).toBe(
+      `https://countdown.build/pair/add?t=${EXAMPLE_TOKEN}`
+    );
+  });
+
+  it("names the release in the pairing page address, for the phone's half of the setup", () => {
+    expect(pairingPageUrl('https://countdown.build', EXAMPLE_TOKEN, 'v2.54.0-beta+5e8c0aa1')).toBe(
+      `https://countdown.build/pair/add?v=v2.54.0-beta%2B5e8c0aa1&t=${EXAMPLE_TOKEN}`
+    );
+    expect(pairingPageUrl('https://countdown.build', EXAMPLE_TOKEN, 'v2.53.0')).toBe(
+      `https://countdown.build/pair/add?v=v2.53.0&t=${EXAMPLE_TOKEN}`
+    );
+    stubRuntimeConfig('version', 'v2.54.0-beta.2+1ada1d2');
+    expect(pairingPageUrl('https://countdown.build', EXAMPLE_TOKEN)).toBe(
+      `https://countdown.build/pair/add?v=v2.54.0-beta.2%2B1ada1d2&t=${EXAMPLE_TOKEN}`
     );
   });
 });
