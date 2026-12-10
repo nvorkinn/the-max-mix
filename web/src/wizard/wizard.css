@@ -1,0 +1,522 @@
+/*
+  The phone's half of a touchscreen's setup (wizard/Wizard.tsx): the wait between steps, Spotify's sign-in, the Soloist
+  key, where the touchscreen is, Bluetooth and "ready". This is the CSS countdown-server had for these pages
+  (its touchscreen_setup.css), moved here with them as it was, class names and all: it is the wizard's only one, and is
+  never loaded beside the kiosk's index.css, whose names it shares. The pages look like the setup the touchscreen itself
+  is showing beside them (dark, green, large and round); the colours are the touchscreen app's own. One centred column,
+  made for a phone. No webfont is fetched: the type falls back to the phone's own.
+*/
+@import '../components/setup/phone-drawings.css';
+
+:root {
+  --page: #090e1f;
+  --surface: #101a33;
+  --surface-raised: #202b49;
+  --border: #33405f;
+  --track: #354260;
+  --ink: #f5f6ff;
+  --muted: #aab5d0;
+  --faint: #7785a8;
+  --accent: #4a9d5e;
+  --accent-ink: #fff;
+  --accent-soft: rgb(74 157 94 / 14%);
+  --danger: #ff7b8a;
+  --danger-soft: rgb(255 123 138 / 14%);
+  --focus: #92c49e;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: 'Plus Jakarta Sans', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- iOS Safari, which the page is made for, knows only this one */
+  -webkit-text-size-adjust: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 32px;
+  width: 100%;
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 32px 24px 40px;
+  text-align: center;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+/* A part of a step that the page swaps for another (Wizard.tsx): its lines sit in the step's own centred
+  column, with the step's gaps, as if the part weren't there. */
+.step-part {
+  display: contents;
+}
+
+/* The one line a page says about itself. */
+.lead {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.lead + .note {
+  margin-top: -12px;
+}
+
+a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+/* A step that went through, as the touchscreen shows one: a tick in a round patch of the accent. */
+.mark {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.mark svg {
+  width: 64px;
+  height: 64px;
+}
+
+.mark.is-problem {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* A wait on the touchscreen. */
+.spinner {
+  width: 56px;
+  height: 56px;
+  margin: 28px;
+  flex-shrink: 0;
+  border: 5px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 6s;
+  }
+}
+
+/* The touchscreen's drawings of what to do on the phone (components/setup/PickInSpotify.tsx, OpenBluetooth.tsx). On a short phone the Spotify one is a
+  size smaller and comes after its button, so Open Spotify is in view without scrolling whatever the phone's font
+  makes of the lines above it. */
+@media (height < 760px) {
+  .step .spotify-pick {
+    order: 1;
+    width: 220px;
+    height: 300px;
+  }
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 240px;
+  min-height: 60px;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(90deg, #6dbf73, #2f8f72);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.button:active {
+  filter: brightness(0.92);
+}
+
+.button.is-quiet {
+  width: auto;
+  min-width: 0;
+  padding: 12px 22px;
+  border: 2px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font-size: 18px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  padding: 24px 20px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* A form's buttons, one under the other: the one to tap first, then the quieter one. */
+.actions {
+  display: grid;
+  gap: 12px;
+}
+
+.actions .button.is-quiet {
+  width: 100%;
+}
+
+.input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 60px;
+  padding: 12px 16px;
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+}
+
+.input::placeholder {
+  color: var(--faint);
+}
+
+.input:focus-visible {
+  border-color: var(--accent);
+  outline-offset: 2px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.problem {
+  width: 100%;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--danger);
+  border-radius: 16px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-weight: 600;
+  text-align: left;
+}
+
+.field .problem {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+}
+
+/* A link that is a button keeps a button's look. */
+a.button,
+a.button:visited {
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+
+a.button.is-quiet,
+a.button.is-quiet:visited {
+  color: var(--ink);
+}
+
+/* The location step (Location.tsx): the postcodes near the phone, the largest the best guess, and the
+  stops near the postcode, each a card to tick. As the touchscreen drew them, in one column for a phone. */
+.postcodes,
+.stops {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.postcode {
+  min-height: 60px;
+  padding: 12px 8px;
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.postcode.is-best {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 18px 12px;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-size: 34px;
+  letter-spacing: 1px;
+}
+
+.postcode-tag {
+  color: var(--focus);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.postcode-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.postcode-grid .postcode {
+  font-size: 17px;
+}
+
+.input.is-postcode {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.stops-title {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* The tick is the card's own: the checkbox is there for the form and the keyboard, not to be seen. */
+.stop input {
+  position: absolute;
+  opacity: 0;
+}
+
+.stop:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* A ticked card says so with a tick in its corner too, not by its colour alone. */
+.stop:has(input:checked)::after {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 15px;
+  font-weight: 700;
+  content: '\2713';
+}
+
+.stop:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+}
+
+.stop-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.stop-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 15px;
+  background: #dc241f;
+  color: #fff;
+  font-size: 15px;
+}
+
+.stop-distance {
+  grid-row: 1;
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.stop-lines {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+
+.chip {
+  padding: 2px 9px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.chip.is-bus {
+  background: #dc241f;
+  color: #fff;
+}
+
+/* An LA Metro bus line, and the way its buses go ("SB"): plain, as Metro's buses have no line colours. */
+.chip.is-plain,
+.stop-letter.is-plain {
+  background: var(--surface-raised);
+  color: var(--ink);
+}
+
+/* A New York subway line or an LA Metro Rail line, as each draws it: its letter or number in a circle of its colour. */
+.chip.is-bullet {
+  min-width: 1.6em;
+  padding: 2px 4px;
+  border-radius: 999px;
+  text-align: center;
+}
+
+.chip.is-more {
+  background: var(--surface-raised);
+  color: var(--muted);
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  font-size: 20px;
+  font-weight: 700;
+  list-style: none;
+}
+
+/*
+  What the kiosk's CSS gives the drawings besides their own rules (phone-drawings.css): Tailwind's base for
+  icons, the spin of the one that turns, and the kiosk's reduced motion, which leaves each drawing on its end.
+*/
+.spotify-pick svg,
+.wifi-share svg {
+  display: block;
+}
+
+.spotify-pick .animate-spin,
+.wifi-share .animate-spin {
+  animation: phone-drawings-spin 1s linear infinite;
+}
+
+@keyframes phone-drawings-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* stylelint-disable declaration-no-important -- reduced motion has to beat each drawing's own durations */
+@media (prefers-reduced-motion: reduce) {
+  .spotify-pick *,
+  .wifi-share * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+/* stylelint-enable declaration-no-important */

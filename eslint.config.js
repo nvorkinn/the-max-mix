@@ -94,6 +94,7 @@ export default defineConfig([
     ignores: [
       'node_modules/**',
       'web/dist/**',
+      'web/dist-wizard/**',
       'vendor/**',
       'coverage/**',
       'e2e/playwright-report/**',

@@ -1,0 +1,343 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LONDON_STOPS, LOS_ANGELES_STOPS, NEW_YORK_STOPS, WALWORTH } from '../../../e2e/fake-wizard';
+import { deferred } from '../test/deferred';
+import { findPostcode, locationInUs, postcodesNear, saveLocation, skipLocation } from './api';
+import type { Found } from './api';
+import Location, { LOCATE_MAXIMUM_AGE_MS, LOCATE_TIMEOUT_MS } from './Location';
+
+vi.mock('./api', () => ({
+  locationInUs: vi.fn(),
+  postcodesNear: vi.fn(),
+  findPostcode: vi.fn(),
+  saveLocation: vi.fn(),
+  skipLocation: vi.fn()
+}));
+
+const DEVICE = '0a1b2c3d4e5f';
+const SAVED = { postcode: 'SE17 2PU', place: 'London', stop_count: 1 };
+
+/** The browser's location: `getCurrentPosition` finds the phone in Walworth, unless a test says otherwise. */
+const getCurrentPosition = vi.fn<Geolocation['getCurrentPosition']>();
+
+function open(isQuiet = false) {
+  const on = { onSaved: vi.fn(), onContinue: vi.fn(), onSkipped: vi.fn(), onMoved: vi.fn() };
+  render(<Location deviceId={DEVICE} isQuiet={isQuiet} {...on} />);
+  return on;
+}
+
+/** Types a postcode into the box and sends it. */
+function send(typed: string) {
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: typed } });
+  fireEvent.click(screen.getByRole('button', { name: 'Use' }));
+}
+
+/** Opens the box from the first page and sends a postcode, which the server answers with `answer`. */
+async function typeFor(answer: Found, typed = 'SE17 2PU') {
+  vi.mocked(findPostcode).mockResolvedValue(answer);
+  fireEvent.click(await screen.findByRole('button', { name: /^Type my/ }));
+  send(typed);
+}
+
+beforeEach(() => {
+  vi.mocked(locationInUs).mockResolvedValue(false);
+  getCurrentPosition.mockImplementation(found => {
+    found({ coords: WALWORTH } as GeolocationPosition);
+  });
+  vi.stubGlobal('navigator', { geolocation: { getCurrentPosition } });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+describe('Location', () => {
+  it('asks where the touchscreen is, with three ways to answer', () => {
+    open();
+    expect(screen.getByRole('heading', { name: 'Where is your touchscreen?' })).toBeInTheDocument();
+    expect(
+      screen.getByText('It shows the weather, local notices and live departures for where it is.')
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Use my location',
+      'Type my postcode',
+      'Skip for now'
+    ]);
+    // Never asked before the tap.
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('says ZIP code where the place seems to be in the US', async () => {
+    vi.mocked(locationInUs).mockResolvedValue(true);
+    open();
+    expect(await screen.findByRole('button', { name: 'Type my ZIP code' })).toBeInTheDocument();
+    expect(locationInUs).toHaveBeenCalledWith(DEVICE);
+    fireEvent.click(screen.getByRole('button', { name: 'Type my ZIP code' }));
+    expect(screen.getByRole('heading', { name: "What's your ZIP code?" })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'ZIP code' })).toBeInTheDocument();
+  });
+
+  it('has no Use my location where the browser cannot say where the phone is', () => {
+    vi.stubGlobal('navigator', {});
+    open();
+    expect(screen.queryByRole('button', { name: 'Use my location' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Type my postcode' })).toBeInTheDocument();
+  });
+
+  it('says it is waiting for the touchscreen on its first page only', () => {
+    open(true);
+    const offline = 'Waiting for the touchscreen. Check that it is switched on and online.';
+    expect(screen.getByText(offline)).toHaveAttribute('role', 'status');
+    fireEvent.click(screen.getByRole('button', { name: 'Type my postcode' }));
+    expect(screen.queryByText(offline)).not.toBeInTheDocument();
+  });
+
+  it("finds the phone on a tap, and offers the postcodes near it, the server's best guess first", async () => {
+    const near = deferred<Awaited<ReturnType<typeof postcodesNear>>>();
+    vi.mocked(postcodesNear).mockReturnValue(near.promise);
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+    expect(getCurrentPosition).toHaveBeenCalledExactlyOnceWith(expect.any(Function), expect.any(Function), {
+      enableHighAccuracy: true,
+      timeout: LOCATE_TIMEOUT_MS,
+      maximumAge: LOCATE_MAXIMUM_AGE_MS
+    });
+    expect(LOCATE_TIMEOUT_MS).toBe(15_000);
+    expect(LOCATE_MAXIMUM_AGE_MS).toBe(60_000);
+    expect(screen.getByRole('status')).toHaveTextContent('Finding where you are…');
+    expect(screen.getByRole('button', { name: 'Use my location' })).toBeDisabled();
+    expect(postcodesNear).toHaveBeenCalledExactlyOnceWith(DEVICE, WALWORTH);
+
+    near.resolve({ kind: 'postcodes', us: false, postcodes: ['SE17 2PU', 'SE17 1JE', 'SE17 2NA'] });
+    expect(await screen.findByRole('heading', { name: 'Is this your postcode?' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Our best guess SE17 2PU' })).toHaveClass('is-best');
+    expect(screen.getByText('Or one of these nearby?')).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+      'Our best guess SE17 2PU',
+      'SE17 1JE',
+      'SE17 2NA',
+      'Not here? Type it in',
+      'Skip for now'
+    ]);
+
+    vi.mocked(findPostcode).mockResolvedValue({ kind: 'stops', stops: LONDON_STOPS });
+    fireEvent.click(screen.getByRole('button', { name: 'SE17 1JE' }));
+    expect(await screen.findByText('Tap the stops you use most.')).toBeInTheDocument();
+    expect(findPostcode).toHaveBeenCalledExactlyOnceWith(DEVICE, 'SE17 1JE');
+  });
+
+  it('offers the one postcode near, with no others, and the box for another', async () => {
+    vi.mocked(postcodesNear).mockResolvedValue({ kind: 'postcodes', us: true, postcodes: ['10036'] });
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+    expect(await screen.findByRole('heading', { name: 'Is this your ZIP code?' })).toBeInTheDocument();
+    expect(screen.queryByText('Or one of these nearby?')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Not here? Type it in' }));
+    expect(screen.getByRole('textbox', { name: 'ZIP code' })).toHaveValue('');
+  });
+
+  it('asks to type the postcode when the phone will not say where it is', () => {
+    getCurrentPosition.mockImplementation((_found, refused) => {
+      refused?.({ code: 1 } as GeolocationPositionError);
+    });
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+    expect(screen.getByRole('heading', { name: "What's your postcode?" })).toBeInTheDocument();
+    expect(screen.getByText("We couldn't get this phone's location. Type your postcode instead.")).toBeInTheDocument();
+    expect(postcodesNear).not.toHaveBeenCalled();
+    // Back is the first page again, where the phone can be asked once more.
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('button', { name: 'Use my location' })).toBeEnabled();
+    expect(screen.queryByText('Finding where you are…')).not.toBeInTheDocument();
+  });
+
+  it('asks to type it when the server finds no postcode near, takes no position, or does not answer', async () => {
+    vi.mocked(postcodesNear).mockResolvedValue({ kind: 'postcodes', us: false, postcodes: [] });
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+    expect(await screen.findByText("We couldn't find a postcode near you. Type it in instead.")).toBeInTheDocument();
+
+    vi.mocked(postcodesNear).mockResolvedValue({ kind: 'no_position' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+    expect(
+      await screen.findByText("We couldn't get this phone's location. Type your postcode instead.")
+    ).toBeInTheDocument();
+
+    vi.mocked(postcodesNear).mockResolvedValue({ kind: 'problem', problem: 'unavailable' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong there. Try again?');
+  });
+
+  it('says the setup has moved on when the server says it is not at this step', async () => {
+    vi.mocked(postcodesNear).mockResolvedValue({ kind: 'not_at_step' });
+    const { onMoved } = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+    await waitFor(() => {
+      expect(onMoved).toHaveBeenCalledTimes(1);
+    });
+    await typeFor({ kind: 'not_at_step' });
+    await waitFor(() => {
+      expect(onMoved).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('says what was wrong with a typed postcode, in the words for where it seems to be, and keeps it in the box', async () => {
+    open();
+    await typeFor({ kind: 'problem', problem: 'unknown', us: true }, ' 00000 ');
+    expect(await screen.findByRole('alert')).toHaveTextContent("Hmm, we couldn't find that ZIP code.");
+    expect(findPostcode).toHaveBeenCalledExactlyOnceWith(DEVICE, '00000');
+    expect(screen.getByRole('heading', { name: "What's your ZIP code?" })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'ZIP code' })).toHaveValue(' 00000 ');
+
+    vi.mocked(findPostcode).mockResolvedValue({ kind: 'problem', problem: 'not_a_postcode', us: false });
+    send('nope');
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        "That doesn't look like a UK or Norwegian postcode, or a US ZIP code."
+      );
+    });
+    expect(screen.getByRole('textbox', { name: 'Postcode' })).toHaveValue('nope');
+
+    // No word on the country: the words stay as they were.
+    vi.mocked(findPostcode).mockResolvedValue({ kind: 'problem', problem: 'unavailable' });
+    send('SE17 2PU');
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong there. Try again?');
+    });
+    expect(screen.getByRole('textbox', { name: 'Postcode' })).toHaveValue('SE17 2PU');
+  });
+
+  it('lists the stops near a London postcode, and saves the ones ticked', async () => {
+    const { onSaved, onContinue } = open();
+    await typeFor({ kind: 'stops', stops: LONDON_STOPS });
+    expect(
+      await screen.findByRole('heading', { name: 'The touchscreen can show live bus and Tube times' })
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 3 }).map(title => title.textContent)).toEqual([
+      'Stations',
+      'Bus stops'
+    ]);
+    expect(screen.queryByText('Data: LA Metro')).not.toBeInTheDocument();
+    // A Tube line in TfL's colours, a bus stop with its letter and its routes in bus red, the rest counted.
+    expect(screen.getByText('Bakerloo')).toHaveStyle({ background: '#a45a2a', color: '#fff' });
+    expect(screen.getByText('Bakerloo')).not.toHaveClass('is-bullet');
+    expect(screen.getByText('E')).toHaveClass('stop-letter');
+    expect(screen.getByText('E')).not.toHaveClass('is-plain');
+    expect(screen.getByText('12')).toHaveClass('chip', 'is-bus');
+    expect(screen.getByText('+4')).toHaveClass('chip', 'is-more');
+    expect(screen.getByText('650 m')).toHaveClass('stop-distance');
+
+    const kennington = screen.getByRole('checkbox', { name: /Kennington/ });
+    const eastStreet = screen.getByRole('checkbox', { name: /East Street/ });
+    fireEvent.click(kennington);
+    fireEvent.click(eastStreet);
+    fireEvent.click(kennington);
+    expect(kennington).not.toBeChecked();
+    expect(eastStreet).toBeChecked();
+
+    vi.mocked(saveLocation).mockResolvedValue({ kind: 'saved', saved: SAVED });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('heading', { name: "You're all set!" })).toBeInTheDocument();
+    expect(saveLocation).toHaveBeenCalledExactlyOnceWith(DEVICE, LONDON_STOPS.place, ['490013767E']);
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['SE17 2PU', 'London', '1 stop']);
+    expect(
+      screen.getByText("You can change these, or add more stops, in the touchscreen's settings whenever you like.")
+    ).toBeInTheDocument();
+    expect(onContinue).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws New York's subway lines as bullets, with no bus stops", async () => {
+    open();
+    await typeFor({ kind: 'stops', stops: NEW_YORK_STOPS }, '10036');
+    expect(
+      await screen.findByRole('heading', { name: 'The touchscreen can show live subway times' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('N')).toHaveClass('chip', 'is-bullet');
+    expect(screen.getByText('N')).toHaveStyle({ background: '#fccc0a', color: '#000' });
+    expect(screen.getAllByRole('heading', { level: 3 }).map(title => title.textContent)).toEqual(['Stations']);
+  });
+
+  it("draws LA Metro's bus lines plain, and credits Metro", async () => {
+    open();
+    await typeFor({ kind: 'stops', stops: LOS_ANGELES_STOPS }, '90017');
+    expect(
+      await screen.findByRole('heading', { name: 'The touchscreen can show live Metro times' })
+    ).toBeInTheDocument();
+    expect(screen.getByText('SB')).toHaveClass('stop-letter', 'is-plain');
+    expect(screen.getByText('720')).toHaveClass('chip', 'is-plain');
+    expect(screen.getByText('Data: LA Metro')).toBeInTheDocument();
+  });
+
+  it('lists bus stops alone where no station is near, one with no letter', async () => {
+    open();
+    const [first] = LONDON_STOPS.bus_stops;
+    await typeFor({
+      kind: 'stops',
+      stops: { ...LONDON_STOPS, stations: [], bus_stops: first ? [{ ...first, letter: '' }] : [] }
+    });
+    expect(await screen.findByText('East Street')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 3 }).map(title => title.textContent)).toEqual(['Bus stops']);
+    expect(screen.queryByText('E')).not.toBeInTheDocument();
+  });
+
+  it('says what was saved at once where no stop is near the postcode', async () => {
+    const { onSaved } = open();
+    await typeFor({ kind: 'saved', saved: { postcode: '0150', place: null, stop_count: 0 } }, '0150');
+    expect(await screen.findByRole('heading', { name: "You're all set!" })).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['0150', 'No stops yet']);
+    expect(onSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts several stops, and goes back to the box when the save is refused', async () => {
+    open();
+    await typeFor({ kind: 'stops', stops: LONDON_STOPS });
+    await screen.findByText('Tap the stops you use most.');
+    vi.mocked(saveLocation).mockResolvedValue({ kind: 'problem', problem: 'unavailable' });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong there. Try again?');
+    expect(saveLocation).toHaveBeenCalledWith(DEVICE, LONDON_STOPS.place, []);
+    expect(screen.getByRole('textbox', { name: 'Postcode' })).toHaveValue('SE17 2PU');
+
+    vi.mocked(findPostcode).mockResolvedValue({ kind: 'saved', saved: { ...SAVED, stop_count: 3 } });
+    send('SE17 2PU');
+    expect(await screen.findByText('3 stops')).toBeInTheDocument();
+  });
+
+  it('skips for now, once, and stays when the server did not take it', async () => {
+    const skipped = deferred<boolean>();
+    vi.mocked(skipLocation).mockReturnValue(skipped.promise);
+    const { onSkipped } = open();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    expect(screen.getByRole('button', { name: 'Skip for now' })).toBeDisabled();
+    skipped.resolve(false);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Skip for now' })).toBeEnabled();
+    });
+    expect(onSkipped).not.toHaveBeenCalled();
+
+    vi.mocked(skipLocation).mockResolvedValue(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await waitFor(() => {
+      expect(onSkipped).toHaveBeenCalledTimes(1);
+    });
+    expect(skipLocation).toHaveBeenCalledWith(DEVICE);
+  });
+
+  it('drops the answer about the country once it is gone', async () => {
+    const inUs = deferred<boolean>();
+    vi.mocked(locationInUs).mockReturnValue(inUs.promise);
+    const on = { onSaved: vi.fn(), onContinue: vi.fn(), onSkipped: vi.fn(), onMoved: vi.fn() };
+    const { unmount } = render(<Location deviceId={DEVICE} isQuiet={false} {...on} />);
+    unmount();
+    inUs.resolve(true);
+    await Promise.resolve();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});

@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page, Route } from '@playwright/test';
 import { DEVICE_CONFIGS, fakeCountdownServer, fakeSetup, SPOTIFY_REDIRECT } from './fake-countdown.ts';
+import { openPhoneWizard, SETTINGS_SITE, WIZARD_ADDRESS } from './fake-phone.ts';
 import { fakeSignedOutSoloist } from './fake-soloist.ts';
 import { PIXEL } from './fake-spotify.ts';
+import { WALWORTH } from './fake-wizard.ts';
 
 // countdown-server's screens' API, as the app's config names it (web/public/config.json).
 const API = 'https://api.countdown.build';
@@ -171,7 +173,8 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
 
   const size = { width: 1280, height: 800 };
   test(`walks through every chapter in step with the phone at ${size.width}x${size.height}`, async ({
-    page
+    page,
+    context
   }, testInfo) => {
     await page.setViewportSize(size);
     const shot: Shot = async name => {
@@ -179,6 +182,19 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
         body: await page.screenshot(),
         contentType: 'image/png'
       });
+    };
+    // The owner's phone, which goes through its half of the setup (web/src/wizard) beside the kiosk: a page of a
+    // phone's size on the settings site. It can say where it is, and stays open at the end, where the wizard closes
+    // a page the browser lets it close.
+    const phone = await context.newPage();
+    await phone.setViewportSize({ width: 390, height: 844 });
+    await phone.addInitScript(() => {
+      Object.defineProperty(globalThis, 'close', { value: () => 'stays open' });
+    });
+    await context.grantPermissions(['geolocation'], { origin: SETTINGS_SITE });
+    await context.setGeolocation(WALWORTH);
+    const phoneShot: Shot = async name => {
+      await testInfo.attach(`setup-phone-${name}`, { body: await phone.screenshot(), contentType: 'image/png' });
     };
     let isOnline = false;
     await page.route('http://127.0.0.1:7341/wifi/status', route =>
@@ -237,11 +253,16 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     await expect(page.getByText('Sign in to Spotify on your phone.')).toBeVisible();
     await expect(code).toHaveCount(0);
     await shot('3-spotify');
-    // The server makes the sign-in when the phone gets there, and the kiosk finishes it once the phone is back from
-    // Spotify, with the verifier it kept and where Spotify sent the phone.
+    // The pairing page sends the phone on to the setup, whose wizard asks the server for the sign-in and goes to
+    // Spotify with it. Back from there, it waits for the kiosk, which finishes the sign-in with the verifier it kept
+    // and where Spotify sent the phone.
     const soloist = await fakeSignedOutSoloist(page);
-    setup.phone.goesToSpotify();
-    setup.phone.comesBackFromSpotify({ code: 'the-code' });
+    const asked = await openPhoneWizard(phone, setup);
+    await expect(phone).toHaveURL(WIZARD_ADDRESS);
+    // Once before Spotify, for the sign-in to go to, and again back from it, when there is none.
+    await expect.poll(() => asked.filter(path => path === '/spotify').length).toBeGreaterThan(1);
+    await expect(phone.getByRole('status')).toHaveText('One moment…');
+    await phoneShot('3-spotify-wait');
     await skip(SERVER_READ_MS);
 
     // Signed in: the kiosk asks for the Soloist key code at once, which moves both on to the key.
@@ -261,7 +282,12 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     // Whoever lost the page on their phone can have the code back.
     await page.getByRole('button', { name: 'Lost the page on your phone? Show the code again' }).click();
     await expect(code).toBeVisible();
-    setup.phone.savesKey('max');
+    // The phone is on the key too, and saves one.
+    await expect(phone.getByRole('heading', { name: 'Your Spotify Soloist key' })).toBeVisible();
+    await phoneShot('4-soloist-key');
+    await phone.getByLabel('API key').fill('a-soloist-key');
+    await phone.getByRole('button', { name: 'Save key' }).click();
+    await expect.poll(() => owned.soloistKeys.has('max')).toBe(true);
     await skip(SOLOIST_KEY_READ_MS);
     await expect.poll(soloist.saidSignedOut).toBe(true);
 
@@ -273,6 +299,13 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     await expect(page.getByRole('region', { name: 'Soloist' })).toBeVisible();
     expect(setup.reports[0]?.soloist_device).toBe('The Max Mix');
     await shot('4b-spotify-pick');
+    // So does the phone, by the same name, with Spotify one tap away.
+    await expect(phone.getByText('In your Spotify app, select The Max Mix as the speaker.')).toBeVisible();
+    await expect(phone.getByRole('link', { name: 'Open Spotify' })).toHaveAttribute(
+      'href',
+      'https://open.spotify.com/'
+    );
+    await phoneShot('4b-spotify-pick');
     soloist.signIn();
 
     // Soloist is signed in, which the kiosk tells the server: both go on to Location, with nothing to tap here. They
@@ -291,16 +324,40 @@ test.describe('A new kiosk’s first-time setup', { tag: '@registration' }, () =
     await shot('5b-location-code');
     await expectOnScreen(page, [lead, code]);
 
-    // Location is saved (or skipped) on the phone, and the kiosk gets its config again.
+    // The phone, back from Spotify, says the sign-in worked and waits for Continue. Then it finds itself, offers the
+    // postcodes near it, and the stops near the one picked.
+    await expect(phone.getByRole('status')).toHaveText('Successful');
+    await phoneShot('5-signed-in');
+    await phone.getByRole('button', { name: 'Continue' }).click();
+    await phone.getByRole('button', { name: 'Use my location' }).click();
+    await expect(phone.getByRole('heading', { name: 'Is this your postcode?' })).toBeVisible();
+    await phoneShot('5b-postcodes');
+    await phone.getByRole('button', { name: 'Our best guess SE17 2PU' }).click();
+    await expect(
+      phone.getByRole('heading', { name: 'The touchscreen can show live bus and Tube times' })
+    ).toBeVisible();
+    await phone.getByRole('checkbox', { name: /Kennington/ }).check();
+    await phoneShot('5c-stops');
+
+    // Location is saved on the phone, which says what was set, and the kiosk gets its config again.
     const bluetooth = await fakePhonePairing(page);
-    setup.phone.savesLocation({ notice_board: { postcode: 'SE17 2PU', country: 'GB', address: null } });
+    await phone.getByRole('button', { name: 'Continue' }).click();
+    await expect(phone.getByRole('listitem')).toHaveText(['SE17 2PU', 'London', '1 stop']);
     await skip(SERVER_READ_MS);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('maxmix.deviceConfig'))).toContain('SE17 2PU');
+    // Continue there shows how to get the phone ready for the kiosk's Bluetooth.
+    await phone.getByRole('button', { name: 'Continue' }).click();
+    await expect(phone.getByRole('heading', { name: 'Bluetooth', exact: true })).toBeVisible();
+    await phoneShot('6-bluetooth');
 
     // Presence, which the server hears of once the phone is paired.
     await pairPhone(page, bluetooth, shot, skip);
     await expect.poll(() => setup.step()).toBe('done');
     await expect(chapters).toHaveClass(Array.from({ length: 6 }, () => /is-done/));
+    // The phone says so too, and asks no more.
+    await expect(phone.getByRole('heading', { name: 'All set' })).toBeVisible();
+    await expect(phone.getByText('Your screen is ready.')).toBeVisible();
+    await phoneShot('7-ready');
 
     // Done tells the server, opens the app, and the next start doesn't come back to the wizard.
     await page.getByRole('button', { name: 'Done' }).click();

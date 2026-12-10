@@ -1,6 +1,7 @@
 node_modules
 .eslintcache
 dist
+dist-wizard
 .env
 .DS_Store
 *.log

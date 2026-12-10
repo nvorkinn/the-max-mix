@@ -35,6 +35,10 @@ export const AREAS: Area[] = [
       /^web\/src\/countdown\//,
       /^web\/src\/hooks\/useDeviceConfig/,
       /^web\/src\/components\/setup\//,
+      // The phone's half of the setup, a build of its own (web/vite.wizard.config.ts).
+      /^web\/src\/wizard\//,
+      /^web\/wizard\//,
+      /^web\/vite\.wizard\.config\.ts$/,
       /^web\/src\/hooks\/useSoloistSignIn/,
       /^web\/src\/hooks\/(useSetupStatus|usePhoneSignIn)/,
       /^web\/src\/spotify\/soloistSignIn/,
