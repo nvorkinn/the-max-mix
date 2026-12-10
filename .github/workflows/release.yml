@@ -11,6 +11,11 @@ name: Release
 # (server/src/image-update.ts), and stable Pis, which read releases/latest, never see a pre-release. A plain v1.2.3 tag
 # is refused: Actions > Promote makes it from a beta release.
 #
+# The release also carries the phone's half of the setup wizard (web/src/wizard) as wizard-<tag>.tar.gz, with a GitHub
+# artifact attestation that this workflow built it: countdown-server downloads it for a kiosk that runs the release,
+# checks the attestation, and serves it to the owner's phone. It is up before the bundle, so no Pi runs a release whose
+# wizard is not there yet.
+#
 # Run it by hand with an existing tag to make that release current again, which rolls the Pis back (or forward) to its
 # bundle at their next update: a beta tag points the beta channel at it, a stable tag marks it as the latest release.
 # The bundle's signing key comes from OpenBao, which the bundle job logs in to with the runner's GitHub identity
@@ -89,10 +94,59 @@ jobs:
       contents: read
       id-token: write
 
+  # The phone's half of the setup wizard, built from the pushed tag: a static site with index.html at the archive's
+  # root and nothing but files and folders in it, which countdown-server unpacks under /wizard/<tag>/. The attestation
+  # names the archive by its digest and this workflow as its builder, so promote.yml can put the very same bytes on the
+  # stable release under the stable tag's name and they still verify. A run by hand keeps the one the release has.
+  wizard:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # GitHub's OIDC token, which signs the attestation as this workflow
+      attestations: write # to store the attestation with the repository
+    env:
+      ARCHIVE: wizard-${{ github.ref_name }}.tar.gz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: modules
+        with:
+          path: node_modules
+          key: node-modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package-lock.json') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build the wizard
+        run: npm run build:wizard
+      - name: Pack the wizard
+        run: scripts/pack-wizard.sh web/dist-wizard "$ARCHIVE"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ env.ARCHIVE }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wizard
+          path: ${{ env.ARCHIVE }}
+          # A .tar.gz: compressing it again only costs time.
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
   # A separate job, so that only this step, which runs no code from the repository, can write to it.
   publish:
-    needs: [check, bundle]
-    if: ${{ !cancelled() && needs.check.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.bundle.result) }}
+    needs: [check, bundle, wizard]
+    if: >-
+      ${{ !cancelled() && needs.check.result == 'success'
+      && contains(fromJSON('["success", "skipped"]'), needs.bundle.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.wizard.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -106,8 +160,12 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: bundle
-      # A new beta tag gets a new pre-release, with its bundle last and bundle.txt, which names it, after that. A run by
-      # hand needs the bundle the release already has.
+      - if: needs.wizard.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wizard
+      # A new beta tag gets a new pre-release, with the wizard first, its bundle last and bundle.txt, which names it,
+      # after that. A run by hand needs the bundle the release already has, and leaves its wizard as it is.
       - name: Publish the GitHub release
         run: |
           if [[ ! -f the-max-mix.raucb ]] \
@@ -128,6 +186,7 @@ jobs:
             if [[ -n $stable && $latest != "$stable" ]]; then
               gh release edit "$stable" --latest
             fi
+            gh release upload "$TAG" "wizard-$TAG.tar.gz" --clobber
             stem="the-max-mix-$TAG"
             for kind in raucb app.tar.gz app.json app.json.sig; do
               mv "the-max-mix.$kind" "$stem.$kind"
