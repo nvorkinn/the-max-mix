@@ -96,6 +96,17 @@ describe('PersonWizard', () => {
     await expect(screen.container).toMatchScreenshot('sign-in-spotify');
   });
 
+  it("goes on to the Soloist key after signing in again, as the player's Soloist key needed opens it", async () => {
+    fake.key = 'missing';
+    fake.isBackFromSpotify = true;
+    const { screen, dialog } = await open('Soloist', { kind: 'sign-in', person: OLA }, 'Sign in to Spotify');
+    await expect
+      .element(dialog.getByRole('img', { name: 'QR code to add the Soloist key on your phone' }))
+      .toBeVisible();
+    expectLikeTheSetup(dialog.element());
+    await expect(screen.container).toMatchScreenshot('sign-in-soloist');
+  });
+
   it("pairs someone's phone with the setup's Presence page alone", async () => {
     const { screen, dialog } = await open('Presence', { kind: 'pair', person: OLA }, 'Pair Ola’s phone');
     await expect.element(dialog.getByRole('button', { name: 'OK' })).toBeVisible();

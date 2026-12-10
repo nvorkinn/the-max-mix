@@ -193,14 +193,31 @@ describe('PersonWizard, adding someone', () => {
 describe('PersonWizard, signing someone in again', () => {
   const EXPIRED: PersonOnKiosk = { ...NIKOLAI, signedIn: false };
 
-  it('signs that person in with the Spotify chapter, never asking about the Soloist key', () => {
+  it('signs that person in with the Spotify chapter, asking whether the kiosk has its Soloist key', () => {
     open({ kind: 'sign-in', person: EXPIRED });
     expect(screen.getByRole('dialog', { name: 'Sign in to Spotify' })).toBeInTheDocument();
     expect(chapters().map(item => item.textContent)).toEqual(['Spotify', 'Presence']);
     expect(current()).toBe('Spotify');
     expect(code('Sign in to Spotify')).toBe(SIGN_IN_PAGE);
     expect(usePhoneSignIn).toHaveBeenLastCalledWith(expect.any(Function), 'nikolai');
-    expect(useSoloistKeyStatus).toHaveBeenLastCalledWith(false);
+    expect(useSoloistKeyStatus).toHaveBeenLastCalledWith(true);
+  });
+
+  it('shows the code for the Soloist key once they are back, while the kiosk has none', () => {
+    // As the player's "Soloist key needed" opens it, for whoever is playing.
+    vi.mocked(useSoloistKeyStatus).mockReturnValue('missing');
+    const { rerender } = open({ kind: 'sign-in', person: { ...NIKOLAI, active: true } });
+    expect(chapters().map(item => item.textContent)).toEqual(['Spotify', 'Soloist', 'Presence']);
+    vi.mocked(peopleOnKiosk).mockReturnValue([{ ...NIKOLAI, active: true, phoneAddress: 'AA:01' }]);
+    act(() => vi.mocked(usePhoneSignIn).mock.lastCall?.[0]());
+    expect(current()).toBe('Soloist');
+    expect(code('QR code to add the Soloist key on your phone')).toBe(
+      'https://app.countdown.build/device/0a1b2c3d4e5f/soloist-key'
+    );
+    vi.mocked(useSoloistKeyStatus).mockReturnValue('saved');
+    rerender();
+    expect(screen.getByText('Nikolai is signed in')).toBeInTheDocument();
+    expect(ticked()).toEqual(['Spotify', 'Soloist', 'Presence']);
   });
 
   it('is done once they are back when their phone is paired, and reloads the app', async () => {

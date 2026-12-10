@@ -5,7 +5,13 @@ import { translate } from '../i18n/translate';
 import type { Translate } from '../i18n/translate';
 import { describePlayback } from './PlaybackNotice';
 
-const fixes = { onSettings: vi.fn(), onChooseSpeaker: vi.fn(), onRefresh: vi.fn(), onReconnect: vi.fn() };
+const fixes = {
+  onSettings: vi.fn(),
+  onChooseSpeaker: vi.fn(),
+  onRefresh: vi.fn(),
+  onReconnect: vi.fn(),
+  onSoloistKey: vi.fn()
+};
 const inLanguage =
   (language: Language): Translate =>
   (id, args) =>
@@ -24,5 +30,14 @@ describe('describePlayback', () => {
   it('asks for this kiosk to be picked before Soloist has said its name', () => {
     const notice = { kind: 'problem', problem: { message: '', recovery: 'pick-on-phone' } } as const;
     expect(describePlayback(notice, inLanguage('en'), fixes).title).toBe('Pick this kiosk in Spotify on your phone');
+  });
+
+  it('offers to add the Soloist key when the kiosk has none', () => {
+    const notice = { kind: 'problem', problem: { message: '', recovery: 'soloist-key' } } as const;
+    const described = describePlayback(notice, inLanguage('en'), fixes);
+    expect(described.title).toBe('Soloist key needed');
+    expect(described.action?.label).toBe('Add key');
+    described.action?.run();
+    expect(fixes.onSoloistKey).toHaveBeenCalled();
   });
 });
