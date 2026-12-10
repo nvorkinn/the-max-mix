@@ -1,8 +1,14 @@
 // How the location step draws what countdown-server found: the postcodes near the phone, and the stations and bus
 // stops near a postcode, which the server answers as it found them (the contract's NearbyPostcode and
-// NearbyStopResult). The names, distances, chips and colours here are the ones the server's own pages drew.
+// NearbyStopResult). The names, distances and chips here are the ones the server's own pages drew; a line's colours
+// are the tablet's (components/dashboard/icons.ts), so the phone and the departure board paint it alike.
 import type { NearbyPostcode, NearbyStopResult, SetupPostcodeAnswer } from 'countdown-api';
-import { FALLBACK_LINE_COLOURS, LAMETRO_LINE_COLOURS, LINE_COLOURS } from '../components/dashboard/icons';
+import {
+  FALLBACK_LINE_COLOURS,
+  LAMETRO_LINE_COLOURS,
+  LINE_COLOURS,
+  MTA_LINE_COLOURS
+} from '../components/dashboard/icons';
 
 type Colours = readonly [background: string, text: string];
 
@@ -22,46 +28,21 @@ const TFL_LINE_IDS: Readonly<Record<string, string>> = {
   'waterloo & city': 'waterloo-city'
 };
 
-// cspell:ignore BDFM NQRW
-/**
- * New York's subway lines' colours by their bullet, as the MTA's GTFS paints its routes (routes.txt), which is where
- * countdown-server took them from: not the shades of the subway's signs, which the tablet's departures are in.
- */
-const MTA_TRUNKS: readonly (readonly [bullets: readonly string[], background: string, text: string])[] = [
-  [['1', '2', '3'], '#d82233', '#fff'],
-  [['4', '5', '6'], '#009952', '#fff'],
-  [['7'], '#9a38a1', '#fff'],
-  [['A', 'C', 'E'], '#0062cf', '#fff'],
-  [['B', 'D', 'F', 'M'], '#eb6800', '#fff'],
-  [['G'], '#799534', '#fff'],
-  [['J', 'Z'], '#8e5c33', '#fff'],
-  [['L', 'S'], '#7c858c', '#fff'],
-  [['N', 'Q', 'R', 'W'], '#f6bc26', '#000'],
-  [['SIR'], '#08179c', '#fff']
-];
-/** A line the MTA or LA Metro has no colour for here: their grey. */
-const US_FALLBACK_COLOURS: Colours = ['#808183', '#fff'];
-
 /** A table's entry, and nothing an object has of its own accord ("constructor"). */
 const entry = (table: Readonly<Record<string, Colours>>, key: string): Colours | undefined =>
   Object.hasOwn(table, key) ? table[key] : undefined;
 
-function mtaColours(bullet: string): Colours {
-  const trunk = MTA_TRUNKS.find(([bullets]) => bullets.includes(bullet));
-  return trunk ? [trunk[1], trunk[2]] : US_FALLBACK_COLOURS;
+/** The tablet's colours of a station's line: TfL's by the line's name, New York's and LA Metro's by its bullet. */
+function tabletColours(source: NearbyStopResult['source'], line: string): Colours | undefined {
+  if (source === 'mta') return entry(MTA_LINE_COLOURS, line);
+  if (source === 'lametro') return entry(LAMETRO_LINE_COLOURS, line);
+  const lower = line.toLowerCase();
+  return entry(LINE_COLOURS, TFL_LINE_IDS[lower] ?? lower);
 }
 
-function tflColours(name: string): Colours {
-  const lower = name.toLowerCase();
-  return entry(LINE_COLOURS, TFL_LINE_IDS[lower] ?? lower) ?? FALLBACK_LINE_COLOURS;
-}
-
-/** A station's line in its colours, as its source paints them: TfL's by the line's name, the others' by its bullet. */
-function lineColours(source: NearbyStopResult['source'], line: string): Colours {
-  if (source === 'mta') return mtaColours(line);
-  if (source === 'lametro') return entry(LAMETRO_LINE_COLOURS, line) ?? US_FALLBACK_COLOURS;
-  return tflColours(line);
-}
+/** A station's line in its colours, as the tablet's departures paint it; its grey for one it has no colour for. */
+const lineColours = (source: NearbyStopResult['source'], line: string): Colours =>
+  tabletColours(source, line) ?? FALLBACK_LINE_COLOURS;
 
 /** A distance as the stops show it: "140 m", or "1.2 km" from a kilometre on. */
 export function distanceText(metres: number): string {
