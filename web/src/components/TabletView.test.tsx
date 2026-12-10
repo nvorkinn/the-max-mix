@@ -86,6 +86,27 @@ vi.mock('./MessagesView', () => ({
     </div>
   )
 }));
+// The wizard has its own tests; here it says what it was opened for.
+vi.mock('./setup/PersonWizard', () => ({
+  default: ({
+    task,
+    onDone,
+    onClose
+  }: {
+    task: { kind: string; person?: { spotifyId: string } };
+    onDone: () => void;
+    onClose: () => void;
+  }) => (
+    <div role="dialog" aria-label="Wizard" data-kind={task.kind} data-person={task.person?.spotifyId}>
+      <button type="button" onClick={onDone}>
+        Fake done
+      </button>
+      <button type="button" onClick={onClose}>
+        Fake cancel
+      </button>
+    </div>
+  )
+}));
 vi.mock('../hooks/useSpotifyPlayer', () => ({ useSpotifyPlayer: () => player.current }));
 vi.mock('../spotify/api', () => api);
 const people = vi.hoisted(() => ({
@@ -788,6 +809,43 @@ describe('TabletView', () => {
     expect(player.current.nextTrack).not.toHaveBeenCalled();
     expect(player.current.togglePlay).not.toHaveBeenCalled();
     expect(player.current.transferPlayback).not.toHaveBeenCalled();
+  });
+
+  describe("the player's Soloist key needed", () => {
+    const soloistKey = { message: 'No Soloist key', recovery: 'soloist-key' };
+    afterEach(() => {
+      people.peopleOnKiosk.mockReturnValue([]);
+    });
+
+    it('signs whoever plays in again in the wizard, which shows the code for the key, and Done reloads', async () => {
+      people.peopleOnKiosk.mockReturnValue([
+        { spotifyId: 'anna', name: 'Anna', imageUrl: '', phoneAddress: '', active: false },
+        { spotifyId: 'max', name: 'Max', imageUrl: '', phoneAddress: '', active: true }
+      ]);
+      setPlayer({ problem: soloistKey });
+      renderOnSpotifyTab(<TabletView />);
+      await flush();
+      const nowPlaying = screen.getByRole('region', { name: 'Now playing' });
+      expect(within(nowPlaying).getByRole('alert')).toHaveTextContent('Soloist key needed');
+      fireEvent.click(within(nowPlaying).getByRole('button', { name: 'Add key' }));
+      const wizard = screen.getByRole('dialog', { name: 'Wizard' });
+      expect(wizard).toHaveAttribute('data-kind', 'sign-in');
+      expect(wizard).toHaveAttribute('data-person', 'max');
+      fireEvent.click(within(wizard).getByRole('button', { name: 'Fake done' }));
+      expect(people.reloadSettings).toHaveBeenCalledOnce();
+    });
+
+    it('adds someone when nobody plays, and Cancel just closes it', async () => {
+      setPlayer({ problem: soloistKey });
+      renderOnSpotifyTab(<TabletView />);
+      await flush();
+      fireEvent.click(screen.getByRole('button', { name: 'Add key' }));
+      const wizard = screen.getByRole('dialog', { name: 'Wizard' });
+      expect(wizard).toHaveAttribute('data-kind', 'add');
+      fireEvent.click(within(wizard).getByRole('button', { name: 'Fake cancel' }));
+      expect(screen.queryByRole('dialog', { name: 'Wizard' })).not.toBeInTheDocument();
+      expect(people.reloadSettings).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps refresh busy and prevents duplicate requests', async () => {

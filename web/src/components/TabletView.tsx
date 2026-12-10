@@ -79,6 +79,8 @@ import LyricsPanel from './LyricsPanel';
 import PodcastsView from './PodcastsView';
 import PanelNav from './PanelNav';
 import SettingsPanel from './SettingsPanel';
+import PersonWizard from './setup/PersonWizard';
+import type { PersonTask } from './setup/PersonWizard';
 import type { SettingsSection } from './SettingsPanel';
 import RestartCountdown from './RestartCountdown';
 import SpeakersView from './SpeakersView';
@@ -190,6 +192,8 @@ export default function TabletView() {
   // Every change of tab fades across the whole screen, whether tapped, idle or from a prompt.
   const goToScreen = (next: TabId) => crossfade(() => setScreen(next));
   const [isDebugOpen, setIsDebugOpen] = useState(false);
+  // The Spotify sign-in, in the wizard's chapters, opened from the player's "Soloist key needed".
+  const [personTask, setPersonTask] = useState<PersonTask | null>(null);
   const [queueError, setQueueError] = useState<string | null>(null);
   // AirPlay, Bluetooth and Sonos need the Pi's server, so they are offered on the kiosk only.
   const [onKiosk] = useState(isKiosk);
@@ -550,6 +554,9 @@ export default function TabletView() {
     });
   };
   const showSettings = () => openSettingsOn('spotify');
+  // A kiosk without its Soloist key signs whoever plays in again: Spotify lets them straight through, and the wizard
+  // then shows the code that adds the key on the owner's phone.
+  const addSoloistKey = () => setPersonTask(activePerson ? { kind: 'sign-in', person: activePerson } : { kind: 'add' });
   // Switching person: the music this tablet plays (itself, or its Sonos) belongs to the person leaving, so it pauses;
   // then the page starts again as the new person. A pause that fails or hangs does not hold the switch up.
   const switchTo = async (spotifyId: string) => {
@@ -751,7 +758,8 @@ export default function TabletView() {
       onSettings: showSettings,
       onChooseSpeaker: chooseSpeaker,
       onRefresh: followingSonos ? sonos.refresh : () => void recoverPlayback(retryPlayback),
-      onReconnect: reconnectPlayer
+      onReconnect: reconnectPlayer,
+      onSoloistKey: addSoloistKey
     });
   useReportProblem('playback', playbackProblem && { ...playbackProblem, busy: isRefreshingPlayback });
   // No internet goes under the warning with the rest; only the kiosk has Wi-Fi settings.
@@ -1022,6 +1030,8 @@ export default function TabletView() {
             ['Current problem', error ?? 'None']
           ]}
         />
+
+        {personTask && <PersonWizard task={personTask} onClose={() => setPersonTask(null)} onDone={reloadSettings} />}
 
         {/* The restart into an update installed in the background (the nightly one, or one started in Settings): it counts
           down over whatever shows, the sleep screen too, so the night's update starts with no one there. */}

@@ -493,7 +493,7 @@ export function useSpotifyPlayer(): UseSpotifyPlayer {
         lastSoloistState() === 'no-key'
           ? {
               message:
-                "To play on the kiosk, its owner adds its Soloist key on their phone, from this screen's page in Countdown's settings.",
+                'To play on the kiosk, its owner adds its Soloist key on their phone, from the code that Add key shows.',
               recovery: 'soloist-key'
             }
           : { message: 'The kiosk player did not start. Try reconnecting.', recovery: 'reconnect' }

@@ -625,6 +625,7 @@ export const STRINGS = {
   'notice.reconnect_spotify': { en: 'Reconnect Spotify', nb: 'Koble til Spotify igjen' },
   'notice.settings_title': { en: 'Check Spotify settings', nb: 'Sjekk Spotify-innstillingene' },
   'notice.soloist_key_title': { en: 'Soloist key needed', nb: 'Soloist-nøkkel trengs' },
+  'notice.add_soloist_key': { en: 'Add key', nb: 'Legg til nøkkel' },
   'notice.pick_on_phone_title': {
     en: 'Pick {device} in Spotify on your phone',
     nb: 'Velg {device} i Spotify på telefonen'

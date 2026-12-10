@@ -208,7 +208,7 @@ describe('useSpotifyPlayer with the kiosk player', () => {
     await advance(0);
     await advance(20_000);
     expect(result.current.error).toBe(
-      "To play on the kiosk, its owner adds its Soloist key on their phone, from this screen's page in Countdown's settings."
+      'To play on the kiosk, its owner adds its Soloist key on their phone, from the code that Add key shows.'
     );
     expect(result.current.problem?.recovery).toBe('soloist-key');
   });

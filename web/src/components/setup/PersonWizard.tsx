@@ -75,9 +75,11 @@ function keyPage(): string | null {
  * the whole app:
  *
  * - Spotify (`add` and `sign-in`): a QR code their phone signs in to Spotify with.
- * - Soloist (`add` only, while the kiosk has no Soloist key, asked of countdown-server as the wizard opens): a QR code
- *   of the settings site's page for the key, which the owner opens on their phone, and the wizard goes on once the
- *   server says the key is saved. A kiosk with its key, or a server that can't say, has no Soloist chapter.
+ * - Soloist (`add` and `sign-in`, while the kiosk has no Soloist key, asked of countdown-server as the wizard opens): a
+ *   QR code of the settings site's page for the key, which the owner opens on their phone, and the wizard goes on once
+ *   the server says the key is saved. A kiosk with its key, or a server that can't say, has no Soloist chapter. The
+ *   player's "Soloist key needed" opens `sign-in` for whoever is playing: Spotify lets someone it already knows straight
+ *   through, so the wizard is soon at the key.
  * - Presence: their phone paired over Bluetooth, as in the setup, then Done. Someone whose phone is already paired
  *   goes straight to Done.
  *
@@ -96,11 +98,11 @@ export default function PersonWizard({
   const [isSignedIn, setIsSignedIn] = useState(task.kind === 'pair');
   const [isPaired, setIsPaired] = useState(false);
   // Asked until the Soloist chapter is over: before the sign-in, so the chapters are known by then, and on it.
-  const [isPastKey, setIsPastKey] = useState(task.kind !== 'add');
+  const [isPastKey, setIsPastKey] = useState(task.kind === 'pair');
   const key = useSoloistKeyStatus(!isPastKey);
   // Once the server has said the key is missing, the chapter stays, ticked when the key is saved.
   const [needsKey, setNeedsKey] = useState(false);
-  if (!needsKey && key === 'missing' && task.kind === 'add') setNeedsKey(true);
+  if (!needsKey && key === 'missing') setNeedsKey(true);
 
   let current: Chapter = 'presence';
   if (!isSignedIn) current = 'spotify';
