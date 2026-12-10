@@ -152,7 +152,7 @@ describe('fetchSoloistKey', () => {
     vi.stubGlobal('fetch', fetch);
     expect(await fetchSoloistKey(REQUEST)).toEqual({ key: 'key-n' });
     const [url = '', init] = fetch.mock.calls[0] ?? [];
-    expect(new Request(url).url).toBe('https://api.countdown.build/api/devices/soloist/key?person=nikolai');
+    expect(new Request(url).url).toBe('https://api.countdown.build/api/devices/soloist/key');
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer device-secret');
   });
 

@@ -204,6 +204,24 @@ describe('Wizard', () => {
     expect(screen.queryByText(OFFLINE)).not.toBeInTheDocument();
   });
 
+  it('shows the key step alone when its address asks for it, following no setup, and says once the key is saved', async () => {
+    vi.mocked(saveSoloistKey).mockResolvedValue('saved');
+    render(<Wizard deviceId={DEVICE} step="soloist_key" />);
+    await advance(0);
+    expect(heading()).toBe('Your Spotify Soloist key');
+    expect(document.title).toBe('Your Spotify Soloist key');
+    fireEvent.change(screen.getByLabelText('API key'), { target: { value: 'a-key' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
+    await advance(0);
+    expect(saveSoloistKey).toHaveBeenCalledExactlyOnceWith(DEVICE, 'a-key');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Key saved');
+    expect(screen.getByText('The touchscreen plays with it from now on. You can close this page.')).toBeInTheDocument();
+    expect(document.title).toBe('Key saved');
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    await advance(POLL_MS * 3);
+    expect(readStatus).not.toHaveBeenCalled();
+  });
+
   it('says the screen is ready, stops asking, and closes the page where the browser lets it', async () => {
     await openAt('done');
     expect(heading()).toBe('All set');

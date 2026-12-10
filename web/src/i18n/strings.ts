@@ -422,8 +422,16 @@ export const STRINGS = {
     en: 'Add this screen to Countdown to sign in.',
     nb: 'Legg til denne skjermen i Countdown for å logge inn.'
   },
-  'soloist.add_key': { en: 'Add Soloist key', nb: 'Legg til Soloist-nøkkel' },
-  'soloist.key_of': { en: '{name}’s Soloist key', nb: 'Soloist-nøkkelen til {name}' },
+  // Adding a person (components/setup/AddPersonWizard.tsx), in the setup wizard's chapters.
+  'add.soloist': {
+    en: 'This screen has no Spotify Soloist key yet, which it needs to play music. Scan the code with the owner’s phone to add one.',
+    nb: 'Denne skjermen har ingen Spotify Soloist-nøkkel ennå, og den trenger en for å spille musikk. Skann koden med telefonen til eieren for å legge til en.'
+  },
+  'add.soloist_code': {
+    en: 'QR code to add the Soloist key on your phone',
+    nb: 'QR-kode for å legge til Soloist-nøkkelen på telefonen'
+  },
+  'add.complete': { en: '{name} is added', nb: '{name} er lagt til' },
 
   // Settings › Lyrics.
   'lyrics.sample_1': { en: 'Under the kitchen light', nb: 'Under lyset på kjøkkenet' },
@@ -777,10 +785,10 @@ export const STRINGS = {
   },
   'wizard.key_paste': { en: 'Paste', nb: 'Lim inn' },
   'wizard.key_save': { en: 'Save key', nb: 'Lagre nøkkelen' },
-  'wizard.key_not_saved': { en: "The key wasn't saved", nb: 'Nøkkelen ble ikke lagret' },
-  'wizard.key_spent': {
-    en: 'This link has expired or has already been used. Ask for a new one on the touchscreen.',
-    nb: 'Denne lenken er utløpt eller allerede brukt. Be om en ny på berøringsskjermen.'
+  'wizard.key_saved': { en: 'Key saved', nb: 'Nøkkelen er lagret' },
+  'wizard.key_saved_note': {
+    en: 'The touchscreen plays with it from now on. You can close this page.',
+    nb: 'Berøringsskjermen spiller med den fra nå av. Du kan lukke denne siden.'
   },
   'wizard.sign_in_lead': {
     en: 'The touchscreen now needs to sign in to Spotify for the first time.',

@@ -123,11 +123,6 @@ a {
   height: 64px;
 }
 
-.mark.is-problem {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-
 /* A wait on the touchscreen. */
 .spinner {
   width: 56px;

@@ -8,7 +8,6 @@ import {
   type PersonStatus,
   removePerson
 } from '../../spotify/auth';
-import { forgetSoloistKey } from '../../countdown/soloistKeys';
 import { isKiosk } from '../../utils/kiosk';
 import ConfirmButton from '../ConfirmButton';
 import PhonePicker from '../PhonePicker';
@@ -17,8 +16,8 @@ import SpotifyIcon from '../SpotifyIcon';
 import SpotifySignInDialog from '../SpotifySignInDialog';
 import { useT } from '../../i18n/translate';
 import type { StringId } from '../../i18n/strings';
+import AddPersonWizard from '../setup/AddPersonWizard';
 import SettingsSection from './SettingsSection';
-import SoloistKeyButton from './SoloistKeyButton';
 
 type ShownStatus = Exclude<PersonStatus, 'unknown'>;
 
@@ -44,8 +43,9 @@ function Face({ person }: Readonly<{ person: PersonOnKiosk }>) {
 
 /**
  * The Spotify page. Everyone signed in on this kiosk as a row of faces, each with a dot for whether their login works
- * (asked of Spotify when the page opens) and a mark on the one playing; then the chosen face's login, phone, Soloist
- * key and removal; then adding a person, or the first sign-in when nobody is signed in.
+ * (asked of Spotify when the page opens) and a mark on the one playing; then the chosen face's login, phone and
+ * removal; then Add, which adds a person in a wizard of the setup's chapters (AddPersonWizard), or the first sign-in
+ * when nobody is signed in.
  */
 export default function SpotifySettings({
   signInError,
@@ -57,6 +57,7 @@ export default function SpotifySettings({
   const t = useT();
   // Who is signing in on a phone: '' for someone new, a person's Spotify ID to sign them in again, null for nobody.
   const [signingInAs, setSigningInAs] = useState<string | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
   const [people, setPeople] = useState(peopleOnKiosk);
   const [statuses, setStatuses] = useState<Record<string, PersonStatus>>({});
   const [chosenId, setChosenId] = useState<string | undefined>();
@@ -122,7 +123,7 @@ export default function SpotifySettings({
               <button
                 type="button"
                 disabled={people.length >= PEOPLE_LIMIT}
-                onClick={() => setSigningInAs('')}
+                onClick={() => setIsAdding(true)}
                 className="person-face"
                 aria-label={t('spotify.add_person')}
               >
@@ -144,7 +145,6 @@ export default function SpotifySettings({
             onRemove={() => {
               const outcome = removePerson(chosen.spotifyId);
               forgetUnlinkedPhone(chosen.phoneAddress);
-              forgetSoloistKey(chosen.spotifyId);
               setChosenId(undefined);
               if (outcome === 'kept') setPeople(peopleOnKiosk());
               else onReload();
@@ -162,6 +162,7 @@ export default function SpotifySettings({
         </button>
       )}
 
+      {isAdding && <AddPersonWizard onClose={() => setIsAdding(false)} onAdded={onReload} />}
       {signingInAs !== null && (
         <SpotifySignInDialog as={signingInAs} onSignedIn={onReload} onClose={() => setSigningInAs(null)} />
       )}
@@ -170,8 +171,8 @@ export default function SpotifySettings({
 }
 
 /**
- * The chosen person: their name and whether their login works, signing in again when it does not, their phone, saving
- * their Soloist key while they have none, and removing them.
+ * The chosen person: their name and whether their login works, signing in again when it does not, their phone, and
+ * removing them.
  */
 function PersonDetail({
   person,
@@ -213,7 +214,6 @@ function PersonDetail({
           onChange={onPhoneChange}
         />
       )}
-      <SoloistKeyButton spotifyId={person.spotifyId} name={name} />
       <ConfirmButton
         label={t('spotify.remove')}
         confirmLabel={t('spotify.remove_confirm')}

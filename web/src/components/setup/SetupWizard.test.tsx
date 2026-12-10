@@ -5,11 +5,11 @@ import userEvent from '../../test/user';
 import { BRAND_NAME } from '../../brand';
 import { cachedDeviceConfig, loadDeviceConfig } from '../../countdown/config';
 import { deviceCredentials, finishSetup } from '../../countdown/registration';
+import { tellSoloistPerson } from '../../countdown/soloist';
 import { usePhonePairing } from '../../hooks/usePhonePairing';
 import { useSetupSignIn } from '../../hooks/usePhoneSignIn';
 import { useScreenSleep } from '../../hooks/useScreenSleep';
 import { useSetupStatus } from '../../hooks/useSetupStatus';
-import { useSoloistKey } from '../../hooks/useSoloistKey';
 import { useSoloistSignIn } from '../../hooks/useSoloistSignIn';
 import { peopleOnKiosk, takePhoneToPair } from '../../spotify/auth';
 import type { PersonOnKiosk } from '../../spotify/auth';
@@ -29,11 +29,11 @@ vi.mock('../../countdown/registration', async importOriginal => ({
 }));
 vi.mock('../../countdown/server', () => ({ countdownServer: () => 'https://countdown.build' }));
 vi.mock('../../countdown/config', () => ({ cachedDeviceConfig: vi.fn(), loadDeviceConfig: vi.fn() }));
+vi.mock('../../countdown/soloist', () => ({ tellSoloistPerson: vi.fn() }));
 vi.mock('../../hooks/usePhonePairing', () => ({ usePhonePairing: vi.fn() }));
 vi.mock('../../hooks/usePhoneSignIn', () => ({ useSetupSignIn: vi.fn() }));
 vi.mock('../../hooks/useScreenSleep', () => ({ useScreenSleep: vi.fn() }));
 vi.mock('../../hooks/useSetupStatus', () => ({ useSetupStatus: vi.fn() }));
-vi.mock('../../hooks/useSoloistKey', () => ({ useSoloistKey: vi.fn() }));
 vi.mock('../../hooks/useSoloistSignIn', () => ({ useSoloistSignIn: vi.fn() }));
 vi.mock('../../spotify/auth', () => ({ peopleOnKiosk: vi.fn(), takePhoneToPair: vi.fn() }));
 vi.mock('../../utils/kiosk', async importOriginal => ({
@@ -106,7 +106,6 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.mocked(deviceCredentials).mockReturnValue(CREDENTIALS);
   vi.mocked(peopleOnKiosk).mockReturnValue([MAX]);
-  vi.mocked(useSoloistKey).mockReturnValue('saved');
   vi.mocked(useSoloistSignIn).mockReturnValue(true);
   vi.mocked(usePhonePairing).mockReturnValue(pairing);
   vi.mocked(hasCamera).mockResolvedValue(false);
@@ -341,7 +340,8 @@ describe('SetupWizard, following the setup on the server', () => {
     onServer({ step: 'spotify', spotify_sign_in: SIGN_IN });
     rerender(<SetupWizard />);
     expect(useSetupSignIn).toHaveBeenLastCalledWith(SIGN_IN, expect.any(Function));
-    expect(useSoloistKey).toHaveBeenLastCalledWith('', false);
+    // Nobody is signed in here yet, so there is no sign-in to tell the server of.
+    expect(report).not.toHaveBeenCalledWith(expect.objectContaining({ spotify_signed_in: true }));
   });
 
   it('says to sign in on the phone on Spotify, and keeps the code for whoever lost the page', async () => {
@@ -356,39 +356,39 @@ describe('SetupWizard, following the setup on the server', () => {
     expect(await screen.findByRole('img', { name: CODE })).toBeInTheDocument();
   });
 
-  it('asks for the Soloist key code as soon as someone is signed in, which is what moves the server on', () => {
+  it('tells the server as soon as someone is signed in, which is what moves it on', () => {
     onServer({ step: 'spotify', spotify_sign_in: SIGN_IN });
-    vi.mocked(useSoloistKey).mockReturnValue({ pageUrl: 'https://countdown.build/soloist?code=c' });
     render(<SetupWizard />);
     expect(current()).toBe('Spotify');
-    expect(useSoloistKey).toHaveBeenLastCalledWith('max', true);
+    expect(report).toHaveBeenCalledWith({ soloist_device: KIOSK, spotify_signed_in: true });
   });
 
   it('says to save the key on the phone while the server waits for it', () => {
     onServer({ step: 'soloist_key' });
-    vi.mocked(useSoloistKey).mockReturnValue({ pageUrl: 'https://countdown.build/soloist?code=c' });
     render(<SetupWizard />);
     expect(chapter('Soloist')).toHaveTextContent('Soloist needs an API key from you.');
     expect(useSetupSignIn).not.toHaveBeenCalled();
   });
 
-  it('waits on Soloist until the key is saved, asking for it for the person signed in', async () => {
+  it('waits on Soloist until the key is saved, with Spotify done and said no more', async () => {
     onServer({ step: 'soloist_key' });
-    vi.mocked(useSoloistKey).mockReturnValue({ pageUrl: 'https://countdown.build/soloist?code=c' });
     render(<SetupWizard />);
     expect(current()).toBe('Soloist');
-    expect(useSoloistKey).toHaveBeenLastCalledWith('max', true);
+    expect(report).not.toHaveBeenCalledWith(expect.objectContaining({ spotify_signed_in: true }));
     expect(screen.queryByRole('img', { name: CODE })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Lost the page on your phone? Show the code again' }));
     expect(await screen.findByRole('img', { name: CODE })).toBeInTheDocument();
     // Soloist only starts once the key is there.
     expect(useSoloistSignIn).toHaveBeenLastCalledWith(false);
+    expect(tellSoloistPerson).not.toHaveBeenCalled();
   });
 
   it('has them pick the kiosk in Spotify by its name at once, then tells the server that Soloist has signed in', () => {
     onServer({ step: 'soloist_sign_in' });
     vi.mocked(useSoloistSignIn).mockReturnValue(false);
     const { rerender } = render(<SetupWizard />);
+    // The kiosk's service starts Soloist with the key, and the kiosk watches it sign in.
+    expect(tellSoloistPerson).toHaveBeenCalledOnce();
     expect(useSoloistSignIn).toHaveBeenLastCalledWith(true);
     // Nothing to wait for: Soloist goes by the kiosk's name.
     expect(chapter('Soloist')).toHaveTextContent(`Open Spotify on your phone and pick ${KIOSK} in the device list.`);

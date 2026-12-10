@@ -111,11 +111,12 @@ function Presence() {
 }
 
 /**
- * The end: the screen is ready. It closes the page if the browser lets it, at once and on Close: browsers close only
- * a tab a script opened, so for one a camera's QR scan opened both may do nothing, and the page stays as the end of
- * the visit. Close is a tap of its own, which some browsers count; still here after it, the button goes.
+ * The end: the screen is ready (or, with `saved`, its Soloist key is). It closes the page if the browser lets it, at
+ * once and on Close: browsers close only a tab a script opened, so for one a camera's QR scan opened both may do
+ * nothing, and the page stays as the end of the visit. Close is a tap of its own, which some browsers count; still here
+ * after it, the button goes.
  */
-function Done() {
+function Done({ saved = false }: Readonly<{ saved?: boolean }>) {
   const t = useT();
   const [isClosing, setIsClosing] = useState(false);
   const [canClose, setCanClose] = useState(true);
@@ -130,8 +131,8 @@ function Done() {
   return (
     <>
       <Tick />
-      <h2 className="lead">{t('wizard.done_lead')}</h2>
-      <p className="note">{t('wizard.done_note')}</p>
+      <h2 className="lead">{t(saved ? 'wizard.key_saved' : 'wizard.done_lead')}</h2>
+      <p className="note">{t(saved ? 'wizard.key_saved_note' : 'wizard.done_note')}</p>
       {canClose && (
         <button
           type="button"
@@ -149,11 +150,32 @@ function Done() {
 }
 
 /**
+ * The key step alone, for a touchscreen set up since that has no Soloist key: the settings site's page for one
+ * (soloistKeyPage) sends the owner's phone here. It follows no setup: once the key is saved, that is the end.
+ */
+function KeyAlone({ deviceId }: Readonly<{ deviceId: string }>) {
+  const t = useT();
+  const [isSaved, setIsSaved] = useState(false);
+  const title = t(isSaved ? 'wizard.key_saved' : 'wizard.key_title');
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
+  return (
+    <main className="page">
+      <h1 className="page-title">{t('wizard.key_title')}</h1>
+      <div className="step">
+        {isSaved ? <Done saved /> : <SoloistKey deviceId={deviceId} onSaved={() => setIsSaved(true)} />}
+      </div>
+    </main>
+  );
+}
+
+/**
  * A touchscreen's setup on its owner's phone: the same step the touchscreen is showing, in the same words. It asks
  * the server which step the setup is at every couple of seconds (useSetupPolling) and shows that one (view.ts), so
  * the phone and the touchscreen stay in step, and says so when the server can't be reached.
  */
-export default function Wizard({ deviceId }: Readonly<{ deviceId: string }>) {
+function Setup({ deviceId }: Readonly<{ deviceId: string }>) {
   const t = useT();
   const [view, dispatch] = useReducer(follow, START);
   // The touchscreen's name as Spotify lists it, and how many times the status has been read.
@@ -237,4 +259,11 @@ export default function Wizard({ deviceId }: Readonly<{ deviceId: string }>) {
       </div>
     </main>
   );
+}
+
+/**
+ * The phone's half of a touchscreen's setup, or with `step` `soloist_key` (the address's `step`) its key step alone.
+ */
+export default function Wizard({ deviceId, step }: Readonly<{ deviceId: string; step?: string | null }>) {
+  return step === 'soloist_key' ? <KeyAlone deviceId={deviceId} /> : <Setup deviceId={deviceId} />;
 }

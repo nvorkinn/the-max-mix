@@ -76,18 +76,6 @@ describe('SoloistKey', () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it("says the key wasn't saved when the touchscreen's code for it is spent", async () => {
-    vi.mocked(saveSoloistKey).mockResolvedValue('spent');
-    open();
-    type('a-key');
-    fireEvent.click(screen.getByRole('button', { name: 'Save key' }));
-    expect(await screen.findByRole('heading', { name: "The key wasn't saved" })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'This link has expired or has already been used. Ask for a new one on the touchscreen.'
-    );
-    expect(screen.queryByLabelText('API key')).not.toBeInTheDocument();
-  });
-
   it('pastes the key from the clipboard and saves it in one tap, with Save key the quieter way', async () => {
     const readText = clipboard(' a-pasted-key\n');
     vi.mocked(saveSoloistKey).mockResolvedValue('saved');

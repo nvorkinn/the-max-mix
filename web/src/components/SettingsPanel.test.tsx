@@ -9,10 +9,7 @@ import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/to
 import { DEFAULT_LYRICS_STYLE, getLyricsStyle, setLyricsStyle } from '../utils/lyricsStyle';
 import * as deviceAccount from '../countdown/account';
 import * as deviceServer from '../countdown/config';
-import * as soloistKeys from '../countdown/soloistKeys';
 import { PARCEL_LINK_POLL_MS } from '../hooks/useParcelLink';
-import { SOLOIST_KEY_POLL_MS } from '../hooks/useSoloistKey';
-import { stubRuntimeConfig } from '../config/runtimeConfig';
 import SettingsPanelFull from './SettingsPanel';
 
 // eslint-disable-next-line sonarjs/no-hardcoded-ip -- a made-up address of the Pi on a home network
@@ -43,6 +40,19 @@ vi.mock('./SpotifySignInDialog', () => ({
   )
 }));
 const signInDialog = () => screen.getByRole('dialog', { name: 'Sign in to Spotify' });
+// Adding a person has tests of its own too (setup/AddPersonWizard.test.tsx); here it adds them, or is closed first.
+vi.mock('./setup/AddPersonWizard', () => ({
+  default: ({ onAdded, onClose }: { onAdded: () => void; onClose: () => void }) => (
+    <div role="dialog" aria-label="Add person">
+      <button type="button" onClick={onAdded}>
+        Added
+      </button>
+      <button type="button" onClick={onClose}>
+        Cancel
+      </button>
+    </div>
+  )
+}));
 const SettingsPanel = partialProps(SettingsPanelFull);
 
 describe('SettingsPanel', () => {
@@ -550,19 +560,14 @@ describe('SettingsPanel', () => {
     it('removes a person on the second tap, and reloads only when the active person changes', async () => {
       auth.peopleOnKiosk.mockReturnValue([person('Nikolai', true), person('Friend')]);
       auth.removePerson.mockReturnValue('kept');
-      const forgetKey = vi.spyOn(soloistKeys, 'forgetSoloistKey').mockReturnValue();
       render(<SettingsPanel {...base} initialSection="spotify" />);
       await userEvent.click(face('Friend'));
       const friend = screen.getByRole('group', { name: 'Friend' });
       await userEvent.click(within(friend).getByRole('button', { name: 'Remove' }));
       expect(auth.removePerson).not.toHaveBeenCalled();
-      expect(forgetKey).not.toHaveBeenCalled();
       auth.peopleOnKiosk.mockReturnValue([person('Nikolai', true)]);
       await userEvent.click(within(friend).getByRole('button', { name: 'Tap again to remove' }));
       expect(auth.removePerson).toHaveBeenCalledWith('Friend');
-      // Their Soloist key goes from the server with them.
-      expect(forgetKey).toHaveBeenCalledExactlyOnceWith('Friend');
-      forgetKey.mockRestore();
       expect(faces().map(row => row.textContent)).toEqual(['Nikolai', 'Add']);
       expect(screen.getByRole('group', { name: 'Nikolai' })).toBeInTheDocument();
       expect(base.onReload).not.toHaveBeenCalled();
@@ -579,79 +584,23 @@ describe('SettingsPanel', () => {
       expect(base.onReload).toHaveBeenCalled();
     });
 
-    it('adds a person, and offers no more than five', async () => {
+    it('adds a person in a wizard of their own, reloading once they are added, and offers no more than five', async () => {
       auth.peopleOnKiosk.mockReturnValue([person('Nikolai', true)]);
       const { unmount } = render(<SettingsPanel {...base} initialSection="spotify" />);
       await userEvent.click(screen.getByRole('button', { name: 'Add person' }));
-      expect(signInDialog()).toHaveAttribute('data-as', '');
+      const wizard = () => screen.queryByRole('dialog', { name: 'Add person' });
+      expect(wizard()).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Sign in to Spotify' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(wizard()).not.toBeInTheDocument();
+      expect(base.onReload).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: 'Add person' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Added' }));
+      expect(base.onReload).toHaveBeenCalledOnce();
       unmount();
       auth.peopleOnKiosk.mockReturnValue(['a', 'b', 'c', 'd', 'e'].map(id => person(id, id === 'a')));
       render(<SettingsPanel {...base} initialSection="spotify" />);
       expect(screen.getByRole('button', { name: 'Add person' })).toBeDisabled();
-    });
-
-    describe('Soloist keys', () => {
-      beforeEach(() => {
-        vi.spyOn(deviceServer, 'serverClient').mockReturnValue({
-          baseUrl: 'https://countdown.build',
-          secret: 'a-secret'
-        });
-        stubRuntimeConfig('countdownServer', 'https://app.countdown.build');
-        vi.spyOn(soloistKeys, 'newSoloistKeyCode').mockResolvedValue({
-          pageUrl: 'https://app.countdown.build/soloist?code=a-code',
-          expiresAt: Date.now() + 600_000
-        });
-      });
-
-      afterEach(() => {
-        vi.useRealTimers();
-        vi.unstubAllEnvs();
-        vi.restoreAllMocks();
-      });
-
-      it('closes the code with Back', async () => {
-        auth.peopleOnKiosk.mockReturnValue([person('Nikolai', true)]);
-        vi.spyOn(soloistKeys, 'soloistKeyPeople').mockResolvedValue([]);
-        render(<SettingsPanel {...base} initialSection="spotify" />);
-        await userEvent.click(await screen.findByRole('button', { name: 'Add Soloist key' }));
-        const dialog = screen.getByRole('dialog', { name: 'Nikolai’s Soloist key' });
-        await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
-        expect(screen.queryByRole('dialog', { name: 'Nikolai’s Soloist key' })).not.toBeInTheDocument();
-      });
-
-      it("shows the code for a person's Soloist key while they have none, and neither once it is saved", async () => {
-        auth.peopleOnKiosk.mockReturnValue([person('Nikolai', true), person('Friend')]);
-        const list = vi.spyOn(soloistKeys, 'soloistKeyPeople').mockResolvedValue(['Friend']);
-        vi.useFakeTimers({ shouldAdvanceTime: true });
-        render(<SettingsPanel {...base} initialSection="spotify" />);
-        await userEvent.click(await screen.findByRole('button', { name: 'Add Soloist key' }));
-        const dialog = within(screen.getByRole('dialog', { name: 'Nikolai’s Soloist key' }));
-        expect(await dialog.findByRole('img', { name: 'Nikolai’s Soloist key' })).toBeInTheDocument();
-
-        // Someone with a key has nothing to add.
-        await userEvent.click(face('Friend'));
-        await waitFor(() => expect(list).toHaveBeenCalledTimes(3));
-        expect(screen.queryByRole('button', { name: 'Add Soloist key' })).not.toBeInTheDocument();
-
-        // Nikolai pastes theirs on the phone: the code and the button go.
-        await userEvent.click(face('Nikolai'));
-        await userEvent.click(await screen.findByRole('button', { name: 'Add Soloist key' }));
-        expect(await screen.findByRole('img', { name: 'Nikolai’s Soloist key' })).toBeInTheDocument();
-        list.mockResolvedValue(['Friend', 'Nikolai']);
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(SOLOIST_KEY_POLL_MS);
-        });
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Add Soloist key' })).not.toBeInTheDocument();
-      });
-
-      it('offers no Soloist key while nobody owns the kiosk', async () => {
-        auth.peopleOnKiosk.mockReturnValue([person('Nikolai', true)]);
-        const list = vi.spyOn(soloistKeys, 'soloistKeyPeople').mockResolvedValue('unpaired');
-        render(<SettingsPanel {...base} initialSection="spotify" />);
-        await waitFor(() => expect(list).toHaveBeenCalledOnce());
-        expect(screen.getByRole('group', { name: 'Nikolai' })).toHaveTextContent('NikolaiConnectedRemove');
-      });
     });
   });
 

@@ -1,8 +1,8 @@
-// Who Spotify Soloist plays for. Soloist (Spotify's headless Spotify Connect player) runs on the Pi with the active
-// person's own API key, which they saved on countdown-server's settings site. That key is answered only to the Pi's
+// Who Spotify Soloist plays for. Soloist (Spotify's headless Spotify Connect player) runs on the Pi for the active
+// person, with the kiosk's one API key, which its owner saved on their phone. That key is answered only to the Pi's
 // service, never to this page, so this only says who is active, with the device secret: the service
-// (POST /soloist/person, server/src/soloist.ts) fetches their key and runs Soloist for them. With nobody signed in,
-// it stops Soloist (POST /soloist/stop). Switching person reloads the page, which says it again.
+// (POST /soloist/person, server/src/soloist.ts) fetches the key and runs Soloist for them, in their own data folder.
+// With nobody signed in, it stops Soloist (POST /soloist/stop). Switching person reloads the page, which says it again.
 
 import type { Client } from '../../../vendor/countdown-api/src/countdown_api/client';
 import { getActivePersonId, peopleOnKiosk } from '../spotify/auth';

@@ -3,29 +3,15 @@ import type { SyntheticEvent } from 'react';
 import { useT } from '../i18n/translate';
 import { saveSoloistKey } from './api';
 import type { KeySave } from './api';
-import { Cross, Line } from './parts';
+import { Line } from './parts';
 
 const DASHBOARD = 'https://developer.spotify.com/dashboard/soloist';
 
-/** The touchscreen's code for the key is no longer open: it asks for a new one, and the setup's next status follows. */
-function Spent() {
-  const t = useT();
-  return (
-    <>
-      <Cross />
-      <h2 className="lead">{t('wizard.key_not_saved')}</h2>
-      <p className="problem" role="alert">
-        {t('wizard.key_spent')}
-      </p>
-    </>
-  );
-}
-
 /**
- * Where the touchscreen's first person pastes their Spotify Soloist API key. The server saves it against the code the
- * touchscreen last asked for, which the phone never sees. Where the browser lets a page read the clipboard, Paste
+ * Where the owner pastes the touchscreen's one Spotify Soloist API key, which the server saves for it over any it had.
+ * Where the browser lets a page read the clipboard, Paste
  * takes the key from it and saves it in one tap, and Save key steps back to being the way for a key pasted or typed
- * by hand. `onSaved` says the key is saved, which the server's next status follows.
+ * by hand. `onSaved` says the key is saved.
  */
 export default function SoloistKey({ deviceId, onSaved }: Readonly<{ deviceId: string; onSaved: () => void }>) {
   const t = useT();
@@ -66,9 +52,7 @@ export default function SoloistKey({ deviceId, onSaved }: Readonly<{ deviceId: s
     await save(text);
   };
 
-  return problem === 'spent' ? (
-    <Spent />
-  ) : (
+  return (
     <>
       <h2 className="lead">{t('wizard.key_lead')}</h2>
       <p className="note">
