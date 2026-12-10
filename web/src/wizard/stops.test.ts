@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NearbyStopResult } from 'countdown-api';
+import { FALLBACK_LINE_COLOURS, LAMETRO_LINE_COLOURS, MTA_LINE_COLOURS } from '../components/dashboard/icons';
 import {
   LONDON_STOPS,
   LOS_ANGELES_STOPS,
@@ -120,32 +121,27 @@ describe("a station's lines", () => {
     expect(colours('constructor')).toEqual(['#3a4252', '#fff']);
   });
 
-  it("are New York's bullets in the colours the MTA's own data paints its routes", () => {
+  it("are New York's bullets in the colours the tablet's departures have them in", () => {
     expect(hasBullets(stop('Times Sq'))).toBe(true);
     expect(lineChips(stop('Times Sq'))).toEqual([
-      { name: '1', background: '#d82233', text: '#fff' },
-      { name: '2', background: '#d82233', text: '#fff' },
-      { name: '3', background: '#d82233', text: '#fff' },
-      { name: '7', background: '#9a38a1', text: '#fff' },
-      { name: 'N', background: '#f6bc26', text: '#000' },
-      { name: 'Q', background: '#f6bc26', text: '#000' }
+      { name: '1', background: '#EE352E', text: '#fff' },
+      { name: '2', background: '#EE352E', text: '#fff' },
+      { name: '3', background: '#EE352E', text: '#fff' },
+      { name: '7', background: '#B933AD', text: '#fff' },
+      { name: 'N', background: '#FCCC0A', text: '#000' },
+      { name: 'Q', background: '#FCCC0A', text: '#000' }
     ]);
     expect(lineChips(stop('47-50 Sts')).map(chip => chip.background)).toEqual(
-      Array.from({ length: 4 }, () => '#eb6800')
+      Array.from({ length: 4 }, () => '#FF6319')
     );
-    expect(colours('4', 'mta')).toEqual(['#009952', '#fff']);
-    expect(colours('A', 'mta')).toEqual(['#0062cf', '#fff']);
-    expect(colours('G', 'mta')).toEqual(['#799534', '#fff']);
-    expect(colours('J', 'mta')).toEqual(['#8e5c33', '#fff']);
-    expect(colours('L', 'mta')).toEqual(['#7c858c', '#fff']);
-    expect(colours('S', 'mta')).toEqual(['#7c858c', '#fff']);
-    expect(colours('SIR', 'mta')).toEqual(['#08179c', '#fff']);
-    // Every bullet a station has: the server writes an express as its line, and a shuttle as S.
-    for (const bullet of '1 2 3 4 5 6 7 A C E B D F M G J Z L N Q R W S SIR'.split(' ')) {
-      expect(colours(bullet, 'mta')).not.toEqual(['#808183', '#fff']);
-    }
-    // One the MTA's data had no colour for: its grey.
-    expect(colours('T', 'mta')).toEqual(['#808183', '#fff']);
+    // One table for the phone and the departure board: every bullet a station has, as the tablet paints it. The
+    // server writes an express as its line, and a shuttle as S.
+    const bullets = '1 2 3 4 5 6 7 A C E B D F M G J Z L N Q R W S SIR'.split(' ');
+    expect(new Set(Object.keys(MTA_LINE_COLOURS))).toEqual(new Set(bullets));
+    for (const bullet of bullets) expect(colours(bullet, 'mta')).toEqual(MTA_LINE_COLOURS[bullet]);
+    // One the tablet has no colour for: its grey, as on the departure board.
+    expect(colours('T', 'mta')).toEqual(FALLBACK_LINE_COLOURS);
+    expect(colours('constructor', 'mta')).toEqual(['#3a4252', '#fff']);
   });
 
   it("are LA Metro's letters in circles, in Metro's colours", () => {
@@ -158,7 +154,11 @@ describe("a station's lines", () => {
     ]);
     expect(colours('C', 'lametro')).toEqual(['#58A738', '#fff']);
     expect(colours('K', 'lametro')).toEqual(['#E56DB1', '#000']);
-    expect(colours('G', 'lametro')).toEqual(['#808183', '#fff']);
+    for (const [letter, painted] of Object.entries(LAMETRO_LINE_COLOURS)) {
+      expect(colours(letter, 'lametro')).toEqual(painted);
+    }
+    // One Metro has no colour for here: the tablet's grey, as on the departure board.
+    expect(colours('G', 'lametro')).toEqual(FALLBACK_LINE_COLOURS);
     // Metro's A is not New York's.
     expect(colours('A', 'lametro')).not.toEqual(colours('A', 'mta'));
   });

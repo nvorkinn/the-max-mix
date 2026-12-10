@@ -316,7 +316,7 @@ describe('Location', () => {
       await screen.findByRole('heading', { name: 'The touchscreen can show live subway times' })
     ).toBeInTheDocument();
     expect(screen.getByText('N')).toHaveClass('chip', 'is-bullet');
-    expect(screen.getByText('N')).toHaveStyle({ background: '#f6bc26', color: '#000' });
+    expect(screen.getByText('N')).toHaveStyle({ background: '#fccc0a', color: '#000' });
     expect(screen.getByText('560 m')).toHaveClass('stop-distance');
     expect(screen.getAllByRole('heading', { level: 3 }).map(title => title.textContent)).toEqual(['Stations']);
 
