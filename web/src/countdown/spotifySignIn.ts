@@ -23,13 +23,22 @@ export interface PhoneSignIn {
   readonly expiresAt: number;
 }
 
-/** A new sign-in for a phone to scan, as the settings site's page on `site`; null when the server can't make one. */
-export async function startPhoneSignIn(client: Client, site: string, signal: AbortSignal): Promise<PhoneSignIn | null> {
+/**
+ * A new sign-in for a phone to scan, as the settings site's page on `site`; null when the server can't make one. For
+ * `someoneNew`, someone the kiosk doesn't have yet, the phone is signed out of Spotify on its way there, so Spotify asks
+ * who is signing in rather than letting whoever the phone was last signed in as straight through.
+ */
+export async function startPhoneSignIn(
+  client: Client,
+  site: string,
+  someoneNew: boolean,
+  signal: AbortSignal
+): Promise<PhoneSignIn | null> {
   try {
     const { verifier, challenge } = await newVerifier();
     const { data } = await createSpotifySignIn(
       client,
-      { client_id: getClientId(), code_challenge: challenge, scope: SCOPES },
+      { client_id: getClientId(), code_challenge: challenge, scope: SCOPES, someone_new: someoneNew },
       { signal }
     );
     if (!data) return null;
