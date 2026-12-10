@@ -1,10 +1,11 @@
-// Pairing a person's phone with the kiosk. While the pairing sheet (or the debug console's "Pair my phone") is open, the
-// kiosk looks for phones for up to two minutes (phone-discovery.ts) and lists the ones it hears with a name. The person
-// opens Settings > Bluetooth on their iPhone, which makes it show up under its own name, and taps it on the kiosk. The
-// kiosk then pairs with it (the phone asks to confirm a code, shown on the kiosk too), notes it in phones.json next to
-// speakers.json under its fixed address and the name it was picked by, and hangs up. That name is kept as it was picked:
-// later adverts (an app on the phone can advertise as anything, "4" once) never change it. BlueZ keeps the phone's
-// identity key, which is what lets presence.ts tell the phone is nearby even as its LE address changes.
+// Pairing a person's phone with the kiosk. While the wizard's Presence chapter (or the debug console's "Pair my phone")
+// is open, the kiosk looks for phones for up to two minutes (phone-discovery.ts) and lists the ones it hears with a
+// name. The person opens Settings > Bluetooth on their iPhone, which makes it show up under its own name, and taps it
+// on the kiosk. The kiosk then pairs with it (the phone asks to confirm a code, shown on the kiosk too), notes it in
+// phones.json next to speakers.json under its fixed address and the name it was picked by, and hangs up. That name is
+// kept as it was picked: later adverts (an app on the phone can advertise as anything, "4" once) never change it. BlueZ
+// keeps the phone's identity key, which is what lets presence.ts tell the phone is nearby even as its LE address
+// changes.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { PhoneDiscovery } from './phone-discovery.ts';

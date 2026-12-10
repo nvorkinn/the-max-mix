@@ -5,16 +5,17 @@ import { deviceCredentials } from '../../countdown/registration';
 import { usePhonePairing } from '../../hooks/usePhonePairing';
 import { usePhoneSignIn } from '../../hooks/usePhoneSignIn';
 import { useSoloistKeyStatus } from '../../hooks/useSoloistKeyStatus';
-import { peopleOnKiosk, takePhoneToPair } from '../../spotify/auth';
+import { peopleOnKiosk } from '../../spotify/auth';
 import type { PersonOnKiosk } from '../../spotify/auth';
-import AddPersonWizard from './AddPersonWizard';
+import PersonWizard from './PersonWizard';
+import type { PersonTask } from './PersonWizard';
 
 vi.mock('../../countdown/registration', () => ({ deviceCredentials: vi.fn() }));
 vi.mock('../../countdown/server', () => ({ countdownServer: () => 'https://app.countdown.build' }));
 vi.mock('../../hooks/usePhonePairing', () => ({ usePhonePairing: vi.fn() }));
 vi.mock('../../hooks/usePhoneSignIn', () => ({ usePhoneSignIn: vi.fn() }));
 vi.mock('../../hooks/useSoloistKeyStatus', () => ({ useSoloistKeyStatus: vi.fn() }));
-vi.mock('../../spotify/auth', () => ({ peopleOnKiosk: vi.fn(), takePhoneToPair: vi.fn() }));
+vi.mock('../../spotify/auth', () => ({ peopleOnKiosk: vi.fn() }));
 // The code's address, to read in the test, under the name a screen reader gives it.
 vi.mock('../QrCode', () => ({
   default: ({ text, label }: { text: string; label: string }) => <img alt={label} data-text={text} />
@@ -38,7 +39,7 @@ const ADDED: PersonOnKiosk = {
   signedIn: true
 };
 
-const chapters = () => within(screen.getByRole('navigation', { name: 'Add person' })).getAllByRole('listitem');
+const chapters = () => within(screen.getByRole('navigation')).getAllByRole('listitem');
 const current = () => chapters().find(item => item.getAttribute('aria-current') === 'step')?.textContent;
 const ticked = () =>
   chapters()
@@ -46,11 +47,28 @@ const ticked = () =>
     .map(item => item.textContent);
 const code = (name: string) => screen.getByRole('img', { name }).dataset['text'];
 
-function open() {
+const ADD: PersonTask = { kind: 'add' };
+
+function open(task = ADD) {
   const onClose = vi.fn();
-  const onAdded = vi.fn();
-  const view = render(<AddPersonWizard onClose={onClose} onAdded={onAdded} />);
-  return { onClose, onAdded, rerender: () => view.rerender(<AddPersonWizard onClose={onClose} onAdded={onAdded} />) };
+  const onDone = vi.fn();
+  const view = render(<PersonWizard task={task} onClose={onClose} onDone={onDone} />);
+  return {
+    onClose,
+    onDone,
+    rerender: () => view.rerender(<PersonWizard task={task} onClose={onClose} onDone={onDone} />)
+  };
+}
+
+/** The phone pairs, as the Pi says. */
+function pairs(rerender: () => void) {
+  vi.mocked(usePhonePairing).mockReturnValue({
+    pairing: { state: 'paired' } as ReturnType<typeof usePhonePairing>['pairing'],
+    error: null,
+    pick: vi.fn(),
+    retry: vi.fn()
+  });
+  rerender();
 }
 
 /** The phone is back from Spotify, and the kiosk has signed `person` in, who is now the one playing. */
@@ -77,7 +95,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('AddPersonWizard', () => {
+describe('PersonWizard, adding someone', () => {
   it('opens on Spotify with the code a phone signs in with, asking whether the kiosk has its Soloist key', () => {
     open();
     expect(screen.getByRole('dialog', { name: 'Add person' })).toBeInTheDocument();
@@ -86,7 +104,7 @@ describe('AddPersonWizard', () => {
     expect(screen.getByRole('region', { name: 'Spotify' })).toHaveTextContent('Scan to proceed.');
     expect(code('Sign in to Spotify')).toBe(SIGN_IN_PAGE);
     // Someone new, so no one to sign in again.
-    expect(usePhoneSignIn).toHaveBeenLastCalledWith(expect.any(Function));
+    expect(usePhoneSignIn).toHaveBeenLastCalledWith(expect.any(Function), undefined);
     expect(useSoloistKeyStatus).toHaveBeenLastCalledWith(true);
   });
 
@@ -100,10 +118,10 @@ describe('AddPersonWizard', () => {
   });
 
   it('changes nothing when cancelled before the sign-in', async () => {
-    const { onClose, onAdded } = open();
+    const { onClose, onDone } = open();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledOnce();
-    expect(onAdded).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   it('goes straight on to Presence when the kiosk has its Soloist key, and asks no more', () => {
@@ -146,34 +164,86 @@ describe('AddPersonWizard', () => {
     expect(chapters().map(item => item.textContent)).toEqual(['Spotify', 'Presence']);
   });
 
-  it('pairs their phone, then Done reloads the app with them, without offering to pair it again', async () => {
+  it('pairs their phone, then Done reloads the app with them', async () => {
     vi.mocked(useSoloistKeyStatus).mockReturnValue('saved');
-    const { onAdded, rerender } = open();
+    const { onDone, rerender } = open();
     signIn();
     expect(screen.getByRole('region', { name: 'Presence' })).toHaveTextContent('pairs with your phone over Bluetooth');
     await userEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(usePhonePairing).toHaveBeenLastCalledWith('ola', true);
-    vi.mocked(usePhonePairing).mockReturnValue({
-      pairing: { state: 'paired' } as ReturnType<typeof usePhonePairing>['pairing'],
-      error: null,
-      pick: vi.fn(),
-      retry: vi.fn()
-    });
-    rerender();
+    pairs(rerender);
     expect(await screen.findByText('Ola is added')).toBeInTheDocument();
+    expect(screen.getByText('The app will restart when you tap Done.')).toBeInTheDocument();
     expect(ticked()).toEqual(['Spotify', 'Presence']);
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
-    expect(takePhoneToPair).toHaveBeenCalledOnce();
-    expect(onAdded).toHaveBeenCalledOnce();
+    expect(onDone).toHaveBeenCalledOnce();
   });
 
   it('is done at once for someone whose phone is already paired, and closing it after the sign-in reloads too', async () => {
     vi.mocked(useSoloistKeyStatus).mockReturnValue('saved');
-    const { onClose, onAdded } = open();
+    const { onClose, onDone } = open();
     signIn({ ...ADDED, phoneAddress: 'AA:BB:CC:DD:EE:FF' });
     expect(screen.getByText('Ola is added')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
-    expect(onAdded).toHaveBeenCalledOnce();
+    expect(onDone).toHaveBeenCalledOnce();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('PersonWizard, signing someone in again', () => {
+  const EXPIRED: PersonOnKiosk = { ...NIKOLAI, signedIn: false };
+
+  it('signs that person in with the Spotify chapter, never asking about the Soloist key', () => {
+    open({ kind: 'sign-in', person: EXPIRED });
+    expect(screen.getByRole('dialog', { name: 'Sign in to Spotify' })).toBeInTheDocument();
+    expect(chapters().map(item => item.textContent)).toEqual(['Spotify', 'Presence']);
+    expect(current()).toBe('Spotify');
+    expect(code('Sign in to Spotify')).toBe(SIGN_IN_PAGE);
+    expect(usePhoneSignIn).toHaveBeenLastCalledWith(expect.any(Function), 'nikolai');
+    expect(useSoloistKeyStatus).toHaveBeenLastCalledWith(false);
+  });
+
+  it('is done once they are back when their phone is paired, and reloads the app', async () => {
+    const { onDone } = open({ kind: 'sign-in', person: EXPIRED });
+    vi.mocked(peopleOnKiosk).mockReturnValue([{ ...NIKOLAI, phoneAddress: 'AA:01' }, ADDED]);
+    act(() => vi.mocked(usePhoneSignIn).mock.lastCall?.[0]());
+    expect(screen.getByText('Nikolai is signed in')).toBeInTheDocument();
+    expect(ticked()).toEqual(['Spotify', 'Presence']);
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it('goes on to pair their phone when they have none', () => {
+    open({ kind: 'sign-in', person: EXPIRED });
+    vi.mocked(peopleOnKiosk).mockReturnValue([NIKOLAI, ADDED]);
+    act(() => vi.mocked(usePhoneSignIn).mock.lastCall?.[0]());
+    expect(current()).toBe('Presence');
+    expect(usePhonePairing).toHaveBeenLastCalledWith('nikolai', false);
+    // Signed in, so closing it now reloads the app.
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+  });
+});
+
+describe('PersonWizard, pairing a phone', () => {
+  it('has only the Presence chapter, and Cancel changes nothing but closes it', async () => {
+    const { onDone, onClose } = open({ kind: 'pair', person: NIKOLAI });
+    expect(screen.getByRole('dialog', { name: 'Pair Nikolai’s phone' })).toBeInTheDocument();
+    expect(chapters().map(item => item.textContent)).toEqual(['Presence']);
+    expect(usePhoneSignIn).not.toHaveBeenCalled();
+    expect(useSoloistKeyStatus).toHaveBeenLastCalledWith(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onDone).toHaveBeenCalledOnce();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('pairs their phone and says so, without a restart', async () => {
+    const { onDone, rerender } = open({ kind: 'pair', person: NIKOLAI });
+    await userEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(usePhonePairing).toHaveBeenLastCalledWith('nikolai', true);
+    pairs(rerender);
+    expect(await screen.findByText('Nikolai’s phone is paired')).toBeInTheDocument();
+    expect(screen.queryByText('The app will restart when you tap Done.')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onDone).toHaveBeenCalledOnce();
   });
 });

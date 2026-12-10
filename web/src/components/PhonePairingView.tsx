@@ -38,21 +38,6 @@ function PairingCode({ code, isConfirmed }: Readonly<{ code: number | null; isCo
 }
 
 /**
- * What to do on the phone before the Pi starts looking: it hears a phone best when Settings › Bluetooth is already open
- * on it as the scan starts.
- */
-export function PairPhoneSteps() {
-  const t = useT();
-  return (
-    <ol className="pair-phone-steps">
-      <li>{t('pair.step_settings')}</li>
-      <li>{t('pair.step_bluetooth')}</li>
-      <li>{t('pair.step_ok')}</li>
-    </ol>
-  );
-}
-
-/**
  * Where pairing a phone stands (hooks/usePhonePairing.ts): while a phone is pairing, its name under a line saying the
  * request appears on it, and the code to accept;
  * before that, `children` (what to do on the phone) and the phones the Pi hears, each a button that pairs it.

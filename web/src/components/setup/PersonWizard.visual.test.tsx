@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import type { SoloistKeyStatus } from '../../countdown/soloistKeys';
 import { expectNoSideScroll, expectTouchTargets, Tab } from '../../test/visual';
-import AddPersonWizard from './AddPersonWizard';
+import PersonWizard from './PersonWizard';
+import type { PersonTask } from './PersonWizard';
 
 /** What the server says of the kiosk's Soloist key, and whether the phone is back from Spotify as the wizard opens. */
 const fake = vi.hoisted(() => ({ key: null as SoloistKeyStatus, isBackFromSpotify: false }));
@@ -29,14 +30,18 @@ vi.mock('../../spotify/auth', async importOriginal => ({
   peopleOnKiosk: () => [{ spotifyId: 'ola', name: 'Ola', imageUrl: '', phoneAddress: '', active: true, signedIn: true }]
 }));
 
-/** Settings › Spotify's Add, tapped: the wizard over the Settings tab, on the chapter it opens on. */
-async function open(chapter: string) {
+const OLA = { spotifyId: 'ola', name: 'Ola', imageUrl: '', phoneAddress: '', active: true, signedIn: true };
+
+/** Settings › Spotify's Add (or Sign in, or Pair new phone), tapped: the wizard over the Settings tab, on the chapter it opens on. */
+const ADD: PersonTask = { kind: 'add' };
+
+async function open(chapter: string, task = ADD, name = 'Add person') {
   const screen = await render(
     <Tab>
-      <AddPersonWizard onClose={() => {}} onAdded={() => {}} />
+      <PersonWizard task={task} onClose={() => {}} onDone={() => {}} />
     </Tab>
   );
-  const dialog = screen.getByRole('dialog', { name: 'Add person' });
+  const dialog = screen.getByRole('dialog', { name });
   await expect.element(dialog.getByRole('region', { name: chapter })).toBeVisible();
   return { screen, dialog };
 }
@@ -50,7 +55,7 @@ function expectLikeTheSetup(dialog: Element) {
   expectNoSideScroll();
 }
 
-describe('AddPersonWizard', () => {
+describe('PersonWizard', () => {
   beforeEach(() => {
     fake.key = null;
     fake.isBackFromSpotify = false;
@@ -82,5 +87,19 @@ describe('AddPersonWizard', () => {
     await expect.element(dialog.getByRole('button', { name: 'OK' })).toBeVisible();
     expectLikeTheSetup(dialog.element());
     await expect(screen.container).toMatchScreenshot('add-person-presence');
+  });
+
+  it('signs someone in again with the same Spotify page', async () => {
+    const { screen, dialog } = await open('Spotify', { kind: 'sign-in', person: OLA }, 'Sign in to Spotify');
+    await expect.element(dialog.getByRole('img', { name: 'Sign in to Spotify' })).toBeVisible();
+    expectLikeTheSetup(dialog.element());
+    await expect(screen.container).toMatchScreenshot('sign-in-spotify');
+  });
+
+  it("pairs someone's phone with the setup's Presence page alone", async () => {
+    const { screen, dialog } = await open('Presence', { kind: 'pair', person: OLA }, 'Pair Ola’s phone');
+    await expect.element(dialog.getByRole('button', { name: 'OK' })).toBeVisible();
+    expectLikeTheSetup(dialog.element());
+    await expect(screen.container).toMatchScreenshot('pair-presence');
   });
 });

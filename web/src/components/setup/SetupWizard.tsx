@@ -19,7 +19,7 @@ import { useSetupStatus } from '../../hooks/useSetupStatus';
 import { useSoloistSignIn } from '../../hooks/useSoloistSignIn';
 import { useLanguage } from '../../i18n/language';
 import { useT } from '../../i18n/translate';
-import { peopleOnKiosk, takePhoneToPair } from '../../spotify/auth';
+import { peopleOnKiosk } from '../../spotify/auth';
 import { finishKioskSetup, isKiosk } from '../../utils/kiosk';
 import { hasCamera } from '../../utils/kioskCamera';
 import { joinWifi } from '../../utils/kioskWifi';
@@ -396,8 +396,6 @@ export default function SetupWizard({ onFinished = reloadPage }: Readonly<{ onFi
   // Done was tapped and the kiosk restarts the session, which opens the app.
   const [isRestarting, setIsRestarting] = useState(false);
   const finish = async () => {
-    // The sign-in left word to offer pairing their phone, which this has done.
-    takePhoneToPair();
     finishSetup();
     // The server is told, so the phone says so too; Done opens the app whether or not it hears.
     await Promise.race([report({ finished: true }), new Promise(resolve => setTimeout(resolve, FINISH_REPORT_MS))]);

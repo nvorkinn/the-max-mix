@@ -22,7 +22,7 @@ import { extractArtColours, type ArtColours } from '../utils/colorExtractor';
 import { useIsOffline } from '../hooks/useOnlineStatus';
 import { errorMessage } from '../utils/errorMessage';
 import { getQueue } from '../spotify/api';
-import { peopleOnKiosk, switchPerson, takePhoneToPair } from '../spotify/auth';
+import { peopleOnKiosk, switchPerson } from '../spotify/auth';
 import { reloadSettings } from '../spotify/settings';
 import { getKioskSonosLeader, playOnSonosRoom } from '../sonos/kiosk';
 import { rememberSpeaker } from '../spotify/knownDevices';
@@ -86,7 +86,6 @@ import MusicPicker from './MusicPicker';
 import DebugConsole from './DebugConsole';
 import SleepScreen, { DimLayer } from './SleepScreen';
 import PodcastSpeakersSheet from './PodcastSpeakersSheet';
-import PairPhoneSheet from './PairPhoneSheet';
 import { tabPanelId } from './AppTabs';
 import DashboardScreen from './DashboardScreen';
 import TabBackdrop from './TabBackdrop';
@@ -194,9 +193,6 @@ export default function TabletView() {
   const [queueError, setQueueError] = useState<string | null>(null);
   // AirPlay, Bluetooth and Sonos need the Pi's server, so they are offered on the kiosk only.
   const [onKiosk] = useState(isKiosk);
-  // Someone who has just signed in with no phone linked: the kiosk offers to pair theirs straight away.
-  const [pairingFor] = useState(() => (onKiosk ? takePhoneToPair() : null));
-  const [isPairingOpen, setIsPairingOpen] = useState(pairingFor !== null);
 
   // Spotify will not move its playback to a Sonos, so on the kiosk the Pi starts the song on the speaker itself
   // (sonos-ts), with Spotify's queue after it and from where the song was. The tablet is paused first, while it is still
@@ -1004,15 +1000,6 @@ export default function TabletView() {
           onPlay={playMusic}
           disabled={!controlsEnabled}
         />
-
-        {pairingFor && isPairingOpen && (
-          <PairPhoneSheet
-            spotifyId={pairingFor}
-            name={peopleOnKiosk().find(person => person.spotifyId === pairingFor)?.name ?? ''}
-            imageUrl={peopleOnKiosk().find(person => person.spotifyId === pairingFor)?.imageUrl ?? ''}
-            onDone={() => setIsPairingOpen(false)}
-          />
-        )}
 
         <DebugConsole
           isOpen={isDebugOpen}

@@ -422,7 +422,8 @@ export const STRINGS = {
     en: 'Add this screen to Countdown to sign in.',
     nb: 'Legg til denne skjermen i Countdown for å logge inn.'
   },
-  // Adding a person (components/setup/AddPersonWizard.tsx), in the setup wizard's chapters.
+  // Adding a person, signing someone in again and pairing a phone (components/setup/PersonWizard.tsx), in the setup
+  // wizard's chapters.
   'add.soloist': {
     en: 'This screen has no Spotify Soloist key yet, which it needs to play music. Scan the code with the owner’s phone to add one.',
     nb: 'Denne skjermen har ingen Spotify Soloist-nøkkel ennå, og den trenger en for å spille musikk. Skann koden med telefonen til eieren for å legge til en.'
@@ -432,6 +433,8 @@ export const STRINGS = {
     nb: 'QR-kode for å legge til Soloist-nøkkelen på telefonen'
   },
   'add.complete': { en: '{name} is added', nb: '{name} er lagt til' },
+  'add.signed_in': { en: '{name} is signed in', nb: '{name} er logget inn' },
+  'add.paired': { en: '{name}’s phone is paired', nb: '{name}s telefon er tilkoblet' },
 
   // Settings › Lyrics.
   'lyrics.sample_1': { en: 'Under the kitchen light', nb: 'Under lyset på kjøkkenet' },
@@ -648,25 +651,13 @@ export const STRINGS = {
   'phone.none': { en: 'No phone', nb: 'Ingen telefon' },
   'phone.of': { en: '{name}’s phone', nb: 'Telefonen til {name}' },
   'phone.pair_new': { en: 'Pair new phone', nb: 'Koble sammen ny telefon' },
-  'pair.title': { en: 'Pair your phone', nb: 'Koble sammen telefonen din' },
   'pair.title_of': { en: 'Pair {name}’s phone', nb: 'Koble sammen telefonen til {name}' },
-  'pair.searching': { en: 'Searching', nb: 'Søker' },
   'pair.pairing': { en: 'Pairing', nb: 'Kobler sammen' },
   // Above the phone's name as it pairs, so the owner looks at that phone for the request.
   'pair.approve_on': { en: 'Approve pairing request on', nb: 'Godkjenn paringsforespørselen på' },
   'pair.settings': { en: 'Settings', nb: 'Innstillinger' },
   'pair.bluetooth': { en: 'Bluetooth', nb: 'Bluetooth' },
-  'pair.step_settings': { en: 'Open Settings', nb: 'Åpne Innstillinger' },
-  'pair.step_bluetooth': { en: 'Open Bluetooth', nb: 'Åpne Bluetooth' },
-  'pair.step_ok': { en: 'Tap OK', nb: 'Trykk OK' },
   'pair.nearby': { en: 'Nearby', nb: 'I nærheten' },
-  'pair.skip': { en: 'Skip', nb: 'Hopp over' },
-  'pair.all_set': { en: 'You’re all set!', nb: 'Alt er klart!' },
-  'pair.switch_hint': {
-    en: 'Tap your photo any time to switch between accounts!',
-    nb: 'Trykk på bildet ditt når som helst for å bytte konto!'
-  },
-  'pair.awesome': { en: 'Awesome!', nb: 'Supert!' },
 
   // Updating the Pi, the sleep screen and adding the screen to countdown-server.
   'update.restarting': { en: 'Restarting to update', nb: 'Starter på nytt for å oppdatere' },

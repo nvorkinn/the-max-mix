@@ -248,7 +248,7 @@ export interface Deps {
   bluetooth: BluetoothControl;
   /** What BlueZ reports, for the debug console. */
   bluetoothMonitor: { snapshot: () => Promise<MonitorSnapshot>; setVerbose: (isVerbose: boolean) => void };
-  /** Pairing a person's phone, for the pairing sheet and the debug console. */
+  /** Pairing a person's phone, for the wizard's Presence chapter and the debug console. */
   phonePairing: {
     start: () => Promise<void>;
     pick: (address: string) => Promise<void>;

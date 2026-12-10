@@ -1,24 +1,24 @@
 import { useState } from 'react';
 import { Bluetooth, Smartphone } from 'lucide-react';
 import { samePhone, useSavedPhones } from '../hooks/useSavedPhones';
+import type { PersonOnKiosk } from '../spotify/auth';
 import { setPersonPhone } from '../utils/phoneLinks';
 import { useT } from '../i18n/translate';
 import Modal from './Modal';
-import PairPhoneSheet from './PairPhoneSheet';
+import PersonWizard from './setup/PersonWizard';
 
 /**
  * Which of the Pi's saved phones belongs to a person, so the banner's switcher offers them only while the Pi hears it.
- * Shows the linked phone's name; tapping it offers to pair a new phone (which is then linked) or lists the saved phones,
- * and None.
+ * Shows the linked phone's name; tapping it offers to pair a new phone, in the setup's wizard (PersonWizard), which links
+ * it, or lists the saved phones, and None.
  */
 export default function PhonePicker({
-  spotifyId,
+  person,
   name,
-  imageUrl = '',
-  phoneAddress,
   onChange
-}: Readonly<{ spotifyId: string; name: string; imageUrl?: string; phoneAddress: string; onChange: () => void }>) {
+}: Readonly<{ person: PersonOnKiosk; name: string; onChange: () => void }>) {
   const t = useT();
+  const { spotifyId, phoneAddress } = person;
   const [isOpen, setIsOpen] = useState(false);
   const [isPairing, setIsPairing] = useState(false);
   const [pairings, setPairings] = useState(0);
@@ -89,10 +89,9 @@ export default function PhonePicker({
         </Modal>
       )}
       {isPairing && (
-        <PairPhoneSheet
-          spotifyId={spotifyId}
-          name={name}
-          imageUrl={imageUrl}
+        <PersonWizard
+          task={{ kind: 'pair', person: { ...person, name } }}
+          onClose={() => setIsPairing(false)}
           onDone={() => {
             setIsPairing(false);
             setPairings(count => count + 1);

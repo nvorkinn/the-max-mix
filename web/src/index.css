@@ -1535,75 +1535,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A fixed size, so the sheet stays put while phones come and go; the list scrolls inside it. */
-.app-dialog.pair-phone-sheet {
-  width: min(680px, calc(100% - 32px));
-  height: min(520px, calc(100dvh - 32px - var(--keyboard-height, 0px)));
-  padding: 28px;
-  border-radius: 28px;
-  overflow: hidden;
-}
-.app-dialog.pair-phone-sheet[open] {
-  display: flex;
-  flex-direction: column;
-}
-.pair-phone-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 26px;
-  font-weight: 750;
-}
-.pair-phone-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.pair-phone-spinner {
-  flex-shrink: 0;
-  color: var(--accent);
-}
-.pair-phone-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-.pair-phone-steps {
-  display: grid;
-  gap: 6px;
-  margin: 22px 0 16px;
-  padding-left: 1.4em;
-  font-size: 22px;
-  font-weight: 650;
-  list-style: decimal;
-}
-.pair-phone-intro {
-  justify-content: center;
-  gap: 20px;
-}
-.pair-phone-done {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  min-height: 0;
-  margin-bottom: 24px;
-  text-align: center;
-}
-.pair-phone-big-title {
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 1.15;
-}
-.pair-phone-big-text {
-  font-size: 32px;
-  font-weight: 650;
-  line-height: 1.25;
-}
 .pair-phone-face {
   position: relative;
 }
@@ -1679,15 +1610,6 @@
   height: 88px;
   color: var(--accent);
 }
-.pair-phone-actions {
-  display: flex;
-  gap: 12px;
-}
-.pair-phone-button {
-  flex: 1;
-  min-height: 60px;
-  font-size: 18px;
-}
 .phone-picker-pair {
   display: flex;
   align-items: center;
@@ -1703,17 +1625,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-/* The Spotify sign-in's dialog, with the code a phone scans. */
-.app-dialog.search-dialog.spotify-sign-in-dialog {
-  max-width: 420px;
-}
-.spotify-sign-in-qr {
-  display: block;
-  width: 240px;
-  height: 240px;
-  margin: 16px auto 0;
-  border-radius: 12px;
 }
 .app-dialog.phone-picker-sheet {
   max-width: 460px;
@@ -4498,7 +4409,7 @@ input:disabled {
   border: 0;
   border-radius: 0;
 }
-/* Adding a person (AddPersonWizard.tsx): the same, as a dialog over the app, filling the screen. */
+/* Adding a person, signing in again and pairing a phone (PersonWizard.tsx): the same, as a dialog over the app. */
 .app-dialog.setup-wizard {
   max-height: none;
   margin: 0;

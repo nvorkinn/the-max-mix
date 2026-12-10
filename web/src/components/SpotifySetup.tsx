@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { reloadSettings } from '../spotify/settings';
 import { useT } from '../i18n/translate';
-import SpotifySignInDialog from './SpotifySignInDialog';
+import PersonWizard from './setup/PersonWizard';
 
 interface SpotifySetupProps {
   offline: boolean;
@@ -9,6 +9,7 @@ interface SpotifySetupProps {
   onDetails: () => void;
 }
 
+/** The Spotify tab while nobody is signed in: Connect opens the setup's wizard (PersonWizard) to add the first person. */
 export default function SpotifySetup({ offline, signInError, onDetails }: Readonly<SpotifySetupProps>) {
   const t = useT();
   const [signingIn, setSigningIn] = useState(false);
@@ -29,7 +30,7 @@ export default function SpotifySetup({ offline, signInError, onDetails }: Readon
       <button type="button" className="spotify-sign-in button" disabled={offline} onClick={() => setSigningIn(true)}>
         {t('setup.connect')}
       </button>
-      {signingIn && <SpotifySignInDialog onSignedIn={reloadSettings} onClose={() => setSigningIn(false)} />}
+      {signingIn && <PersonWizard task={{ kind: 'add' }} onClose={() => setSigningIn(false)} onDone={reloadSettings} />}
     </div>
   );
 }
