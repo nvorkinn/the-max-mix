@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { crossfade } from '../utils/crossfade';
 import { useSpotifyPlayer } from '../hooks/useSpotifyPlayer';
@@ -444,8 +444,9 @@ export default function TabletView() {
   const hasBikes = bikes !== null;
   // A kiosk whose bike share was switched off while its tab was open goes back to the Dashboard.
   if (screen === 'bikes' && !hasBikes) setScreen('dashboard');
-  // The map extract the Bikes tab's map reads, the same one for as long as the page is up.
-  const [bikeTiles] = useState(bikeMapTiles);
+  // The map extract the Bikes tab's map reads, looked up each time the tab opens: the kiosk may have registered since.
+  const bikesOpen = screen === 'bikes';
+  const bikeTiles = useMemo(() => (bikesOpen ? bikeMapTiles() : null), [bikesOpen]);
   let screenState = 'Awake';
   if (sleep.asleep) screenState = 'Asleep';
   else if (sleep.dimmed) screenState = 'Dimmed';
