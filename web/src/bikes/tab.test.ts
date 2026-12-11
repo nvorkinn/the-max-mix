@@ -33,11 +33,31 @@ describe('the Bikes tab from what the server stored', () => {
       system: 'Oslo Bysykkel',
       name: 'Olaf Ryes plass',
       count: 7,
+      ebikes: 0,
       level: 'plenty',
       docks: 11,
       minutes: 1
     });
     expect(rows[1]).toMatchObject({ type: 'vehicle', system: 'Voi', kind: 'scooter', range: 14_200, minutes: 1 });
+  });
+
+  it('counts the e-bikes apart at each renting station, in its pin and its row', () => {
+    const tab = bikesTab(midtown, fetched(midtown));
+    expect(tab.stations.map(({ name, count, ebikes }) => [name, count, ebikes])).toEqual([
+      ['W 45 St & 8 Ave', 8, 2],
+      ['Broadway & W 41 St', 1, 1],
+      ['W 43 St & 6 Ave', 16, 4],
+      ['W 41 St & 8 Ave', 12, 3],
+      ['W 49 St & 8 Ave', 0, 0],
+      ['8 Ave & W 52 St', 3, 0]
+    ]);
+    expect(tab.nearest.find(row => row.type === 'station')).toMatchObject({
+      name: 'W 45 St & 8 Ave',
+      count: 8,
+      ebikes: 2
+    });
+    // None at a station that isn't renting.
+    expect(bikesTab(oslo, fetched(oslo)).stations.find(station => station.level === 'closed')?.ebikes).toBe(0);
   });
 
   it('pins every station, coloured by how many it has, and every vehicle by its kind', () => {

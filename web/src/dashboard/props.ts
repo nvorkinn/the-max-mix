@@ -335,6 +335,8 @@ export interface BikeTabStation extends LatLon {
   name: string;
   /** Everything it has to rent now (0 while it isn't renting). */
   count: number;
+  /** The e-bikes among them. */
+  ebikes: number;
   level: BikeLevel;
 }
 
@@ -347,7 +349,7 @@ export interface BikeTabVehicle extends LatLon {
 
 /** @public A row of the Bikes tab's nearest list: a station with something to rent, or the nearest of a system's kind. */
 export type BikeTabRow = { key: string; system: string; minutes: number } & (
-  | { type: 'station'; name: string; count: number; level: BikeLevel; docks: number | null }
+  | { type: 'station'; name: string; count: number; ebikes: number; level: BikeLevel; docks: number | null }
   | { type: 'vehicle'; kind: BikeKind; range: number | null }
 );
 

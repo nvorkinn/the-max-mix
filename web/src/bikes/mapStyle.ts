@@ -1,7 +1,9 @@
-// The Bikes tab's map, drawn like a toy town (design B of the "Max Mix bike share" canvas): a cream ground, chunky white
-// roads with a sand edge, green parks, blue water and few labels. Hand-written over the layers of Protomaps' basemap
-// (schema version 4: earth, landuse, water, roads, pois), which countdown-server cuts round each kiosk's position. Its
-// one font's glyphs are the app's own (web/public/map/fonts), so the map asks nothing of anyone but our servers.
+// The Bikes tab's map, drawn like a theme park's map of a toy town: a cream ground, bold green parks and blue water
+// each inked round with a darker line, and only the real streets, as fat white roads with a dark edge. No paths, no
+// service roads, no tunnels, no buildings and no street names: the only labels are the parks' and the water's names.
+// Hand-written over the layers of Protomaps' basemap (schema version 4: earth, landuse, water, roads, pois), which
+// countdown-server cuts round each kiosk's position. Its one font's glyphs are the app's own (web/public/map/fonts), so
+// the map asks nothing of anyone but our servers.
 
 import type { ExpressionSpecification, LayerSpecification, StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 
@@ -11,13 +13,15 @@ export const MAP_FONT = 'Noto Sans Medium';
 const SOURCE = 'protomaps';
 
 const GROUND = '#f2ead6';
-const PARK = '#bfe0a8';
-const WATER = '#9fd3ee';
-const ROAD = '#fffaf0';
-const ROAD_EDGE = '#e0d2b0';
-const ROAD_LABEL = '#8b7a58';
-const PARK_LABEL = '#4f7d3c';
-const WATER_LABEL = '#4a8db3';
+const PARK = '#7fcb57';
+const PARK_EDGE = '#3f8a2c';
+const PARK_LABEL = '#2a5e1c';
+const WATER = '#3aa6ec';
+const WATER_EDGE = '#1c6aab';
+const WATER_LABEL = '#134f82';
+const ROAD = '#ffffff';
+const ROAD_EDGE = '#6e6250';
+const LABEL_HALO = '#fffaf0';
 
 /** The landuse kinds drawn green: parks and anything else you could sit on the grass in. */
 const GREEN = [
@@ -35,38 +39,85 @@ const GREEN = [
   'nature_reserve',
   'national_park'
 ];
+/**
+ * The small roads that are streets, by their OpenStreetMap highway tag (Protomaps' kind_detail): not service roads,
+ * whose kind is minor_road too, and not living streets' kind, which is other.
+ */
+const STREETS = ['residential', 'unclassified', 'road', 'living_street'];
 
 const kindIn = (kinds: readonly string[]): ExpressionSpecification => ['in', ['get', 'kind'], ['literal', kinds]];
 const isLine: ExpressionSpecification = ['==', ['geometry-type'], 'LineString'];
 const isArea: ExpressionSpecification = ['==', ['geometry-type'], 'Polygon'];
 const isPoint: ExpressionSpecification = ['==', ['geometry-type'], 'Point'];
-/** A road's width by zoom, from `atFifteen` pixels at 15 to twice that at 17. */
-const roadWidth = (atFifteen: number): ExpressionSpecification => [
-  'interpolate',
-  ['exponential', 2],
-  ['zoom'],
-  13,
-  atFifteen / 4,
-  15,
-  atFifteen,
-  17,
-  atFifteen * 4
+const aboveGround: ExpressionSpecification = ['!=', ['get', 'is_tunnel'], true];
+const MAJOR: ExpressionSpecification = ['all', isLine, aboveGround, kindIn(['highway', 'major_road'])];
+const MINOR: ExpressionSpecification = [
+  'all',
+  isLine,
+  aboveGround,
+  ['in', ['get', 'kind_detail'], ['literal', STREETS]]
 ];
-const MAJOR = ['highway', 'major_road'];
-const MINOR = ['minor_road'];
 
-/** A label in the map's one font, in capitals, with a halo of the ground under it. */
-const label = (colour: string, size: number) => ({
+/** A line's width by zoom: `atSixteen` pixels at 16, growing a little slower than the ground does either side. */
+const lineWidth = (atSixteen: number): ExpressionSpecification => [
+  'interpolate',
+  ['exponential', 1.6],
+  ['zoom'],
+  14,
+  atSixteen / 2.5,
+  16,
+  atSixteen,
+  18,
+  atSixteen * 2.5
+];
+/** The width of the ink round a park or a lake, and of a road's edge each side. */
+const INK = 3;
+
+/** A rounded line of `filter`'s features in `sourceLayer`, `width` pixels wide at zoom 16. */
+const line = (
+  id: string,
+  sourceLayer: string,
+  filter: ExpressionSpecification,
+  colour: string,
+  width: number
+): LayerSpecification => ({
+  id,
+  type: 'line',
+  source: SOURCE,
+  'source-layer': sourceLayer,
+  filter,
+  layout: { 'line-cap': 'round', 'line-join': 'round' },
+  paint: { 'line-color': colour, 'line-width': lineWidth(width) }
+});
+/** A thick line with a darker edge: the edge, then the line over it. */
+const inked = (
+  id: string,
+  sourceLayer: string,
+  filter: ExpressionSpecification,
+  width: number,
+  colour: string,
+  edge: string
+): [LayerSpecification, LayerSpecification] => [
+  line(`${id}-edges`, sourceLayer, filter, edge, width + 2 * INK),
+  line(id, sourceLayer, filter, colour, width)
+];
+
+/** A name in the map's one font, large, on a fat halo like a sticker's. */
+const label = (colour: string) => ({
   layout: {
     'text-field': ['get', 'name'] as ExpressionSpecification,
     'text-font': [MAP_FONT],
-    'text-size': size,
-    'text-transform': 'uppercase' as const,
-    'text-letter-spacing': 0.06,
+    'text-size': 17,
+    'text-letter-spacing': 0.04,
     'text-max-width': 8
   },
-  paint: { 'text-color': colour, 'text-halo-color': GROUND, 'text-halo-width': 1.5 }
+  paint: { 'text-color': colour, 'text-halo-color': LABEL_HALO, 'text-halo-width': 3 }
 });
+
+const ROADS = [
+  inked('minor-roads', 'roads', MINOR, 20, ROAD, ROAD_EDGE),
+  inked('major-roads', 'roads', MAJOR, 30, ROAD, ROAD_EDGE)
+];
 
 const LAYERS: LayerSpecification[] = [
   { id: 'ground', type: 'background', paint: { 'background-color': GROUND } },
@@ -80,6 +131,17 @@ const LAYERS: LayerSpecification[] = [
     paint: { 'fill-color': PARK }
   },
   {
+    id: 'park-edges',
+    type: 'line',
+    source: SOURCE,
+    'source-layer': 'landuse',
+    filter: kindIn(GREEN),
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': PARK_EDGE, 'line-width': INK }
+  },
+  // Under the water's areas, so a river's line shows only where the river has no area of its own.
+  ...inked('rivers', 'water', isLine, 8, WATER, WATER_EDGE),
+  {
     id: 'water',
     type: 'fill',
     source: SOURCE,
@@ -88,65 +150,24 @@ const LAYERS: LayerSpecification[] = [
     paint: { 'fill-color': WATER }
   },
   {
-    id: 'rivers',
+    id: 'water-edges',
     type: 'line',
     source: SOURCE,
     'source-layer': 'water',
-    filter: isLine,
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': WATER, 'line-width': roadWidth(6) }
+    filter: isArea,
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': WATER_EDGE, 'line-width': INK }
   },
-  {
-    id: 'paths',
-    type: 'line',
-    source: SOURCE,
-    'source-layer': 'roads',
-    filter: ['all', isLine, kindIn(['path'])],
-    layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': ROAD, 'line-width': roadWidth(2), 'line-opacity': 0.8 }
-  },
-  ...(
-    [
-      ['minor', MINOR, 9],
-      ['major', MAJOR, 14]
-    ] as const
-  ).flatMap(([name, kinds, width]): LayerSpecification[] => [
-    {
-      id: `${name}-road-edges`,
-      type: 'line',
-      source: SOURCE,
-      'source-layer': 'roads',
-      filter: ['all', isLine, kindIn(kinds)],
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ROAD_EDGE, 'line-width': roadWidth(width + 4) }
-    },
-    {
-      id: `${name}-roads`,
-      type: 'line',
-      source: SOURCE,
-      'source-layer': 'roads',
-      filter: ['all', isLine, kindIn(kinds)],
-      layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ROAD, 'line-width': roadWidth(width) }
-    }
-  ]),
-  {
-    id: 'road-names',
-    type: 'symbol',
-    source: SOURCE,
-    'source-layer': 'roads',
-    filter: ['all', isLine, kindIn([...MAJOR, ...MINOR]), ['has', 'name']],
-    minzoom: 15,
-    ...label(ROAD_LABEL, 12),
-    layout: { ...label(ROAD_LABEL, 12).layout, 'symbol-placement': 'line' }
-  },
+  // Every road's edge before any road, so where streets meet they join into one white shape.
+  ...ROADS.map(([edges]) => edges),
+  ...ROADS.map(([, roads]) => roads),
   {
     id: 'park-names',
     type: 'symbol',
     source: SOURCE,
     'source-layer': 'pois',
     filter: ['all', isPoint, kindIn(GREEN), ['has', 'name'], ['>=', ['zoom'], ['coalesce', ['get', 'min_zoom'], 0]]],
-    ...label(PARK_LABEL, 13)
+    ...label(PARK_LABEL)
   },
   {
     id: 'water-names',
@@ -154,7 +175,7 @@ const LAYERS: LayerSpecification[] = [
     source: SOURCE,
     'source-layer': 'water',
     filter: ['all', isPoint, ['has', 'name']],
-    ...label(WATER_LABEL, 13)
+    ...label(WATER_LABEL)
   }
 ];
 

@@ -35,6 +35,7 @@ export function bikesTab(bikes: StoredBikes, now: Date): BikesTabProps {
       system: systemOf(station.system_id),
       name: station.name,
       count: rentableCount(station),
+      ebikes: station.available.ebike,
       level: stationLevel(station),
       docks: station.docks_available ?? null,
       minutes: walkingMinutes(station.distance)
@@ -74,6 +75,7 @@ export function bikesTab(bikes: StoredBikes, now: Date): BikesTabProps {
       latitude: station.latitude,
       longitude: station.longitude,
       count: station.renting ? rentableCount(station) : 0,
+      ebikes: station.renting ? station.available.ebike : 0,
       level: stationLevel(station)
     })),
     vehicles: bikes.vehicles.map(vehicle => ({
