@@ -4,6 +4,7 @@
 // comes back to the wizard. The routes under /device/<id>/setup/api, and what they take and answer, are the
 // countdown-api contract's (vendor/countdown-api), called through its generated client.
 import type {
+  BikePosition,
   DepartureStop,
   NearbyPostcode,
   NearPostcodesRequest,
@@ -182,9 +183,18 @@ const savedOf = (body: unknown): SetupSaved | null =>
     ? (body as unknown as SetupSaved)
     : null;
 
-/** Takes the postcode picked or typed: the stops near it, or, with none near, it saved at once. */
-export async function findPostcode(deviceId: string, postcode: string): Promise<Found> {
-  const answer = await ask(deviceId, client => findSetupPostcode(client, { device_id: deviceId }, { postcode }));
+/**
+ * Takes the postcode picked or typed: the stops near it, or, with none near, it saved at once. `phone` is where the
+ * phone found itself, only for a postcode offered near it.
+ */
+export async function findPostcode(
+  deviceId: string,
+  postcode: string,
+  phone: BikePosition | null = null
+): Promise<Found> {
+  const answer = await ask(deviceId, client =>
+    findSetupPostcode(client, { device_id: deviceId }, { postcode, ...(phone && { phone_position: phone }) })
+  );
   const status = answer?.response.status;
   if (status === CONFLICT) return NOT_AT_STEP;
   if (status === UNPROCESSABLE) return problemOf(answer?.error);
@@ -198,11 +208,15 @@ export async function findPostcode(deviceId: string, postcode: string): Promise<
     : FAILED;
 }
 
-/** Saves the postcode found and the stops ticked (each its result's `value`), which ends the step. */
+/**
+ * Saves the postcode found and the stops ticked (each its result's `value`), which ends the step. `phone` is as
+ * findPostcode's.
+ */
 export async function saveLocation(
   deviceId: string,
   postcode: Postcode,
-  stops: readonly DepartureStop[]
+  stops: readonly DepartureStop[],
+  phone: BikePosition | null = null
 ): Promise<NotAtStep | Problem | { kind: 'saved'; saved: SetupSaved }> {
   const answer = await ask(deviceId, client =>
     saveSetupLocation(
@@ -212,6 +226,7 @@ export async function saveLocation(
         postcode: postcode.postcode,
         latitude: postcode.latitude,
         longitude: postcode.longitude,
+        ...(phone && { phone_position: phone }),
         stops: stops.slice(0, MOST_STOPS)
       }
     )

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LOCATED,
   LONDON_STOPS,
+  PHONE_POSITION,
   POSTCODES_NEAR,
   REFUSALS,
   SAVE_REQUEST,
@@ -189,7 +190,10 @@ describe("the wizard's calls to countdown-server", () => {
   it('takes a postcode: the stops near it as the server found them, or it saved at once, or why not', async () => {
     const fetched = answer(200, LONDON_STOPS);
     expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'stops', stops: LONDON_STOPS });
-    expect(sent(fetched)).toMatchObject({ path: `${BASE}/location/postcode`, body: { postcode: 'SE17 2PU' } });
+    const { path, body } = sent(fetched);
+    expect(path).toBe(`${BASE}/location/postcode`);
+    // Typed: nothing of where the phone is.
+    expect(body).toEqual({ postcode: 'SE17 2PU' });
     answer(200, SAVED_AT_ONCE);
     expect(await findPostcode(DEVICE, '0150')).toEqual({ kind: 'saved', saved: SAVED_AT_ONCE.saved });
     refuse('not_a_postcode');
@@ -216,15 +220,21 @@ describe("the wizard's calls to countdown-server", () => {
     expect(await findPostcode(DEVICE, 'SE17 2PU')).toEqual({ kind: 'problem', problem: 'unavailable' });
   });
 
+  it('sends where the phone found itself with a postcode offered near it', async () => {
+    const fetched = answer(200, LONDON_STOPS);
+    expect(await findPostcode(DEVICE, 'SE17 2PU', PHONE_POSITION)).toEqual({ kind: 'stops', stops: LONDON_STOPS });
+    expect(sent(fetched).body).toEqual({ postcode: 'SE17 2PU', phone_position: PHONE_POSITION });
+  });
+
   it("saves the postcode found with the ticked stops' values", async () => {
     const [kennington] = LONDON_STOPS.stations;
     const [westmorelandRoad] = LONDON_STOPS.bus_stops;
     const ticked = [kennington, westmorelandRoad].flatMap(stop => (stop ? [stop.value] : []));
     const fetched = answer(200, SAVED);
-    expect(await saveLocation(DEVICE, PLACE, ticked)).toEqual({ kind: 'saved', saved: SAVED });
+    expect(await saveLocation(DEVICE, PLACE, ticked, PHONE_POSITION)).toEqual({ kind: 'saved', saved: SAVED });
     const { path, body } = sent(fetched);
     expect(path).toBe(`${BASE}/location/save`);
-    // The contract's own example of a save: the postcode, its position, and each stop as the config has one.
+    // The contract's own example of a save: the postcode, its position, the phone's, each stop as the config has one.
     expect(body).toEqual(SAVE_REQUEST);
     // A save's refusal says nothing of the country.
     answer(422, { error: 'not_a_postcode' });
@@ -248,6 +258,12 @@ describe("the wizard's calls to countdown-server", () => {
     const many = Array.from({ length: 12 }, (_, index) => ({ source: 'tfl' as const, id: `stop-${index}` }));
     await saveLocation(DEVICE, PLACE, many);
     expect(sent(fetched).body).toMatchObject({ stops: many.slice(0, 10) });
+  });
+
+  it('saves a typed postcode with nothing of where the phone is', async () => {
+    const fetched = answer(200, SAVED);
+    await saveLocation(DEVICE, PLACE, []);
+    expect(sent(fetched).body).not.toHaveProperty('phone_position');
   });
 
   it('skips the location', async () => {

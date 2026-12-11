@@ -44,7 +44,7 @@ const REVALIDATE = 'no-cache';
 
 /** This server, where the app is served from and which it calls for everything on the Pi (web/src/utils/kioskService.ts). */
 const KIOSK = '127.0.0.1:7341';
-/** countdown-server's settings site and screens' API, as web/.env.production names them (web/src/countdown/server.ts). */
+/** countdown-server's settings site and screens' API, as web/public/config.json names them (web/src/config/runtimeConfig.ts). */
 const COUNTDOWN = ['https://app.countdown.build', 'https://api.countdown.build'];
 /** Spotify's Web API and the token endpoint the app signs in with (web/src/spotify). */
 const SPOTIFY_API = ['https://api.spotify.com', 'https://accounts.spotify.com'];

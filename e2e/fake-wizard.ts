@@ -55,6 +55,9 @@ export const SPOTIFY_WAITING = wizard.spotify_waiting;
 /** Where the phone is: Walworth, London. */
 export const WALWORTH = locate.near_postcodes_request;
 
+/** Where the phone there found itself, as the location step's postcode and save carry it: without the accuracy. */
+export const PHONE_POSITION = { latitude: WALWORTH.latitude, longitude: WALWORTH.longitude };
+
 /** GET …/location for a touchscreen there. */
 export const LOCATED = wizard.located;
 
@@ -73,7 +76,10 @@ export const LOS_ANGELES_STOPS = wizard.los_angeles_stops;
 /** For a Norwegian postcode with no stop near, which is saved there and then. */
 export const SAVED_AT_ONCE = wizard.saved_at_once;
 
-/** What POST …/location/save takes for the London postcode with two of its stops ticked, and what it answers. */
+/**
+ * What POST …/location/save takes for the London postcode, picked from those near the phone, with two of its stops
+ * ticked, and what it answers.
+ */
 export const SAVE_REQUEST = wizard.save_request;
 export const SAVED = wizard.saved;
 

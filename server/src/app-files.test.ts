@@ -125,10 +125,13 @@ describe('APP_HEADERS', () => {
     expect(CONTENT_SECURITY_POLICY).not.toContain('6055');
   });
 
-  it("covers the countdown-server origins the app's build names", async () => {
-    const env = await readFile(new URL('../../web/.env.production', import.meta.url), 'utf8');
-    const origins = Array.from(env.matchAll(/^VITE_COUNTDOWN_\w+=(\S+)$/gm), ([, value = '']) => new URL(value).origin);
-    expect(origins).toHaveLength(2);
+  it("covers the countdown-server origins the app's config names", async () => {
+    const config = JSON.parse(
+      await readFile(new URL('../../web/public/config.json', import.meta.url), 'utf8')
+    ) as Record<string, unknown>;
+    const names = [config['countdownServer'], config['countdownApi']].filter(name => typeof name === 'string');
+    expect(names).toHaveLength(2);
+    const origins = names.map(name => new URL(name).origin);
     expect(sources('connect-src')).toEqual(expect.arrayContaining(origins));
   });
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SyntheticEvent } from 'react';
-import type { DepartureStop, NearbyStopResult, SetupPostcodeAnswer, SetupSaved } from 'countdown-api';
+import type { BikePosition, DepartureStop, NearbyStopResult, SetupPostcodeAnswer, SetupSaved } from 'countdown-api';
 import type { StringId } from '../i18n/strings';
 import { useT } from '../i18n/translate';
 import { findPostcode, locationInUs, postcodesNear, saveLocation, skipLocation } from './api';
@@ -25,12 +25,15 @@ export const LOCATE_TIMEOUT_MS = 15_000;
 /** A position a minute old will do: the owner is standing by the touchscreen. */
 export const LOCATE_MAXIMUM_AGE_MS = 60_000;
 
-/** The step's pages: the start, the postcodes nearest the phone, the box to type one in, the stops near it, the end. */
+/**
+ * The step's pages: the start, the postcodes nearest the phone, the box to type one in, the stops near it, the end.
+ * `phone` is where the phone found itself, kept only while the postcode is one offered near it.
+ */
 type Page =
   | { name: 'start' }
-  | { name: 'postcodes'; best: string; others: string[] }
+  | { name: 'postcodes'; best: string; others: string[]; phone: BikePosition }
   | { name: 'type'; typed: string; note?: StringId; error?: StringId }
-  | { name: 'stops'; stops: SetupPostcodeAnswer }
+  | { name: 'stops'; stops: SetupPostcodeAnswer; phone: BikePosition | null }
   | { name: 'done'; saved: SetupSaved };
 
 const PROBLEMS: Record<Problem['problem'], StringId> = {
@@ -241,11 +244,11 @@ export default function Location({
     setPage({ name: 'done', saved: answer });
     onSaved();
   };
-  const take = (typed: string, answer: Found) => {
+  const take = (typed: string, answer: Found, phone: BikePosition | null) => {
     switch (answer.kind) {
       case 'stops': {
         setIsUs(isZipCode(answer.stops));
-        setPage({ name: 'stops', stops: answer.stops });
+        setPage({ name: 'stops', stops: answer.stops, phone });
         break;
       }
       case 'saved': {
@@ -262,21 +265,18 @@ export default function Location({
       }
     }
   };
-  const use = async (typed: string) => {
-    take(typed, await busy(() => findPostcode(deviceId, typed.trim())));
+  const use = async (typed: string, phone: BikePosition | null) => {
+    take(typed, await busy(() => findPostcode(deviceId, typed.trim(), phone)), phone);
   };
-  const save = async ({ postcode }: SetupPostcodeAnswer, ticked: DepartureStop[]) => {
-    take(postcode.postcode, await busy(() => saveLocation(deviceId, postcode, ticked)));
+  const save = async ({ postcode }: SetupPostcodeAnswer, ticked: DepartureStop[], phone: BikePosition | null) => {
+    take(postcode.postcode, await busy(() => saveLocation(deviceId, postcode, ticked, phone)), phone);
   };
   const skip = async () => {
     if (await busy(() => skipLocation(deviceId))) onSkipped();
   };
   const near = async (coords: GeolocationCoordinates) => {
-    const answer = await postcodesNear(deviceId, {
-      latitude: coords.latitude,
-      longitude: coords.longitude,
-      accuracy: coords.accuracy
-    });
+    const phone = { latitude: coords.latitude, longitude: coords.longitude };
+    const answer = await postcodesNear(deviceId, { ...phone, accuracy: coords.accuracy });
     setIsLocating(false);
     switch (answer.kind) {
       case 'postcodes': {
@@ -284,7 +284,7 @@ export default function Location({
         // With none found, they say nothing of the country: it is where the touchscreen seems to be.
         setIsUs(isZipCodes(answer.postcodes) ?? seemsInUsRef.current);
         // With no postcode near it (outside the UK, say), or the lookup down, the owner types theirs.
-        setPage(offer ? { name: 'postcodes', ...offer } : { name: 'type', typed: '', note: 'wizard.none_near' });
+        setPage(offer ? { name: 'postcodes', ...offer, phone } : { name: 'type', typed: '', note: 'wizard.none_near' });
         break;
       }
       case 'no_position': {
@@ -358,7 +358,12 @@ export default function Location({
         <>
           <h2 className="lead">{t('wizard.is_this', { code })}</h2>
           <div className="postcodes">
-            <button type="button" className="postcode is-best" disabled={isBusy} onClick={() => void use(page.best)}>
+            <button
+              type="button"
+              className="postcode is-best"
+              disabled={isBusy}
+              onClick={() => void use(page.best, page.phone)}
+            >
               <span className="postcode-tag">{t('wizard.best_guess')}</span> {page.best}
             </button>
             {page.others.length > 0 && (
@@ -371,7 +376,7 @@ export default function Location({
                       type="button"
                       className="postcode"
                       disabled={isBusy}
-                      onClick={() => void use(other)}
+                      onClick={() => void use(other, page.phone)}
                     >
                       {other}
                     </button>
@@ -396,7 +401,7 @@ export default function Location({
             page={page}
             isUs={isUs}
             isBusy={isBusy}
-            onUse={typed => void use(typed)}
+            onUse={typed => void use(typed, null)}
           />
           <div className="actions">
             <button type="button" className="button is-quiet" onClick={() => setPage({ name: 'start' })}>
@@ -408,7 +413,7 @@ export default function Location({
       );
     }
     case 'stops': {
-      return <Stops stops={page.stops} isBusy={isBusy} onSave={ticked => void save(page.stops, ticked)} />;
+      return <Stops stops={page.stops} isBusy={isBusy} onSave={ticked => void save(page.stops, ticked, page.phone)} />;
     }
     case 'done': {
       return (
