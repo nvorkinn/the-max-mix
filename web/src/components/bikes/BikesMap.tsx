@@ -1,16 +1,18 @@
 // The Bikes tab's map: MapLibre drawing the kiosk's map extract in the toy-town style, still, under the pins. Loaded
 // only while the tab shows (BikesView imports it lazily), so MapLibre costs the Dashboard nothing.
-import { addProtocol, Map as MapLibreMap } from 'maplibre-gl';
+import { addProtocol, Map as MapLibreMap, setWorkerUrl } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { FetchSource, PMTiles, Protocol } from 'pmtiles';
 import { useEffect, useRef } from 'react';
 import { glyphsUrl, toyMapStyle } from '../../bikes/mapStyle';
 import type { MapTiles } from '../../bikes/mapTiles';
+import { MAP_WORKER_URL } from '../../bikes/mapWorker';
 import type { LatLon } from '../../dashboard/props';
 import { debugLog } from '../../utils/debugLog';
 import { errorMessage } from '../../utils/errorMessage';
 
-// One pmtiles protocol for the page, which each extract is added to (by its URL) before a map reads it.
+// One pmtiles protocol for the page, which each extract is added to (by its URL) before a map reads it, and MapLibre's
+// worker, set once with it.
 const protocol = new Protocol();
 let registered = false;
 
@@ -31,6 +33,7 @@ export default function BikesMap({
     const container = ref.current;
     if (!container) return;
     if (!registered) {
+      setWorkerUrl(MAP_WORKER_URL);
       addProtocol('pmtiles', protocol.tile);
       registered = true;
     }
