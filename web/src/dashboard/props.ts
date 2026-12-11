@@ -309,8 +309,8 @@ export interface BikesBoardProps {
   now: Date;
   /** True once what it shows is older than the provider keeps it, the server having nothing newer. */
   stale: boolean;
-  /** Opens the Bikes tab, which a tap anywhere on the card does; left out, the card is only to look at. */
-  onOpen?: () => void;
+  /** Opens the Bikes tab, which a tap anywhere on the card does; null (or left out), the card is only to look at. */
+  onOpen?: (() => void) | null;
 }
 
 /** @public A place along the bottom shows a stop's board or the bikes card. */

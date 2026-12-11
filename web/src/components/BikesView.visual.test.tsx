@@ -83,7 +83,7 @@ describe('BikesView', () => {
     await expect.element(screen.getByText('Oslo Bysykkel · Voi · Ryde')).toBeVisible();
     await expect.element(screen.getByText('Sofienbergparken nord is closed')).toBeVisible();
     await expect
-      .element(defined(screen.container.querySelector('.tablet-container')))
+      .element(defined(screen.container.querySelector<HTMLElement>('.tablet-container')))
       .toMatchScreenshot('bikes-tab-oslo');
   });
 

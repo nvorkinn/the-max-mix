@@ -52,7 +52,7 @@ export default function DashboardScreen({
   const live = useLiveDashboard(now, tabBar.clockFormat, undefined, holidayDaysAhead);
   const stops = groupByRoute ? live.boards.map(board => ({ ...board, groupByRoute })) : live.boards;
   const bikesCard = bikes && bikesBoard(bikes, now);
-  const openBikes = tabBar.hasBikes ? () => tabBar.onSelect('bikes') : undefined;
+  const openBikes = tabBar.hasBikes ? () => tabBar.onSelect('bikes') : null;
   const boards = bikesCard ? [...stops, { ...bikesCard, onOpen: openBikes }] : stops;
   return <Dashboard tabBar={tabBar} {...live} boards={boards} />;
 }
