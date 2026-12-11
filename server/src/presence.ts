@@ -6,6 +6,12 @@
 // and never with no phone saved. A phone is "here" when it is connected or was heard in the last two minutes.
 // For the first 8 seconds of a watch a phone not heard yet may just not have advertised yet, so the status says so.
 //
+//
+// Android phones do not keep advertising like that, so the Pi also pings each saved phone over classic Bluetooth
+// (classic-ping.ts) all day, one phone at a time: every 30 seconds while it answers, and after three misses in a row
+// less and less often (1, 2, 4, then every 5 minutes) until it answers again. A phone LE heard in the last 30 seconds
+// is not pinged. A watch pings every phone not heard yet at once. A phone that answered in the last two minutes is here.
+//
 // A phone is known by the fixed address it paired under (phone-pairing.ts) and keeps the name it was picked by: BlueZ's
 // own name for it changes with whatever its adverts carry, so it is never read here.
 import type { MessageBus } from 'dbus-native';
@@ -16,6 +22,9 @@ const ADAPTER = '/org/bluez/hci0';
 const WATCH_MS = 2 * 60 * 1000;
 const CHECKING_MS = 8000;
 const AWAY_AFTER_MS = 2 * 60 * 1000;
+const PING_MS = 30 * 1000;
+const PING_MAX_MS = 5 * 60 * 1000;
+const MISSES_BEFORE_BACKOFF = 3;
 
 interface PhonePresence {
   address: string;
@@ -43,12 +52,32 @@ export interface PresenceOptions {
   devices: () => Promise<HeardDevice[]>;
   /** Scans until `signal` aborts. */
   scan: (signal: AbortSignal) => Promise<void>;
+  /** Pings a phone over classic Bluetooth: whether it answered. Rejects when the ping could not be sent. */
+  isAnswering: (address: string) => Promise<boolean>;
   /** A line for the Bluetooth log in the debug console. */
   log: (message: string) => void;
   now?: () => number;
   watchMs?: number;
   checkingMs?: number;
   awayAfterMs?: number;
+  pingMs?: number;
+  pingMaxMs?: number;
+}
+
+/** Each saved phone's classic pings. */
+interface PingState {
+  misses: number;
+  /** When it is next due a ping (ms since 1970). */
+  nextAt: number;
+  /** When it last answered one, or null. */
+  answeredAt: number | null;
+}
+
+/** How long to wait after `misses` misses in a row: 30 s, then after three, 1, 2, 4 minutes and at most 5. */
+export function pingInterval(misses: number, pingMs = PING_MS, pingMaxMs = PING_MAX_MS): number {
+  return misses < MISSES_BEFORE_BACKOFF
+    ? pingMs
+    : Math.min(pingMs * 2 ** (misses - MISSES_BEFORE_BACKOFF + 1), pingMaxMs);
 }
 
 export class Presence {
@@ -59,6 +88,12 @@ export class Presence {
   private watchStartedAt: number | null = null;
   private watchTimer: ReturnType<typeof setTimeout> | undefined;
   private hasScanFailed = false;
+  private readonly pings = new Map<string, PingState>();
+  private pingTimer: ReturnType<typeof setTimeout> | undefined;
+  private isStarted = false;
+  private isPinging = false;
+  private isPingAgain = false;
+  private hasPingFailed = false;
 
   constructor(options: PresenceOptions) {
     this.options = options;
@@ -87,7 +122,10 @@ export class Presence {
     const before = new Map(this.current.map(phone => [phone.address, phone.isHere]));
     this.current = phones.map(phone => {
       const device = devices.find(known => known.address === phone.address);
-      const lastSeen = device?.lastSeen ?? null;
+      const heardAt = device?.lastSeen ?? null;
+      const answeredAt = this.pings.get(phone.address)?.answeredAt ?? null;
+      const lastSeen =
+        heardAt === null || answeredAt === null ? (heardAt ?? answeredAt) : Math.max(heardAt, answeredAt);
       const isHere = Boolean(device?.connected) || (lastSeen !== null && this.now() - lastSeen < awayAfterMs);
       return { address: phone.address, name: phone.name, isHere, lastSeen };
     });
@@ -98,8 +136,108 @@ export class Presence {
     }
   }
 
+  /** Pings the phones that are due now, then (once started) again when the next one is due. One run at a time. */
+  private pingSoon(): void {
+    clearTimeout(this.pingTimer);
+    if (this.isPinging) {
+      this.isPingAgain = true;
+      return;
+    }
+    this.isPinging = true;
+    void this.pingRuns();
+  }
+
+  /** Whether a run was asked for during the last one; asking again starts from no. */
+  private takePingAgain(): boolean {
+    const isAgain = this.isPingAgain;
+    this.isPingAgain = false;
+    return isAgain;
+  }
+
+  private async pingRuns(): Promise<void> {
+    do {
+      // eslint-disable-next-line no-await-in-loop -- one run after another, on purpose
+      await this.pingDue();
+    } while (this.takePingAgain());
+    this.isPinging = false;
+    if (!this.isStarted) return;
+    const next = Math.min(...Array.from(this.pings.values(), state => state.nextAt));
+    const wait = Number.isFinite(next) ? Math.max(next - this.now(), 1000) : (this.options.pingMs ?? PING_MS);
+    this.pingTimer = setTimeout(() => {
+      this.pingSoon();
+    }, wait);
+  }
+
+  private async pingDue(): Promise<void> {
+    const pingMs = this.options.pingMs ?? PING_MS;
+    try {
+      const saved = await this.options.phones();
+      const devices = saved.length > 0 ? await this.options.devices() : [];
+      for (const address of this.pings.keys()) {
+        if (saved.every(phone => phone.address !== address)) this.pings.delete(address);
+      }
+      // One phone at a time: the radio pages one device at once anyway.
+      for (const phone of saved) {
+        const state = this.pings.get(phone.address) ?? { misses: 0, nextAt: 0, answeredAt: null };
+        this.pings.set(phone.address, state);
+        const device = devices.find(known => known.address === phone.address);
+        const at = this.now();
+        const heardAt = device?.lastSeen ?? null;
+        if (device?.connected || (heardAt !== null && at - heardAt < pingMs)) {
+          state.misses = 0;
+          state.nextAt = at + pingMs;
+          continue;
+        }
+        if (at < state.nextAt) continue;
+        // eslint-disable-next-line no-await-in-loop -- one phone at a time, on purpose
+        const isAnswered = await this.pingOne(phone.address);
+        if (isAnswered) {
+          state.answeredAt = this.now();
+          state.misses = 0;
+        } else if (isAnswered === false) {
+          state.misses += 1;
+        }
+        state.nextAt = at + pingInterval(state.misses, pingMs, this.options.pingMaxMs ?? PING_MAX_MS);
+      }
+      this.update(saved, devices);
+    } catch (error) {
+      this.options.log(`Presence: ${String(error)}`);
+    }
+  }
+
+  /** Whether the phone answered; null when the ping could not be sent (logged once until one is sent). */
+  private async pingOne(address: string): Promise<boolean | null> {
+    try {
+      const isAnswered = await this.options.isAnswering(address);
+      this.hasPingFailed = false;
+      return isAnswered;
+    } catch (error) {
+      if (!this.hasPingFailed) this.options.log(`Presence: ping failed: ${String(error)}`);
+      this.hasPingFailed = true;
+      return null;
+    }
+  }
+
+  /** Starts pinging the saved phones over classic Bluetooth, for as long as the service runs. */
+  start(): void {
+    this.isStarted = true;
+    this.pingSoon();
+  }
+
+  /** Stops pinging (the tests). */
+  stop(): void {
+    this.isStarted = false;
+    clearTimeout(this.pingTimer);
+    this.pingTimer = undefined;
+  }
+
   /** Scans (when a phone is saved) for two minutes, or until `unwatch`. Asking again restarts the two minutes. */
   watch(): void {
+    if (this.watchStartedAt === null) {
+      // Someone is looking: ping every phone not heard lately now, not when its backoff says.
+      for (const state of this.pings.values()) state.nextAt = 0;
+      this.pingSoon();
+    }
     this.watchStartedAt ??= this.now();
     clearTimeout(this.watchTimer);
     this.watchTimer = setTimeout(() => {

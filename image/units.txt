@@ -27,6 +27,8 @@ enable NetworkManager.service
 # Runs /etc/NetworkManager/dispatcher.d when a connection comes up: the SSH keys and Soloist on the first network
 enable NetworkManager-dispatcher.service
 enable bluetooth.service
+# Pings saved phones over classic Bluetooth for kiosk-server (presence of Android phones, which do not advertise over LE)
+enable kiosk-bt-ping.socket
 enable avahi-daemon.service
 # The PulseAudio server Chromium plays through (pipewire-pulse), started on demand for the kiosk user's session
 enable-global pipewire-pulse.socket

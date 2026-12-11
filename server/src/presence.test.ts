@@ -2,9 +2,10 @@
 import { createBroker, createClient, defineInterface } from 'dbus-native';
 import type { DBusBroker, MessageBus } from 'dbus-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Presence, scanLe } from './presence.ts';
+import { Presence, pingInterval, scanLe } from './presence.ts';
 
 const PHONE = { address: '1C:3C:78:F2:61:1D', name: 'Nikolai’s iPhone', pairedAt: 1 };
+const PIXEL = { address: 'E8:D5:2B:24:44:F9', name: 'Pixel 8a', pairedAt: 2 };
 
 function setUp(options: { phones?: (typeof PHONE)[]; isScanFailing?: boolean } = {}) {
   const heard = { lastSeen: null as number | null, connected: false };
@@ -24,17 +25,29 @@ function setUp(options: { phones?: (typeof PHONE)[]; isScanFailing?: boolean } =
   });
   const log = vi.fn();
   const devices = vi.fn(() => Promise.resolve([{ address: PHONE.address, ...heard }]));
+  const isAnswering = vi.fn((address: string) => Promise.resolve(address === ''));
   const presence = new Presence({
     phones: () => Promise.resolve(options.phones ?? [PHONE]),
     devices,
     scan,
+    isAnswering,
     log,
     now: () => Date.now(),
     watchMs: 120_000,
     checkingMs: 8000,
     awayAfterMs: 120_000
   });
-  return { presence, heard, scan, signals, log, devices };
+  return { presence, heard, scan, signals, log, devices, isAnswering };
+}
+
+/** A ping that takes 5 s, as l2ping does, answering with what `answers` says for that address at the time. */
+function slowPing(answers: Map<string, boolean>) {
+  return (address: string) =>
+    new Promise<boolean>(resolve => {
+      setTimeout(() => {
+        resolve(answers.get(address) ?? false);
+      }, 5000);
+    });
 }
 
 describe('Presence', () => {
@@ -126,6 +139,92 @@ describe('Presence', () => {
     expect((await presence.status()).phones).toEqual([
       { address: PHONE.address, name: PHONE.name, isHere: false, lastSeen: null }
     ]);
+  });
+
+  it('pings a phone LE does not hear every 30 seconds, and says it is here while it answers', async () => {
+    const { presence, isAnswering, log } = setUp();
+    const answers = new Map([[PHONE.address, true]]);
+    isAnswering.mockImplementation(slowPing(answers));
+    presence.start();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(isAnswering).toHaveBeenCalledTimes(1);
+    expect((await presence.status()).phones[0]).toMatchObject({ isHere: true, lastSeen: Date.now() });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(isAnswering).toHaveBeenCalledTimes(2);
+    answers.set(PHONE.address, false);
+    await vi.advanceTimersByTimeAsync(4 * 30_000);
+    expect((await presence.status()).phones[0]?.isHere).toBe(false);
+    expect(log.mock.calls.map(([message]) => String(message))).toEqual([
+      'Presence: Nikolai’s iPhone is here',
+      'Presence: Nikolai’s iPhone is away'
+    ]);
+    presence.stop();
+  });
+
+  it('pings less often after three misses in a row, up to every 5 minutes, and every 30 s again once it answers', async () => {
+    const { presence, isAnswering } = setUp();
+    const times: number[] = [];
+    const start = Date.now();
+    isAnswering.mockImplementation(() => {
+      times.push((Date.now() - start) / 1000);
+      return Promise.resolve(times.length === 9);
+    });
+    presence.start();
+    await vi.advanceTimersByTimeAsync(30 * 60_000);
+    expect(times.slice(0, 11)).toEqual([0, 30, 60, 120, 240, 480, 780, 1080, 1380, 1410, 1440]);
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map(misses => pingInterval(misses) / 1000)).toEqual([
+      30, 30, 30, 60, 120, 240, 300, 300
+    ]);
+    presence.stop();
+  });
+
+  it('does not ping a phone LE heard in the last 30 seconds', async () => {
+    const { presence, isAnswering, heard } = setUp();
+    heard.lastSeen = Date.now();
+    presence.start();
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(isAnswering).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(isAnswering).toHaveBeenCalledTimes(1);
+    presence.stop();
+  });
+
+  it('pings one phone at a time', async () => {
+    const { presence, isAnswering } = setUp({ phones: [PHONE, PIXEL] });
+    isAnswering.mockImplementation(slowPing(new Map([[PIXEL.address, true]])));
+    presence.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(isAnswering.mock.calls).toEqual([[PHONE.address]]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(isAnswering.mock.calls).toEqual([[PHONE.address], [PIXEL.address]]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await presence.status()).phones.map(phone => phone.isHere)).toEqual([false, true]);
+    presence.stop();
+  });
+
+  it('pings every phone at once when the app starts watching, whatever the backoff', async () => {
+    const { presence, isAnswering } = setUp();
+    presence.start();
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    const count = isAnswering.mock.calls.length;
+    presence.watch();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(isAnswering).toHaveBeenCalledTimes(count + 1);
+    presence.unwatch();
+    presence.stop();
+  });
+
+  it('logs a ping that cannot be sent once', async () => {
+    const { presence, isAnswering, log } = setUp();
+    isAnswering.mockImplementation(() => Promise.reject(new Error('connect ENOENT /run/kiosk-bt-ping.sock')));
+    presence.start();
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(isAnswering.mock.calls.length).toBeGreaterThan(1);
+    expect(log.mock.calls.map(([message]) => String(message))).toEqual([
+      'Presence: ping failed: Error: connect ENOENT /run/kiosk-bt-ping.sock',
+      'Presence: Nikolai’s iPhone is away'
+    ]);
+    presence.stop();
   });
 
   it('logs when BlueZ cannot say', async () => {
