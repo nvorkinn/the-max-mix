@@ -28,9 +28,12 @@ const station = (available: Partial<BikeStation['available']>, renting = true, r
   latitude: 0,
   longitude: 0,
   distance: 100,
+  capacity: null,
   available: { bike: 0, ebike: 0, scooter: 0, cargo_bike: 0, moped: 0, other: 0, ...available },
+  docks_available: null,
   renting,
-  returning
+  returning,
+  reported_at: null
 });
 
 describe('walkingMinutes', () => {

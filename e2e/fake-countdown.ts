@@ -21,6 +21,7 @@ const panels = panelsJson as { arrivals: object };
 const API = 'https://api.countdown.build';
 export const CONFIG = `${API}/api/devices/config`;
 const ARRIVALS = `${API}/api/devices/arrivals`;
+const BIKES = `${API}/api/devices/bikes`;
 const NOTICES = `${API}/api/devices/notices`;
 const SOLOIST = `${API}/api/devices/soloist`;
 const SPOTIFY_SIGN_INS = `${API}/api/devices/spotify/sign-ins`;
@@ -231,6 +232,16 @@ export async function fakeCountdownServer(
       headers: corsFor(route.request().headers()['origin'])
     })
   );
+  // Bike share is off on this server (no position set), so a kiosk has no bikes card.
+  await page.route(BIKES, route => {
+    const request = route.request();
+    const isPreflight = request.method() === 'OPTIONS';
+    return route.fulfill({
+      status: isPreflight ? 204 : 200,
+      headers: corsFor(request.headers()['origin']),
+      ...(!isPreflight && { contentType: 'application/json', body: '{"bikes":null}' })
+    });
+  });
   // The weather is the same whether or not someone owns the kiosk, as the Dashboard's made-up weather was.
   await page.route(`${API}/api/devices/weather`, route => {
     const request = route.request();

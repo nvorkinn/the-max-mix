@@ -21,7 +21,7 @@ import type { LiveSnapshot } from './live';
 import { toLineIncidents } from './lineIncidents';
 import { toLineStatus, toSubwayStatus } from './lineStatus';
 import { boardNotices, DEFAULT_HOLIDAY_DAYS_AHEAD } from './notices';
-import type { NoticeItem, NoticeKind, NoticeSeverity } from './props';
+import type { DepartureBoardProps, NoticeItem, NoticeKind, NoticeSeverity } from './props';
 import { toWeather } from './weatherViews';
 
 /** The feed can drop for a moment (a server restart); only this long without it shows as stale. */
@@ -32,7 +32,7 @@ export const DEPARTURES_STALE_MS = 2 * 60_000;
 export const WEATHER_STALE_MS = 45 * 60_000;
 
 /** Everything the Dashboard draws but the tab bar, which the app's shell gives it. */
-export type LiveProps = Omit<DashboardProps, 'tabBar'>;
+export type LiveProps = Omit<DashboardProps, 'tabBar' | 'boards'> & { boards: DepartureBoardProps[] };
 
 /** A notice-board notice (notices.ts) as a row of the board. */
 export function toNoticeItem(notice: Notice): NoticeItem {
