@@ -1,13 +1,14 @@
-// cspell:ignore Birkelunden Bysykkel Grünerløkka's nord Olaf Ryes Sofienbergparken
+// cspell:ignore Birkelunden Bysykkel Grünerløkka's maplibregl nord Olaf Ryes Sofienbergparken
 import type { StoredBikes } from 'countdown-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
 import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/bikes.json';
 import { DASHBOARD_NOW } from '../../../e2e/fake-countdown';
 import { bikesTab } from '../bikes/tab';
 import type { TabBarProps } from '../dashboard/props';
 import { defined } from '../test/defined';
-import { boxOf, expectNoSideScroll, expectTouchTargets, Tab } from '../test/visual';
+import type { MapTiles } from '../bikes/mapTiles';
+import { answerFetches, boxOf, expectNoSideScroll, expectTouchTargets, Tab } from '../test/visual';
 import BikesView from './BikesView';
 import TabBar from './dashboard/TabBar';
 
@@ -29,14 +30,14 @@ function bikesAt(key: string): StoredBikes {
   return { ...(position.value as StoredBikes), fetched_at: DASHBOARD_NOW.toISOString() };
 }
 
-/** The Bikes tab as TabletView draws it, with no map extract to read: the pins on the plain ground. */
-function BikesTab({ bikes }: Readonly<{ bikes: StoredBikes }>) {
+/** The Bikes tab as TabletView draws it: with no map extract to read (`tiles`), the pins on the plain ground. */
+function BikesTab({ bikes, tiles = null }: Readonly<{ bikes: StoredBikes; tiles?: MapTiles | null }>) {
   return (
     <Tab onPhoto={false}>
       <div className="floating-bar on-map">
         <TabBar {...BAR} />
       </div>
-      <BikesView tab={bikesTab(bikes, DASHBOARD_NOW)} tiles={null} />
+      <BikesView tab={bikesTab(bikes, DASHBOARD_NOW)} tiles={tiles} />
     </Tab>
   );
 }
@@ -97,5 +98,20 @@ describe('BikesView', () => {
     expect(screen.container.querySelector('.bikes-closed')).toBeNull();
     expectTouchTargets(defined(screen.container.querySelector('.floating-bar')));
     expectNoSideScroll();
+  });
+
+  it("lays MapLibre's map over the whole view, under the pins, after MapLibre's own style sheet comes", async () => {
+    // No extract to read: the map stays empty, but its box is what's measured.
+    answerFetches(() => ({ status: 404 }));
+    const tiles = { url: 'https://api.countdown.build/api/devices/bikes/map', headers: new Headers() };
+    const screen = await render(<BikesTab bikes={bikesAt('v1:bikes:40.7580,-73.9855')} tiles={tiles} />);
+    const view = defined(screen.container.querySelector('.bikes-view'));
+    const map = await vi.waitFor(() => defined(screen.container.querySelector('.bikes-map.maplibregl-map')), {
+      timeout: 10_000
+    });
+    expect(getComputedStyle(map).position).toBe('absolute');
+    const { top, left, width, height } = view.getBoundingClientRect();
+    expect(map.getBoundingClientRect()).toMatchObject({ top, left, width, height });
+    expect(height).toBeGreaterThan(0);
   });
 });

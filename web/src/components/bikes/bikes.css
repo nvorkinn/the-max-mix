@@ -26,7 +26,11 @@
   line-height: normal;
   -webkit-font-smoothing: antialiased;
 }
-.bikes-map,
+/*
+  The map is the view's own, so this outranks MapLibre's style sheet, which comes later with the map and makes its
+  container relative: in the flow, with nothing in it, the map would be no height at all.
+*/
+.bikes-view > .bikes-map,
 .bikes-pins {
   position: absolute;
   inset: 0;
