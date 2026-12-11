@@ -83,7 +83,13 @@
   height: 20px;
 }
 
-/* A station: a bubble of its count, its tail's tip on the station. Plenty red, a few white, none sand, closed grey. */
+/*
+  A station: a bubble of its count, its tail's tip on the station. Plenty red, a few white, none sand, closed grey. The
+  pin waddles side to side on that tip, each a beat (--beat, 0 to 1, from its key) out of step with the others.
+*/
+.bikes-pin {
+  --waddle: 1.4s;
+}
 .bikes-pin-bubble {
   --pin: var(--bikes-red);
 
@@ -101,6 +107,7 @@
   place-items: center;
   font-size: 22px;
   font-weight: 800;
+  transform-origin: 50% 100%;
 }
 .bikes-pin-bubble::after {
   content: '';
@@ -125,26 +132,75 @@
 .bikes-pin[data-level='closed'] .bikes-pin-bubble {
   --pin: var(--bikes-closed);
 }
-.bikes-pin-bubble svg {
+.bikes-pin-bubble > svg {
   width: 22px;
   height: 22px;
   stroke-width: 3.5;
 }
-/* A count that has just changed: the pin hops once. */
+/* The e-bikes among the count: a bolt and their number in an amber badge on the bubble's top right corner. */
+.bikes-pin-ebikes {
+  position: absolute;
+  top: -14px;
+  right: -16px;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 6px 0 3px;
+  border: 2px solid #fff;
+  border-radius: 12px;
+  background: var(--bikes-amber);
+  color: var(--bikes-amber-ink);
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  transform-origin: 50% 100%;
+}
+.bikes-pin-ebikes svg {
+  width: 13px;
+  height: 13px;
+  fill: currentcolor;
+  stroke-width: 2;
+}
 @media (prefers-reduced-motion: no-preference) {
-  .bikes-pin-bubble[data-hop] {
-    animation: bikes-hop 800ms ease-out;
+  .bikes-pin {
+    animation: bikes-waddle var(--waddle) ease-in-out calc(var(--beat) * -1 * var(--waddle)) infinite;
+  }
+
+  /* A count that has just changed: a squash and stretch hop, the pins of one batch hopping one after another. */
+  :is(.bikes-pin-bubble, .bikes-pin-ebikes)[data-hop] {
+    animation: bikes-hop 900ms ease-in-out calc(var(--beat) * 3s);
+  }
+}
+@keyframes bikes-waddle {
+  0%,
+  100% {
+    rotate: -4deg;
+    scale: 1 0.97;
+  }
+  25%,
+  75% {
+    rotate: 0deg;
+    scale: 1 1.02;
+  }
+  50% {
+    rotate: 4deg;
+    scale: 1 0.97;
   }
 }
 @keyframes bikes-hop {
-  30% {
-    translate: 0 -12px;
-  }
-  55% {
+  12% {
     translate: 0 0;
+    scale: 1.15 0.82;
   }
-  70% {
-    translate: 0 -4px;
+  38% {
+    translate: 0 -24px;
+    scale: 0.9 1.12;
+  }
+  62% {
+    translate: 0 0;
+    scale: 1.18 0.84;
+  }
+  80% {
+    scale: 0.96 1.04;
   }
 }
 

@@ -1,6 +1,6 @@
 import { Bike, House, Scooter, X, Zap } from 'lucide-react';
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { bikesZoom, projector } from '../bikes/camera';
 import type { MapTiles } from '../bikes/mapTiles';
 import type { BikeKind, BikesTabProps, BikeTabRow, BikeTabStation } from '../dashboard/props';
@@ -22,14 +22,46 @@ const KIND_ICONS: Partial<Record<BikeKind, ReactNode>> = {
   scooter: <Scooter aria-hidden="true" />
 };
 
-/** A station's pin: a bubble with its count (a cross when closed), which hops once each time its count changes. */
-function StationPin({ station, x, y }: Readonly<{ station: BikeTabStation; x: number; y: number }>) {
-  const changes = useChangeCount(station.count);
+/**
+ * Where in its waddle a pin is, from 0 to 1: the same for a station's key every time, and spread across the stations,
+ * so the pins waddle out of step with each other and hop one after another when a batch of counts comes in together.
+ */
+function beatOf(key: string): number {
+  let hash = 0;
+  for (const char of key) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 1009;
+  return hash / 1009;
+}
+
+/**
+ * `children` in a box that hops each time `value` changes, and not when it first shows. A change starts its box
+ * afresh, and with it any box inside, which hops along without hopping for a change of its own.
+ */
+function Hopping({ value, className, children }: Readonly<{ value: number; className: string; children: ReactNode }>) {
+  const changes = useChangeCount(value);
   return (
-    <div className="bikes-pin" data-level={station.level} style={{ translate: `${String(x)}px ${String(y)}px` }}>
-      <span key={changes} className="bikes-pin-bubble" data-hop={changes > 0 || undefined}>
+    <span key={changes} className={className} data-hop={changes > 0 || undefined}>
+      {children}
+    </span>
+  );
+}
+
+/**
+ * A station's pin, waddling on the spot: a bubble with its count (a cross when closed), with its e-bikes in a badge on
+ * the corner when it has any. The bubble hops when its count changes, the badge when the e-bikes do.
+ */
+function StationPin({ station, x, y }: Readonly<{ station: BikeTabStation; x: number; y: number }>) {
+  const style = { translate: `${String(x)}px ${String(y)}px`, '--beat': beatOf(station.key) } as CSSProperties;
+  return (
+    <div className="bikes-pin" data-level={station.level} style={style}>
+      <Hopping value={station.count} className="bikes-pin-bubble">
         {station.level === 'closed' ? <X aria-hidden="true" /> : station.count}
-      </span>
+        {station.ebikes > 0 && (
+          <Hopping value={station.ebikes} className="bikes-pin-ebikes">
+            <Zap aria-hidden="true" />
+            {station.ebikes}
+          </Hopping>
+        )}
+      </Hopping>
     </div>
   );
 }
@@ -44,7 +76,12 @@ function rowDetail(row: BikeTabRow, t: Translate): string | null {
   if (row.type === 'vehicle') {
     return row.range === null ? null : t('bikes.battery', { km: Math.round(row.range / 1000) });
   }
-  return row.docks === null ? row.system : `${row.system} · ${t('bikes.free_docks', { count: row.docks })}`;
+  const bikes = row.count - row.ebikes;
+  return [
+    ...(bikes > 0 ? [t('bikes.kind.bike', { count: bikes })] : []),
+    ...(row.ebikes > 0 ? [t('bikes.kind.ebike', { count: row.ebikes })] : []),
+    ...(row.docks === null ? [] : [t('bikes.free_docks', { count: row.docks })])
+  ].join(' · ');
 }
 
 /** The panel on the left: what there is to rent, in three tiles, and the nearest of it. */
