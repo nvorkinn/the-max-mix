@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+// @vitest-environment node
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { appFiles, fileFor } from './app-files.ts';
+import { APP_HEADERS, appFiles, CONTENT_SECURITY_POLICY, fileFor } from './app-files.ts';
 
 const folders: string[] = [];
 
@@ -80,5 +81,54 @@ describe('appFiles', () => {
   it('serves nothing without a folder', async () => {
     expect(await appFiles('')('/')).toBeNull();
     expect(await appFiles('/nowhere/at/all')('/')).toBeNull();
+  });
+});
+
+describe('APP_HEADERS', () => {
+  /** The policy's sources for each directive. */
+  const directives = new Map(
+    CONTENT_SECURITY_POLICY.split(';').map(part => {
+      const [name = '', ...sources] = part.trim().split(/\s+/);
+      return [name, sources] as const;
+    })
+  );
+  const sources = (directive: string) => directives.get(directive) ?? [];
+
+  it('sends the Content-Security-Policy report-only, beside the other security headers', () => {
+    expect(APP_HEADERS['Content-Security-Policy-Report-Only']).toBe(CONTENT_SECURITY_POLICY);
+    expect(APP_HEADERS).not.toHaveProperty('Content-Security-Policy');
+    expect(APP_HEADERS).toMatchObject({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY' });
+  });
+
+  it('lets scripts come only from the app, with WebAssembly but no eval or inline script', () => {
+    expect(sources('default-src')).toEqual(["'self'"]);
+    expect(sources('script-src')).toEqual(["'self'", "'wasm-unsafe-eval'"]);
+    expect(sources('object-src')).toEqual(["'none'"]);
+    expect(sources('frame-ancestors')).toEqual(["'none'"]);
+  });
+
+  it("covers the kiosk server's HTTP and WebSockets, Spotify and NRK", () => {
+    expect(sources('connect-src')).toEqual(
+      expect.arrayContaining([
+        'http://127.0.0.1:7341',
+        'ws://127.0.0.1:7341',
+        'https://api.spotify.com',
+        'https://accounts.spotify.com',
+        'https://*.nrk.no'
+      ])
+    );
+    expect(sources('img-src')).toEqual(
+      expect.arrayContaining(['http://127.0.0.1:7341', 'https://i.scdn.co', 'https://mosaic.scdn.co', 'blob:'])
+    );
+    expect(sources('media-src')).toEqual(expect.arrayContaining(['blob:', 'https://*.nrk.no']));
+    // The voice assistant is reached only through the kiosk server's /voice socket.
+    expect(CONTENT_SECURITY_POLICY).not.toContain('6055');
+  });
+
+  it("covers the countdown-server origins the app's build names", async () => {
+    const env = await readFile(new URL('../../web/.env.production', import.meta.url), 'utf8');
+    const origins = Array.from(env.matchAll(/^VITE_COUNTDOWN_\w+=(\S+)$/gm), ([, value = '']) => new URL(value).origin);
+    expect(origins).toHaveLength(2);
+    expect(sources('connect-src')).toEqual(expect.arrayContaining(origins));
   });
 });
