@@ -10,7 +10,7 @@ import { connect } from 'node:net';
 import { parseAddress } from './bluetooth.ts';
 import type { Run } from './run-command.ts';
 
-export const PING_SOCKET = '/run/kiosk-bt-ping.sock';
+const PING_SOCKET = '/run/kiosk-bt-ping.sock';
 /** l2ping's own wait for the echo, in seconds: a phone that answers does so well inside this. */
 const PING_WAIT_S = 5;
 const CLIENT_TIMEOUT_MS = 20_000;
