@@ -55,6 +55,7 @@ import {
 } from '../utils/themeColour';
 import { useLights } from '../hooks/useLights';
 import { useClipInbox } from '../hooks/useClipInbox';
+import { useBikes } from '../bikes/useBikes';
 import { hasCamera as askHasCamera } from '../utils/kioskCamera';
 import { DYNAMIC_LINGER_MS, useLingers } from '../hooks/useLingers';
 import { usePodcastPlayer } from '../hooks/usePodcastPlayer';
@@ -433,6 +434,9 @@ export default function TabletView() {
   useEffect(() => {
     if (hasBacklight && !sleep.asleep) setBacklight(backlight, sleep.dimmed);
   }, [hasBacklight, backlight, sleep.asleep, sleep.dimmed]);
+  // The bikes and scooters near the kiosk (countdown-server's, round the position in its config), read while the
+  // Dashboard shows them: the bikes card follows the stops' boards while there are any.
+  const bikes = useBikes(screen === 'dashboard' && !sleep.asleep);
   let screenState = 'Awake';
   if (sleep.asleep) screenState = 'Asleep';
   else if (sleep.dimmed) screenState = 'Dimmed';
@@ -923,6 +927,7 @@ export default function TabletView() {
             tabBar={{ ...tabBar, onSearch: null, nowPlaying: songShown ? nowPlaying : null }}
             groupByRoute={ownedConfig?.arrivals.group_by_route ?? false}
             holidayDaysAhead={ownedConfig?.holidays?.days_ahead}
+            bikes={bikes}
           />
         </section>
         {hasMessages && (

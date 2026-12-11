@@ -190,6 +190,37 @@ export const STRINGS = {
   'tabs.signed_in_as': { en: 'Signed in as {name}', nb: 'Logget inn som {name}' },
 
   // The Dashboard.
+  // The bikes card among the boards: the shared bikes and scooters near the kiosk.
+  'bikes.nearby': { en: 'Bikes nearby', nb: 'Sykler i nærheten' },
+  'bikes.within': { en: 'within {minutes} min', nb: 'innen {minutes} min' },
+  'bikes.map': { en: 'Map of the bikes around home', nb: 'Kart over syklene rundt hjemmet' },
+  'bikes.to_rent': { en: '{count} to rent', nb: '{count} å leie' },
+  'bikes.dockless': { en: '{vehicles} within {minutes} min', nb: '{vehicles} innen {minutes} min' },
+  'bikes.kind.bike': {
+    en: '{count, plural, one {# bike} other {# bikes}}',
+    nb: '{count, plural, one {# sykkel} other {# sykler}}'
+  },
+  'bikes.kind.ebike': {
+    en: '{count, plural, one {# e-bike} other {# e-bikes}}',
+    nb: '{count, plural, one {# elsykkel} other {# elsykler}}'
+  },
+  'bikes.kind.scooter': {
+    en: '{count, plural, one {# scooter} other {# scooters}}',
+    nb: '{count, plural, one {# sparkesykkel} other {# sparkesykler}}'
+  },
+  'bikes.kind.cargo_bike': {
+    en: '{count, plural, one {# cargo bike} other {# cargo bikes}}',
+    nb: '{count, plural, one {# lastesykkel} other {# lastesykler}}'
+  },
+  'bikes.kind.moped': {
+    en: '{count, plural, one {# moped} other {# mopeds}}',
+    nb: '{count, plural, one {# moped} other {# mopeder}}'
+  },
+  'bikes.kind.other': {
+    en: '{count, plural, one {# other vehicle} other {# other vehicles}}',
+    nb: '{count, plural, one {# annet kjøretøy} other {# andre kjøretøy}}'
+  },
+
   'dashboard.now_playing': { en: 'Now playing', nb: 'Spilles nå' },
   'dashboard.play': { en: 'Play', nb: 'Spill av' },
   'dashboard.pause': { en: 'Pause', nb: 'Pause' },

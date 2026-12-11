@@ -1,24 +1,30 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import type { DepartureBoardProps } from '../../dashboard/props';
+import type { BoardProps } from '../../dashboard/props';
 import type { ArrivalsTransition } from '../../utils/arrivalsTransition';
+import BikesBoard from './BikesBoard';
 import { runBoardTransition } from './boardTransitions';
 import DepartureBoard from './DepartureBoard';
 
 interface BoardSlotProps {
   /** Which of the two places along the bottom: 0 on the left, 1 on the right. */
   slot: number;
-  board: DepartureBoardProps;
+  board: BoardProps;
   transition: ArrivalsTransition;
 }
 
+/** A stop's board, or the bikes card. */
+function Board({ board }: Readonly<{ board: BoardProps }>) {
+  return 'nearby' in board ? <BikesBoard {...board} /> : <DepartureBoard {...board} />;
+}
+
 /**
- * One of the two places along the bottom of the Dashboard, showing a stop's board. When its stop changes, the old board
- * stays laid under the new one while their lines change over (boardTransitions), then goes.
+ * One of the two places along the bottom of the Dashboard, showing a stop's board or the bikes card. When what it
+ * shows changes, the old board stays laid under the new one while their lines change over (boardTransitions), then goes.
  */
 export default function BoardSlot({ slot, board, transition }: Readonly<BoardSlotProps>) {
   // The board last shown, and the one leaving while a change runs; brought into step as it renders.
-  const [state, setState] = useState<{ board: DepartureBoardProps; leaving: DepartureBoardProps | null }>({
+  const [state, setState] = useState<{ board: BoardProps; leaving: BoardProps | null }>({
     board,
     leaving: null
   });
@@ -50,11 +56,11 @@ export default function BoardSlot({ slot, board, transition }: Readonly<BoardSlo
     >
       {leaving && (
         <div key={leaving.id} ref={fromRef} className="dashboard-board-layer" data-leaving="true" inert>
-          <DepartureBoard {...leaving} />
+          <Board board={leaving} />
         </div>
       )}
       <div key={board.id} ref={toRef} className="dashboard-board-layer">
-        <DepartureBoard {...board} />
+        <Board board={board} />
       </div>
     </div>
   );
