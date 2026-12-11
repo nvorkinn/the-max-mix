@@ -88,6 +88,61 @@ describe('BikesView', () => {
       .toMatchScreenshot('bikes-tab-oslo');
   });
 
+  it("badges each station's e-bikes on its pin, and counts them apart from its bikes in the nearest", async () => {
+    const screen = await render(<BikesTab bikes={bikesAt('v1:bikes:40.7580,-73.9855')} />);
+    const panel = screen.getByRole('complementary', { name: 'Grab a ride' });
+    const details = panel
+      .getByRole('listitem')
+      .elements()
+      .map(row => row.querySelector('.bikes-row-detail')?.textContent);
+    expect(details).toContain('6 bikes · 2 e-bikes · 30 free docks');
+    expect(details).toContain('1 e-bike · 49 free docks');
+    // A badge on every station with e-bikes, none on those without.
+    const badges = [...screen.container.querySelectorAll('.bikes-pin')].map(
+      pin => pin.querySelector('.bikes-pin-ebikes')?.textContent
+    );
+    expect(badges).toEqual(['2', '1', '4', '3', undefined, undefined]);
+    await expect
+      .element(defined(screen.container.querySelector<HTMLElement>('.tablet-container')))
+      .toMatchScreenshot('bikes-tab-midtown');
+  });
+
+  it("hops a pin's bubble when its count changes and its e-bike badge when its e-bikes do, each a beat apart", async () => {
+    const before = bikesAt('v1:bikes:40.7580,-73.9855');
+    const screen = await render(<BikesTab bikes={before} />);
+    const pin = (name: string) => {
+      const index = before.stations.findIndex(station => station.name === name);
+      return defined(screen.container.querySelectorAll<HTMLElement>('.bikes-pin')[index]);
+    };
+    const hops = (name: string) =>
+      [pin(name).querySelector('.bikes-pin-bubble'), pin(name).querySelector('.bikes-pin-ebikes')].map(box =>
+        box?.hasAttribute('data-hop')
+      );
+    expect(hops('W 45 St & 8 Ave')).toEqual([false, false]);
+
+    // A bike taken from one station, and an e-bike swapped for a bike at another.
+    const changed: Partial<Record<string, Partial<StoredBikes['stations'][number]['available']>>> = {
+      'W 45 St & 8 Ave': { bike: 5 },
+      'W 43 St & 6 Ave': { bike: 13, ebike: 3 }
+    };
+    const after: StoredBikes = {
+      ...before,
+      stations: before.stations.map(station => ({
+        ...station,
+        available: { ...station.available, ...changed[station.name] }
+      }))
+    };
+    await screen.rerender(<BikesTab bikes={after} />);
+    expect(hops('W 45 St & 8 Ave')).toEqual([true, false]);
+    expect(hops('W 43 St & 6 Ave')).toEqual([false, true]);
+    expect(hops('W 41 St & 8 Ave')).toEqual([false, false]);
+    // Each pin keeps its own beat, so they don't waddle or hop in step.
+    const beats = [...screen.container.querySelectorAll<HTMLElement>('.bikes-pin')].map(each =>
+      each.style.getPropertyValue('--beat')
+    );
+    expect(new Set(beats).size).toBe(beats.length);
+  });
+
   it("draws the tab bar dark on the cream, the Bikes tab's pill dark, each tab big enough for a finger", async () => {
     const screen = await render(<BikesTab bikes={bikesAt('v1:bikes:40.7580,-73.9855')} />);
     const bikes = screen.getByRole('tab', { name: 'Bikes' });
