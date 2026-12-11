@@ -11,7 +11,7 @@ afterEach(async () => {
   await Promise.all(folders.splice(0).map(folder => rm(folder, { recursive: true, force: true })));
 });
 
-/** A release folder with an index.html and one hashed script, and a `current` link to it. */
+/** A release folder with an index.html, a hashed script and module, and a `current` link to it. */
 async function release(): Promise<{ current: string; folder: string }> {
   const root = await mkdtemp(path.join(tmpdir(), 'app-files-'));
   folders.push(root);
@@ -19,6 +19,7 @@ async function release(): Promise<{ current: string; folder: string }> {
   await mkdir(path.join(folder, 'assets'), { recursive: true });
   await writeFile(path.join(folder, 'index.html'), '<p>app</p>');
   await writeFile(path.join(folder, 'assets', 'index-1a2b3c.js'), 'console.log(1)');
+  await writeFile(path.join(folder, 'assets', 'maplibre-gl-worker-4d5e6f.mjs'), 'export {}');
   await writeFile(path.join(folder, 'logo.svg'), '<svg/>');
   const current = path.join(root, 'current');
   await symlink(folder, current);
@@ -53,6 +54,8 @@ describe('appFiles', () => {
     expect(script?.type).toBe('text/javascript; charset=utf-8');
     expect(script?.cache).toBe('public, max-age=31536000, immutable');
     expect((await files('/logo.svg'))?.type).toBe('image/svg+xml');
+    // A module worker (MapLibre's) is refused unless it comes as JavaScript, which nosniff leaves no guessing about.
+    expect((await files('/assets/maplibre-gl-worker-4d5e6f.mjs'))?.type).toBe('text/javascript; charset=utf-8');
     expect(await files('/assets/missing.js')).toBeNull();
   });
 
