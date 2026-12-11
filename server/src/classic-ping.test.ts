@@ -64,6 +64,11 @@ describe('isAnsweringPing', () => {
     expect(await isAnsweringPing('E8:D5:2B:24:44:F9', path)).toBe(false);
   });
 
+  it('rejects with the reason the helper gives', async () => {
+    const { path } = await helper('error Not a Bluetooth address: nonsense\n');
+    await expect(isAnsweringPing('nonsense', path)).rejects.toThrow(/^Not a Bluetooth address: nonsense$/u);
+  });
+
   it('rejects when the helper answers nothing, or there is no socket', async () => {
     const { path } = await helper('');
     await expect(isAnsweringPing('E8:D5:2B:24:44:F9', path)).rejects.toThrow('The ping answered "nothing".');
