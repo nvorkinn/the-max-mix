@@ -1,6 +1,7 @@
 // cspell:ignore Grünerløkka's
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { describe, expect, it } from 'vitest';
 import { MAP_FONT, toyMapStyle } from './mapStyle';
 
@@ -29,6 +30,10 @@ describe("the Bikes tab's map style", () => {
       type: 'vector',
       url: 'pmtiles://https://api.countdown.build/map.pmtiles'
     });
+  });
+
+  it('is a style MapLibre accepts, every filter and expression in it', () => {
+    expect(validateStyleMin(style).map(error => error.message)).toEqual([]);
   });
 
   it("draws only Protomaps' layers", () => {
