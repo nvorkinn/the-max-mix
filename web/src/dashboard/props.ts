@@ -272,3 +272,42 @@ export interface LineIncidentsProps {
 
 /** @public One stop's board along the bottom. */
 export type DepartureBoardProps = { id: string } & StopBoardProps;
+
+/** @public What a shared vehicle is (countdown-api's VehicleKind). */
+export type BikeKind = 'bike' | 'ebike' | 'scooter' | 'cargo_bike' | 'moped' | 'other';
+
+/** @public Where something is from home, in metres east and north (negative is west or south). */
+export interface MetresFromHome {
+  east: number;
+  north: number;
+}
+
+/** @public A docking station on the bikes card: one renting something now. */
+export interface BikeCardStation extends MetresFromHome {
+  /** Its system's id and its own, unique on the card. */
+  key: string;
+  name: string;
+  /** Everything it has to rent now, whatever its kind. */
+  count: number;
+  /** A few (1 to 3) or plenty (4 or more), which colours its pin and its count. */
+  level: 'few' | 'plenty';
+}
+
+/** @public The bikes card, after the stops' boards: the shared bikes and scooters near the kiosk. */
+export interface BikesBoardProps {
+  id: 'bikes';
+  /** The bikes docked at renting stations within a 5-minute walk, which heads the card. */
+  nearby: number;
+  /** The three nearest stations with something to rent, nearest first; fewer where there aren't three. */
+  stations: BikeCardStation[];
+  /** The vehicles parked away from any station, nearest first: dots on the mini map. */
+  vehicles: MetresFromHome[];
+  /** Those vehicles as one line, how many of each kind (most first) and the walk to the farthest; null with none. */
+  dockless: { counts: { kind: BikeKind; count: number }[]; minutes: number } | null;
+  now: Date;
+  /** True once what it shows is older than the provider keeps it, the server having nothing newer. */
+  stale: boolean;
+}
+
+/** @public A place along the bottom shows a stop's board or the bikes card. */
+export type BoardProps = DepartureBoardProps | BikesBoardProps;

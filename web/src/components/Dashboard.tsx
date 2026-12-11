@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import fallbackBackdrop from '../assets/dashboard/backdrop.jpg';
 import type {
-  DepartureBoardProps,
+  BoardProps,
   HourlyTrendProps,
   LineIncidentsProps,
   NoticeBoardProps,
@@ -56,8 +56,8 @@ export interface DashboardProps {
   subwayStatus?: TubeStatusProps | null;
   /** The incidents on the lines at the kiosk's Norwegian stops, under the status panels; null (or left out) without. */
   incidents?: LineIncidentsProps | null;
-  /** A board per stop, in the owner's order: each Tube station and each bus stop has its own. */
-  boards: DepartureBoardProps[];
+  /** A board per stop, in the owner's order (each Tube station and each bus stop has its own), then the bikes card. */
+  boards: BoardProps[];
   /** The day's photo; a new one fades in slowly over the old. Left out (or null) for the photo bundled with the app. */
   backdrop?: string | null;
 }

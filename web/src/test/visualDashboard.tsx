@@ -1,7 +1,9 @@
 // The Dashboard as the visual tests draw it: an owned kiosk's, from what countdown-server's live feed sends (the e2e
 // tests' fake feed, e2e/fake-countdown.ts), laid out by the app's CSS on the tablet as TabletView puts it there.
+import type { StoredBikes } from 'countdown-api';
 import { DASHBOARD_NOW, feedAt } from '../../../e2e/fake-countdown';
 import { fakeAccount, PIXEL_GIF } from '../../../e2e/fake-spotify-account';
+import { bikesBoard } from '../bikes/board';
 import Dashboard from '../components/Dashboard';
 import { dashboardProps } from '../dashboard/dashboardProps';
 import type { FeedEvent } from '../dashboard/feed';
@@ -19,13 +21,15 @@ const USUAL: FeedOptions = {};
 /**
  * The Dashboard tab of an owned kiosk at `now` (the e2e tests' fixed time unless given), with what the live feed sends
  * then (`feed` changes it as it does the e2e tests'), and the fake Spotify account's song playing in the card under the
- * clock. `groupByRoute` gives each board a row per route, as the config's arrivals can.
+ * clock. `groupByRoute` gives each board a row per route, as the config's arrivals can; `bikes` adds the bikes card after
+ * the stops' boards, as read at `now`.
  */
 export function OwnedDashboard({
   now = DASHBOARD_NOW,
   feed = USUAL,
-  groupByRoute = false
-}: Readonly<{ now?: Date; feed?: FeedOptions; groupByRoute?: boolean }>) {
+  groupByRoute = false,
+  bikes = null
+}: Readonly<{ now?: Date; feed?: FeedOptions; groupByRoute?: boolean; bikes?: StoredBikes | null }>) {
   const { weather, arrivals, notices } = feedAt(now, feed);
   const events = [
     { event: 'weather', data: weather },
@@ -36,7 +40,9 @@ export function OwnedDashboard({
   for (const event of events) snapshot = withEvent(snapshot, event);
   const { playback } = fakeAccount(() => `data:image/gif;base64,${PIXEL_GIF}`);
   const props = dashboardProps(snapshot, now, '24h');
-  const boards = groupByRoute ? props.boards.map(board => ({ ...board, groupByRoute })) : props.boards;
+  const stops = groupByRoute ? props.boards.map(board => ({ ...board, groupByRoute })) : props.boards;
+  const bikesCard = bikes && bikesBoard(bikes, now);
+  const boards = bikesCard ? [...stops, bikesCard] : stops;
   return (
     <Tab onPhoto={false}>
       <Dashboard

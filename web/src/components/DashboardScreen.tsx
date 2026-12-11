@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { TouchscreenHolidays } from 'countdown-api';
+import type { StoredBikes, TouchscreenHolidays } from 'countdown-api';
+import { bikesBoard } from '../bikes/board';
 import type { TabBarProps } from '../dashboard/props';
 import { useDashboardProblem } from '../dashboard/useDashboardProblem';
 import { useLiveDashboard } from '../dashboard/useLiveDashboard';
@@ -31,20 +32,25 @@ function useNow(running: boolean): Date {
  * its ticks redraw only the Dashboard. The Dashboard stays mounted behind the other tabs, so the feed stays open and
  * it shows the latest at once, but its clock only runs while it shows: hidden, it isn't redrawn every second. What is
  * wrong with its data goes under the tab bar's warning, hidden or not. `groupByRoute` (the config's arrivals) gives the
- * boards a row per route, and `holidayDaysAhead` (the config's holidays) how soon the next holiday shows.
+ * boards a row per route, and `holidayDaysAhead` (the config's holidays) how soon the next holiday shows. `bikes`, the
+ * bikes and scooters near the kiosk, adds the bikes card after the stops' boards while there are any.
  */
 export default function DashboardScreen({
   tabBar,
   groupByRoute = false,
-  holidayDaysAhead
+  holidayDaysAhead,
+  bikes = null
 }: Readonly<{
   tabBar: TabBarProps;
   groupByRoute?: boolean;
   holidayDaysAhead?: TouchscreenHolidays['days_ahead'] | undefined;
+  bikes?: StoredBikes | null;
 }>) {
   const now = useNow(tabBar.active === 'dashboard');
   useDashboardProblem();
   const live = useLiveDashboard(now, tabBar.clockFormat, undefined, holidayDaysAhead);
-  const boards = groupByRoute ? live.boards.map(board => ({ ...board, groupByRoute })) : live.boards;
+  const stops = groupByRoute ? live.boards.map(board => ({ ...board, groupByRoute })) : live.boards;
+  const bikesCard = bikes && bikesBoard(bikes, now);
+  const boards = bikesCard ? [...stops, bikesCard] : stops;
   return <Dashboard tabBar={tabBar} {...live} boards={boards} />;
 }
