@@ -81,9 +81,9 @@ function MiniMap({
  * The bikes card, a board along the bottom after the stops': how many bikes are docked within a 5-minute walk, a
  * mini map of what's round home, the three nearest stations with something to rent and their counts, and one line
  * summing the vehicles parked away from any station. Its heading and rows are a board's lines, so it turns in and out
- * of its place line by line like a stop's board.
+ * of its place line by line like a stop's board. With `onOpen`, a tap anywhere on it opens the Bikes tab.
  */
-export default function BikesBoard({ nearby, stations, vehicles, dockless, stale }: Readonly<BikesBoardProps>) {
+export default function BikesBoard({ nearby, stations, vehicles, dockless, stale, onOpen }: Readonly<BikesBoardProps>) {
   const id = useId();
   const t = useT();
   const language = useLanguage();
@@ -124,6 +124,9 @@ export default function BikesBoard({ nearby, stations, vehicles, dockless, stale
           )}
         </ol>
       </div>
+      {onOpen && (
+        <button type="button" className="dashboard-bikes-open" aria-label={t('bikes.open')} onClick={onOpen} />
+      )}
     </section>
   );
 }

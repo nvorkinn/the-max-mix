@@ -33,7 +33,8 @@ function useNow(running: boolean): Date {
  * it shows the latest at once, but its clock only runs while it shows: hidden, it isn't redrawn every second. What is
  * wrong with its data goes under the tab bar's warning, hidden or not. `groupByRoute` (the config's arrivals) gives the
  * boards a row per route, and `holidayDaysAhead` (the config's holidays) how soon the next holiday shows. `bikes`, the
- * bikes and scooters near the kiosk, adds the bikes card after the stops' boards while there are any.
+ * bikes and scooters near the kiosk, adds the bikes card after the stops' boards while there are any, which opens the
+ * Bikes tab.
  */
 export default function DashboardScreen({
   tabBar,
@@ -51,6 +52,7 @@ export default function DashboardScreen({
   const live = useLiveDashboard(now, tabBar.clockFormat, undefined, holidayDaysAhead);
   const stops = groupByRoute ? live.boards.map(board => ({ ...board, groupByRoute })) : live.boards;
   const bikesCard = bikes && bikesBoard(bikes, now);
-  const boards = bikesCard ? [...stops, bikesCard] : stops;
+  const openBikes = tabBar.hasBikes ? () => tabBar.onSelect('bikes') : undefined;
+  const boards = bikesCard ? [...stops, { ...bikesCard, onOpen: openBikes }] : stops;
   return <Dashboard tabBar={tabBar} {...live} boards={boards} />;
 }

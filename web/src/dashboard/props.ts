@@ -7,7 +7,7 @@
 // `now`, so a fixture can drive the board with a simulated clock and a test can freeze it.
 
 /** @public The tabs, in the order the tab bar shows them. */
-export type TabId = 'spotify' | 'podcasts' | 'dashboard' | 'messages' | 'lights' | 'settings';
+export type TabId = 'spotify' | 'podcasts' | 'dashboard' | 'bikes' | 'messages' | 'lights' | 'settings';
 
 /** @public */
 export interface TabBarProps {
@@ -28,6 +28,8 @@ export interface TabBarProps {
   hasPodcasts?: boolean;
   /** Whether the kiosk has lights to switch, which the Lights tab is for; without any there is no such tab. */
   hasLights?: boolean;
+  /** Whether the kiosk has the Bikes tab (countdown-server has bikes for its position); without it there is no such tab. */
+  hasBikes?: boolean;
   /** Whether the kiosk has the Messages tab (countdown-server has clips for it); without it there is no such tab. */
   hasMessages?: boolean;
   /** How many messages haven't been played, as a badge on the Messages tab; none at 0. */
@@ -307,7 +309,62 @@ export interface BikesBoardProps {
   now: Date;
   /** True once what it shows is older than the provider keeps it, the server having nothing newer. */
   stale: boolean;
+  /** Opens the Bikes tab, which a tap anywhere on the card does; left out, the card is only to look at. */
+  onOpen?: () => void;
 }
 
 /** @public A place along the bottom shows a stop's board or the bikes card. */
 export type BoardProps = DepartureBoardProps | BikesBoardProps;
+
+/**
+ * @public How a station's pin is coloured on the Bikes tab: plenty to rent (4 or more), a few (1 to 3), none (or it only
+ * takes bikes back), or closed (neither renting nor taking back).
+ */
+export type BikeLevel = 'plenty' | 'few' | 'empty' | 'closed';
+
+/** @public A place on the Bikes tab's map, in degrees. */
+export interface LatLon {
+  latitude: number;
+  longitude: number;
+}
+
+/** @public A docking station's pin on the Bikes tab's map. */
+export interface BikeTabStation extends LatLon {
+  /** Its system's id and its own. */
+  key: string;
+  name: string;
+  /** Everything it has to rent now (0 while it isn't renting). */
+  count: number;
+  level: BikeLevel;
+}
+
+/** @public A vehicle parked away from any station: a dot on the Bikes tab's map, coloured by its kind. */
+export interface BikeTabVehicle extends LatLon {
+  /** Where it is, which tells it apart (GBFS gives a vehicle a new id each trip). */
+  key: string;
+  kind: BikeKind;
+}
+
+/** @public A row of the Bikes tab's nearest list: a station with something to rent, or the nearest of a system's kind. */
+export type BikeTabRow = { key: string; system: string; minutes: number } & (
+  | { type: 'station'; name: string; count: number; level: BikeLevel; docks: number | null }
+  | { type: 'vehicle'; kind: BikeKind; range: number | null }
+);
+
+/** @public The Bikes tab: a map of the bikes and scooters round home, and a panel summing them. */
+export interface BikesTabProps {
+  /** Home, the position the provider looked round, which the map is centred on. */
+  home: LatLon;
+  /** What there is to rent: bikes (pedalled), scooters and e-bikes, at renting stations and parked. */
+  totals: { bikes: number; scooters: number; ebikes: number };
+  /** Five at most, nearest first. */
+  nearest: BikeTabRow[];
+  stations: BikeTabStation[];
+  vehicles: BikeTabVehicle[];
+  /** What each system's terms ask to be credited with, or its name where they ask for nothing. */
+  credits: string[];
+  /** The nearest station that is closed altogether, named under the map; null with none. */
+  closed: string | null;
+  /** True once what it shows is older than the provider keeps it. */
+  stale: boolean;
+}

@@ -15,12 +15,15 @@
     "hls.js": "^1.7.4",
     "intl-messageformat": "12.2.1",
     "lucide-react": "^1.84.0",
+    "maplibre-gl": "^6.22.0",
+    "pmtiles": "^4.5.0",
     "qrcode-generator": "2.0.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zxing-wasm": "^3.1.8"
   },
   "devDependencies": {
+    "@maplibre/maplibre-gl-style-spec": "^27.2.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

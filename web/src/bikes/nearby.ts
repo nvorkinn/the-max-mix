@@ -2,7 +2,7 @@
 // (StoredBikes, from getBikes): how far a walk is, how well stocked a station is, and the sums they show.
 
 import type { BikePosition, BikeStation, StoredBikes } from 'countdown-api';
-import type { BikeKind, MetresFromHome } from '../dashboard/props';
+import type { BikeKind, BikeLevel, MetresFromHome } from '../dashboard/props';
 
 /** An unhurried walk, in metres a minute, which turns a distance as the crow flies into minutes on foot. */
 export const WALK_METRES_PER_MINUTE = 80;
@@ -14,15 +14,13 @@ export function walkingMinutes(distance: number): number {
   return Math.max(1, Math.ceil(distance / WALK_METRES_PER_MINUTE));
 }
 
-/** How a station's pin is coloured: plenty to rent, a few, none (or only taking bikes back), or closed altogether. */
-export type StationLevel = 'plenty' | 'few' | 'empty' | 'closed';
-
 /** Everything a station has to rent now, whatever its kind. */
 export function rentableCount(station: BikeStation): number {
   return Object.values(station.available).reduce((sum, count) => sum + count, 0);
 }
 
-export function stationLevel(station: BikeStation): StationLevel {
+/** How well stocked a station is (BikeLevel), which colours its pin. */
+export function stationLevel(station: BikeStation): BikeLevel {
   if (!station.renting && !station.returning) return 'closed';
   const count = station.renting ? rentableCount(station) : 0;
   if (count === 0) return 'empty';

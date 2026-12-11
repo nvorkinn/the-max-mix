@@ -1327,6 +1327,19 @@ button.dashboard-notice {
   border-radius: 50%;
   background: var(--disruption);
 }
+/* A tap anywhere on the card opens the Bikes tab. */
+.dashboard-bikes {
+  position: relative;
+}
+.dashboard-bikes-open {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+.dashboard-bikes-open:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 4px;
+}
 @media (prefers-reduced-motion: no-preference) {
   .dashboard-board-layer[data-leaving] .dashboard-bikes-map {
     animation: dashboard-bikes-map-out 300ms ease both;

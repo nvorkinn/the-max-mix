@@ -1,4 +1,4 @@
-import { AudioLines, LayoutGrid, Lightbulb, MessagesSquare, Podcast, Search, Settings } from 'lucide-react';
+import { AudioLines, Bike, LayoutGrid, Lightbulb, MessagesSquare, Podcast, Search, Settings } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { BRAND_NAME } from '../../brand';
 import { formatClockTime } from '../../utils/clockFormat';
@@ -14,13 +14,14 @@ import SpotifyIcon from '../SpotifyIcon';
 import NowPlaying from './NowPlaying';
 
 // Dashboard, the home screen, sits in the middle, with the listening tabs before it (Podcasts, on a kiosk whose owner
-// has NRK linked, after Spotify) and Messages, on a kiosk countdown-server has clips for, and Lights, on a kiosk that has
-// any, after it. Settings is a tab too, but drawn as a cog by the person and the clock, so the others have room.
+// has NRK linked, after Spotify) and Bikes, on a kiosk countdown-server has bikes near, Messages, on a kiosk it has clips
+// for, and Lights, on a kiosk that has any, after it. Settings is a tab too, but drawn as a cog by the person and the clock, so the others have room.
 const TABS: readonly { id: TabId; label: StringId; icon: ReactNode }[] = [
   // Spotify's own logo in one colour, as its brand rules allow: white like the other tabs.
   { id: 'spotify', label: 'tabs.spotify', icon: <SpotifyIcon className="lucide" /> },
   { id: 'podcasts', label: 'tabs.podcasts', icon: <Podcast aria-hidden="true" className="lucide" /> },
   { id: 'dashboard', label: 'tabs.dashboard', icon: <LayoutGrid aria-hidden="true" className="lucide" /> },
+  { id: 'bikes', label: 'tabs.bikes', icon: <Bike aria-hidden="true" className="lucide" /> },
   { id: 'messages', label: 'tabs.messages', icon: <MessagesSquare aria-hidden="true" className="lucide" /> },
   { id: 'lights', label: 'tabs.lights', icon: <Lightbulb aria-hidden="true" className="lucide" /> }
 ];
@@ -44,6 +45,7 @@ export default function TabBar({
   onClockHold,
   hasPodcasts = false,
   hasLights = false,
+  hasBikes = false,
   hasMessages = false,
   unreadMessages = 0,
   nowPlaying = null
@@ -56,6 +58,7 @@ export default function TabBar({
     tab =>
       (hasPodcasts || tab.id !== 'podcasts') &&
       (hasLights || tab.id !== 'lights') &&
+      (hasBikes || tab.id !== 'bikes') &&
       (hasMessages || tab.id !== 'messages')
   );
   const badge = unreadMessages > 9 ? '9+' : String(unreadMessages);
