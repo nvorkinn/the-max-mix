@@ -1,0 +1,15 @@
+# kiosk-server's way to ping a saved phone over classic Bluetooth (classic-ping.ts): l2ping needs CAP_NET_RAW, which
+# kiosk-server, a user unit with NoNewPrivileges, cannot have. Each connection starts kiosk-bt-ping@.service.
+[Unit]
+Description=Classic Bluetooth ping for phone presence
+
+[Socket]
+ListenStream=/run/kiosk-bt-ping.sock
+SocketUser=root
+SocketGroup=kiosk
+SocketMode=0660
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

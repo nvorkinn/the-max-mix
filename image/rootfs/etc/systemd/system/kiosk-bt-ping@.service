@@ -1,0 +1,17 @@
+# One ping for kiosk-bt-ping.socket: reads a Bluetooth address from the connection, answers "here" or "away"
+# (kiosk-bt-ping.ts). It runs as a throwaway user with only CAP_NET_RAW, which l2ping's raw L2CAP socket needs.
+[Unit]
+Description=Classic Bluetooth ping of a phone
+After=bluetooth.service
+
+[Service]
+ExecStart=/usr/local/lib/the-max-mix/app-node kiosk-bt-ping.ts
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+RestrictAddressFamilies=AF_UNIX AF_BLUETOOTH
+LockPersonality=yes
+RuntimeMaxSec=20s

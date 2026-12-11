@@ -62,7 +62,7 @@
 //                             lately that a phone not heard yet may still be heard}, or 503 {"error"}
 //   POST /bluetooth/monitor   {"verbose": true}: log unpaired devices too
 //   POST /bluetooth/presence  {"watch": true}: listen for the saved phones for two minutes (the person switcher is
-//                             open), {"watch": false}: stop
+//                             open) and ping the ones not heard at once, {"watch": false}: stop
 //   POST /bluetooth/pair-phone   look for phones for two minutes so one can be picked and paired (phone-pairing.ts): 204,
 //                                or 503 {"error"}; its progress is "pairing" in GET /bluetooth/monitor: {"state": "idle" |
 //                                "scanning" | "pairing" | "paired" | "failed", "secondsLeft"?, "nearby"?: [{"address",
@@ -128,6 +128,7 @@ import { Bluetooth, BluetoothError, parseAddress } from './bluetooth.ts';
 import type { BluetoothDevice, ConnectResult as BluetoothConnectResult } from './bluetooth.ts';
 import { Camera } from './camera.ts';
 import type { CameraMode, Viewer } from './camera.ts';
+import { isAnsweringPing } from './classic-ping.ts';
 import { handoverFile, MAX_HANDOVER, parseHandover } from './handover.ts';
 import type { HandoverStore } from './handover.ts';
 import { readHealthReport, reportedFile, updateJournal } from './health-report.ts';
@@ -1319,10 +1320,12 @@ export function serveSpeakers(
     phones: () => readPhones(deps.phonesFile),
     devices: async () => (await bluetoothMonitor.snapshot()).devices,
     scan: signal => scanLe(signal),
+    isAnswering: address => isAnsweringPing(address),
     log: message => {
       bluetoothMonitor.note(message);
     }
   });
+  presence.start();
   const lights = new Lights({
     store: sessionFile(deps.lightsSessionFile),
     follow: followEntities(),
