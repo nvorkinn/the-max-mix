@@ -5,8 +5,8 @@
 
 import type { LatLon } from '../dashboard/props';
 
-/** How far the map shows above and below home, in metres: a 6-minute walk. */
-export const SHOWN_METRES = 500;
+/** How far the map shows above and below home, in metres: a 3-minute walk. */
+export const SHOWN_METRES = 250;
 /** The zooms the map's extract has (12 to 16), less what would show past its edge, and a little over-zoom. */
 export const MIN_ZOOM = 14.5;
 export const MAX_ZOOM = 17;

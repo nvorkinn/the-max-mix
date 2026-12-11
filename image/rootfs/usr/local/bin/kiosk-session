@@ -29,10 +29,11 @@ wait_app() {
 }
 
 # Shows the app until Chromium exits. The kiosk server's watchdog stops Chromium through the pid file when the
-# app stops sending heartbeats, and the loop below starts it again.
+# app stops sending heartbeats, and the loop below starts it again. --disable-pinch keeps a two-finger pinch from
+# zooming the whole page; the app's own maps take their gestures themselves.
 run_chromium() {
   chromium --kiosk --ozone-platform=wayland --noerrdialogs --disable-infobars --no-first-run --password-store=basic \
-    --disable-session-crashed-bubble --overscroll-history-navigation=0 \
+    --disable-session-crashed-bubble --overscroll-history-navigation=0 --disable-pinch \
     --remote-debugging-port="$devtools_port" \
     "$1" &
   echo $! > "$chromium_pid"
