@@ -55,6 +55,8 @@ import {
 } from '../utils/themeColour';
 import { useLights } from '../hooks/useLights';
 import { useClipInbox } from '../hooks/useClipInbox';
+import { bikeMapTiles } from '../bikes/mapTiles';
+import { bikesTab } from '../bikes/tab';
 import { useBikes } from '../bikes/useBikes';
 import { hasCamera as askHasCamera } from '../utils/kioskCamera';
 import { DYNAMIC_LINGER_MS, useLingers } from '../hooks/useLingers';
@@ -74,6 +76,7 @@ import AlbumArtPlayer from './AlbumArtPlayer';
 import SpotifySetup from './SpotifySetup';
 import TrackQueue, { type QueueStatus } from './TrackQueue';
 import { describePlayback, PlayerProblem, type PlaybackNoticeState, type PlayerNotice } from './PlaybackNotice';
+import BikesView from './BikesView';
 import LightsView from './LightsView';
 import MessagesView from './MessagesView';
 import LyricsPanel from './LyricsPanel';
@@ -435,8 +438,14 @@ export default function TabletView() {
     if (hasBacklight && !sleep.asleep) setBacklight(backlight, sleep.dimmed);
   }, [hasBacklight, backlight, sleep.asleep, sleep.dimmed]);
   // The bikes and scooters near the kiosk (countdown-server's, round the position in its config), read while the
-  // Dashboard shows them: the bikes card follows the stops' boards while there are any.
-  const bikes = useBikes(screen === 'dashboard' && !sleep.asleep);
+  // Dashboard or the Bikes tab shows them: the bikes card follows the stops' boards while there are any, and the Bikes
+  // tab is there while the server has an answer (bike share on, with a position).
+  const bikes = useBikes((screen === 'dashboard' || screen === 'bikes') && !sleep.asleep);
+  const hasBikes = bikes !== null;
+  // A kiosk whose bike share was switched off while its tab was open goes back to the Dashboard.
+  if (screen === 'bikes' && !hasBikes) setScreen('dashboard');
+  // The map extract the Bikes tab's map reads, the same one for as long as the page is up.
+  const [bikeTiles] = useState(bikeMapTiles);
   let screenState = 'Awake';
   if (sleep.asleep) screenState = 'Asleep';
   else if (sleep.dimmed) screenState = 'Dimmed';
@@ -750,6 +759,7 @@ export default function TabletView() {
     onClockHold: () => setIsDebugOpen(true),
     hasPodcasts,
     hasLights,
+    hasBikes,
     hasMessages,
     unreadMessages: clips.unread
   };
@@ -930,6 +940,20 @@ export default function TabletView() {
             bikes={bikes}
           />
         </section>
+        {bikes && (
+          <section
+            className="app-tab-panel"
+            role="tabpanel"
+            id={tabPanelId('bikes')}
+            aria-label={translate('tabs.bikes', language)}
+            hidden={screen !== 'bikes'}
+          >
+            <div className="floating-bar on-map">
+              <TabBar {...tabBar} onSearch={null} />
+            </div>
+            {screen === 'bikes' && <BikesView tab={bikesTab(bikes, tabBar.now)} tiles={bikeTiles} />}
+          </section>
+        )}
         {hasMessages && (
           <section
             className="app-tab-panel on-photo"

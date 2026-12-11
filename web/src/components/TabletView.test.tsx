@@ -1,12 +1,14 @@
+// cspell:ignore Olaf Ryes
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Mock } from 'vitest';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
-import type { TouchscreenConfig } from 'countdown-api';
+import type { StoredBikes, TouchscreenConfig } from 'countdown-api';
 import { installCanvasStub } from '../test/canvas';
 import { defined } from '../test/defined';
 import { FakeWebSocket, fakeSocketCount, latestFakeSocket, resetFakeSockets } from '../test/fakeWebSocket';
 import { clearLyricsCache } from '../hooks/useLyrics';
 import { fetchSpotify, recordSpotifyRetryAfter, resetSpotifyRateLimit, SpotifyApiError } from '../spotify/http';
+import bikesFixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/bikes.json';
 import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/touchscreen.json';
 import * as deviceConfig from '../countdown/config';
 import * as kioskLights from '../lights/kiosk';
@@ -55,6 +57,10 @@ const sonos = vi.hoisted(() => {
   const current: Record<string, unknown> = {};
   return { current };
 });
+
+// What countdown-server has near the kiosk; null (bike share off) unless a test says otherwise.
+const nearbyBikes = vi.hoisted(() => ({ current: null as StoredBikes | null }));
+vi.mock('../bikes/useBikes', () => ({ useBikes: () => nearbyBikes.current }));
 
 const clipInbox = vi.hoisted(() => ({ available: false, unread: 0 }));
 vi.mock('../hooks/useClipInbox', () => ({
@@ -232,7 +238,10 @@ beforeEach(() => {
   setPlayer();
   setSonos();
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  nearbyBikes.current = null;
+});
 
 /** Opens the About page of the open Settings. */
 function openAbout() {
@@ -1317,6 +1326,26 @@ describe('TabletView', () => {
       render(<TabletView />);
       await flush();
       expect(screen.getByRole('tab', { name: 'Lights' })).toBeInTheDocument();
+    });
+
+    it('has a Bikes tab while countdown-server has bikes near, and goes back to the Dashboard once it has none', async () => {
+      const { rerender } = render(<TabletView />);
+      await flush();
+      expect(screen.queryByRole('tab', { name: 'Bikes' })).not.toBeInTheDocument();
+
+      nearbyBikes.current = bikesFixture.positions[1]?.value as StoredBikes;
+      rerender(<TabletView />);
+      fireEvent.click(defined(screen.getAllByRole('tab', { name: 'Bikes' })[0]));
+      await flush();
+      const tab = screen.getByRole('tabpanel', { name: 'Bikes' });
+      expect(within(tab).getByRole('heading', { name: 'Grab a ride' })).toBeInTheDocument();
+      expect(within(tab).getByText('Olaf Ryes plass')).toBeInTheDocument();
+
+      nearbyBikes.current = null;
+      rerender(<TabletView />);
+      await flush();
+      expect(screen.queryByRole('tab', { name: 'Bikes' })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('tab', { name: 'Dashboard' })[0]).toHaveAttribute('aria-selected', 'true');
     });
 
     it('keeps the screen sleep picked in Settings for the next start while nobody owns the kiosk', async () => {

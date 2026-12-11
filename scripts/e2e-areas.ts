@@ -178,7 +178,13 @@ export const AREAS: Area[] = [
   {
     tag: 'bikes',
     title: 'Bike share',
-    sources: [/^web\/src\/bikes\//, /^web\/src\/components\/dashboard\/BikesBoard/],
+    sources: [
+      /^web\/src\/bikes\//,
+      /^web\/src\/components\/dashboard\/BikesBoard/,
+      /^web\/src\/components\/BikesView/,
+      /^web\/src\/components\/bikes\//,
+      /^web\/src\/hooks\/useChangeCount/
+    ],
     alsoAffects: ['dashboard']
   },
   {

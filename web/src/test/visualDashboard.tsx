@@ -42,7 +42,8 @@ export function OwnedDashboard({
   const props = dashboardProps(snapshot, now, '24h');
   const stops = groupByRoute ? props.boards.map(board => ({ ...board, groupByRoute })) : props.boards;
   const bikesCard = bikes && bikesBoard(bikes, now);
-  const boards = bikesCard ? [...stops, bikesCard] : stops;
+  // As on a kiosk with the Bikes tab, whose card opens it.
+  const boards = bikesCard ? [...stops, { ...bikesCard, onOpen: () => {} }] : stops;
   return (
     <Tab onPhoto={false}>
       <Dashboard

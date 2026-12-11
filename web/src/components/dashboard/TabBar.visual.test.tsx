@@ -29,6 +29,7 @@ const BAR: TabBarProps = {
   onClockHold: noop,
   hasPodcasts: true,
   hasLights: true,
+  hasBikes: true,
   hasMessages: true,
   unreadMessages: 3
 };
