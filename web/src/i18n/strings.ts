@@ -193,7 +193,6 @@ export const STRINGS = {
   // The Dashboard.
   // The bikes card among the boards: the shared bikes and scooters near the kiosk.
   'bikes.nearby': { en: 'Bikes nearby', nb: 'Sykler i nærheten' },
-  'bikes.within': { en: 'within {minutes} min', nb: 'innen {minutes} min' },
   'bikes.dockless': { en: '{vehicles} within {minutes} min', nb: '{vehicles} innen {minutes} min' },
   'bikes.kind.bike': {
     en: '{count, plural, one {# bike} other {# bikes}}',

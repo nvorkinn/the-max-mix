@@ -20,11 +20,14 @@ function bikesAt(key: string): StoredBikes {
 const oneStop = { arrivals: () => stationsAt(DASHBOARD_NOW, 1) };
 
 describe('BikesBoard', () => {
-  it("shows Midtown's bikes beside a stop: the bikes within 5 minutes, three stations with bikes and e-bikes apart", async () => {
+  it("shows Midtown's bikes beside a stop: three stations with bikes and e-bikes in columns headed by their icons", async () => {
     const screen = await render(<OwnedDashboard feed={oneStop} bikes={bikesAt('v1:bikes:40.7580,-73.9855')} />);
     const card = screen.getByRole('region', { name: 'Bikes nearby' });
     await expect.element(card).toBeVisible();
-    await expect.element(card.getByText('25', { exact: true })).toBeVisible();
+    // No total in the heading: the bike and e-bike icons head the columns instead.
+    expect(card.element().querySelector('.dashboard-bikes-total')).toBeNull();
+    const headings = [...card.element().querySelectorAll('.dashboard-bikes-column')];
+    expect(headings).toHaveLength(2);
     expect(card.getByRole('img').query()).toBeNull();
     const rows = card.getByRole('listitem').elements();
     expect(rows.map(item => item.getAttribute('aria-label'))).toEqual([
@@ -33,10 +36,12 @@ describe('BikesBoard', () => {
       'W 43 St & 6 Ave, 12 bikes, 4 e-bikes',
       null
     ]);
-    // The bikes and the e-bikes each in a column, lined up down the rows.
+    // The bikes and the e-bikes each in a column under its icon, lined up down the rows.
     const columns = rows.slice(0, 3).map(row => [...row.querySelectorAll('.dashboard-bikes-count')]);
     for (const column of [0, 1]) {
-      const rights = columns.map(counts => defined(counts[column]).getBoundingClientRect().right);
+      const rights = [defined(headings[column]), ...columns.map(counts => defined(counts[column]))].map(
+        cell => cell.getBoundingClientRect().right
+      );
       expect(Math.max(...rights) - Math.min(...rights)).toBeLessThan(1);
     }
     await expect.element(card.getByText('3 e-bikes within 4 min')).toBeVisible();
@@ -55,7 +60,6 @@ describe('BikesBoard', () => {
     );
     const card = screen.getByRole('region', { name: 'Sykler i nærheten' });
     await expect.element(card).toBeVisible();
-    await expect.element(card.getByText('9', { exact: true })).toBeVisible();
     await expect.element(card.getByText('Olaf Ryes plass')).toBeVisible();
     await expect.element(card.getByText('Birkelunden')).toBeVisible();
     const dockless = card.getByText('3 sparkesykler og 1 elsykkel innen 4 min');

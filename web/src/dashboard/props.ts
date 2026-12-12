@@ -298,8 +298,6 @@ export interface BikeCardStation {
 /** @public The bikes card, after the stops' boards: the shared bikes and scooters near the kiosk. */
 export interface BikesBoardProps {
   id: 'bikes';
-  /** The bikes docked at renting stations within a 5-minute walk, which heads the card. */
-  nearby: number;
   /** The three nearest stations with something to rent, nearest first; fewer where there aren't three. */
   stations: BikeCardStation[];
   /** The vehicles parked away from any station as one line, how many of each kind (most first) and the walk to the farthest; null with none. */

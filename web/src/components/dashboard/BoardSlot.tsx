@@ -15,7 +15,7 @@ interface BoardSlotProps {
 
 /** A stop's board, or the bikes card. */
 function Board({ board }: Readonly<{ board: BoardProps }>) {
-  return 'nearby' in board ? <BikesBoard {...board} /> : <DepartureBoard {...board} />;
+  return 'dockless' in board ? <BikesBoard {...board} /> : <DepartureBoard {...board} />;
 }
 
 /**

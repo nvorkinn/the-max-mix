@@ -64,6 +64,13 @@ describe('BikesView', () => {
     expect(home.left + home.width / 2).toBeCloseTo(view.left + view.width / 2, 0);
     expect(homePin.style.getPropertyValue('--stem')).not.toBe('0px');
     await expect.element(bubble).toHaveStyle({ backgroundColor: 'rgb(31, 58, 138)' });
+    // A size bigger than a station's bubble.
+    expect(home.width).toBeGreaterThan(defined(pinOf(screen.container, 'plenty')[0]).width);
+    // Every station red, open or empty; only the closed one grey.
+    const colours = [...screen.container.querySelectorAll<HTMLElement>(`${STATIONS} .bikes-pin-bubble`)].map(
+      pin => getComputedStyle(pin).backgroundColor
+    );
+    expect(new Set(colours.slice(0, 3))).toEqual(new Set(['rgb(231, 96, 79)']));
     // Olaf Ryes plass is by the door: home stretches on its stem, its bubble clear above the station's.
     const byTheDoor = defined(pinOf(screen.container, 'plenty')[0]);
     expect(homePin).toHaveAttribute('data-stem');
@@ -143,7 +150,11 @@ describe('BikesView', () => {
     // Frosted behind, the blur fading out down the bar.
     const frost = getComputedStyle(defined(screen.container.querySelector('.floating-bar')), '::before');
     expect(frost.backdropFilter).toBe('blur(10px)');
-    expect(frost.maskImage).toContain('linear-gradient');
+    // A band centred on the bar, fading out evenly above and below it.
+    expect(frost.maskImage).toBe(
+      'linear-gradient(rgba(0, 0, 0, 0), rgb(0, 0, 0) 35%, rgb(0, 0, 0) 65%, rgba(0, 0, 0, 0))'
+    );
+    expect(frost.top).toBe(frost.bottom);
     expectNoSideScroll();
   });
 

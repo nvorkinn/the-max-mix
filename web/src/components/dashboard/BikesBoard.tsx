@@ -1,28 +1,25 @@
 import { Bike, Zap } from 'lucide-react';
 import { useId } from 'react';
-import { CARD_WALK_MINUTES } from '../../bikes/board';
 import type { BikesBoardProps } from '../../dashboard/props';
 import { localeOf, useLanguage } from '../../i18n/language';
 import { useT } from '../../i18n/translate';
 
-/** A count in one of a row's columns, its kind's icon before it, dimmed when there are none. */
-function Count({ count, icon }: Readonly<{ count: number; icon: typeof Bike }>) {
-  const Icon = icon;
+/** A count in one of a row's columns, under its kind's icon in the heading, dimmed when there are none. */
+function Count({ count }: Readonly<{ count: number }>) {
   return (
     <span className="dashboard-bikes-count" data-none={count === 0 || undefined}>
-      <Icon className="lucide" aria-hidden="true" />
       {count}
     </span>
   );
 }
 
 /**
- * The bikes card, a board along the bottom after the stops': how many bikes are docked within a 5-minute walk, the
- * three nearest stations with something to rent, each with its bikes and its e-bikes in two columns, and one line
- * summing the vehicles parked away from any station. Its heading and rows are a board's lines, so it turns in and out
+ * The bikes card, a board along the bottom after the stops': the three nearest stations with something to rent, each
+ * with its bikes and its e-bikes in two columns headed by their icons, and one line summing the vehicles parked away
+ * from any station. Its heading and rows are a board's lines, so it turns in and out
  * of its place line by line like a stop's board. With `onOpen`, a tap anywhere on it opens the Bikes tab.
  */
-export default function BikesBoard({ nearby, stations, dockless, stale, onOpen }: Readonly<BikesBoardProps>) {
+export default function BikesBoard({ stations, dockless, stale, onOpen }: Readonly<BikesBoardProps>) {
   const id = useId();
   const t = useT();
   const language = useLanguage();
@@ -38,8 +35,13 @@ export default function BikesBoard({ nearby, stations, dockless, stale, onOpen }
           <Bike className="lucide" />
         </span>
         <h2 id={`${id}-title`}>{t('bikes.nearby')}</h2>
-        <span className="dashboard-bikes-total" data-none={nearby === 0 || undefined}>
-          <strong>{nearby}</strong> {t('bikes.within', { minutes: CARD_WALK_MINUTES })}
+        <span className="dashboard-bikes-columns" aria-hidden="true">
+          <span className="dashboard-bikes-column">
+            <Bike className="lucide" />
+          </span>
+          <span className="dashboard-bikes-column">
+            <Zap className="lucide" />
+          </span>
         </span>
       </div>
       <ol className="dashboard-rows dashboard-bikes-rows" data-stale={stale}>
@@ -52,8 +54,8 @@ export default function BikesBoard({ nearby, stations, dockless, stale, onOpen }
             ].join(', ')}`}
           >
             <span className="dashboard-bikes-station">{station.name}</span>
-            <Count count={station.bikes} icon={Bike} />
-            <Count count={station.ebikes} icon={Zap} />
+            <Count count={station.bikes} />
+            <Count count={station.ebikes} />
           </li>
         ))}
         {dockless && kinds && (

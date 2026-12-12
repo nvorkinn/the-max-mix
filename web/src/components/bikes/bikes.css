@@ -12,8 +12,6 @@
   --bikes-teal: #25a6a0;
   --bikes-amber: #f0a93a;
   --bikes-amber-ink: #3a2508;
-  --bikes-empty: #d8ceb6;
-  --bikes-empty-ink: #7d7260;
   --bikes-closed: #b9b2a3;
   --bikes-home: #1f3a8a;
 
@@ -70,34 +68,32 @@
 }
 
 /*
-  Home: a pin like a station's, in navy so it stands out from them, waddling with them. Where a station's bubble would
-  cover it (they are drawn over home), its bubble rises on a stem (--stem, from BikesView) just clear of it.
+  Home: a pin like a station's but a size bigger, in navy so it stands out from them, waddling with them. Where a
+  station's bubble would cover it (they are drawn over home), its tail stretches into a longer arrow (--stem, from
+  BikesView), lifting its bubble just clear of it.
 */
 .bikes-home .bikes-pin-bubble {
   --pin: var(--bikes-home);
+
+  bottom: calc(12px + var(--stem, 0px));
+  left: -36px;
+  width: 72px;
+  height: 56px;
+  border-radius: 28px;
 }
-.bikes-home[data-stem] .bikes-pin-bubble {
-  bottom: calc(12px + var(--stem));
-}
-.bikes-home[data-stem] .bikes-pin-bubble::after {
-  translate: -50% 0;
-  box-sizing: border-box;
-  width: 6px;
-  height: calc(12px + var(--stem));
-  border: 1.5px solid #fff;
-  border-top: 0;
-  border-radius: 0 0 3px 3px;
-  background: var(--pin);
+.bikes-home .bikes-pin-bubble::after {
+  border-width: 0 10px;
+  border-top: calc(10px + var(--stem, 0px)) solid var(--pin);
 }
 .bikes-home .bikes-pin-bubble > svg {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   stroke-width: 2.5;
 }
 
 /*
-  A station: a bubble of its count, its tail's tip on the station. Plenty red, a few white, none sand, closed grey. The
-  pin waddles side to side on that tip, each a beat (--beat, 0 to 1, from its key) out of step with the others.
+  A station: a bubble of its count, its tail's tip on the station: red, or grey with a cross when closed. The pin
+  waddles side to side on that tip, each a beat (--beat, 0 to 1, from its key) out of step with the others.
 */
 .bikes-pin {
   --waddle: 1.4s;
@@ -129,17 +125,6 @@
   translate: -50% 2px;
   border: 8px solid transparent;
   border-top: 10px solid var(--pin);
-}
-.bikes-pin[data-level='few'] .bikes-pin-bubble {
-  --pin: var(--bikes-paper);
-
-  border: 3px solid var(--bikes-ink);
-  color: var(--bikes-ink);
-}
-.bikes-pin[data-level='empty'] .bikes-pin-bubble {
-  --pin: var(--bikes-empty);
-
-  color: var(--bikes-empty-ink);
 }
 .bikes-pin[data-level='closed'] .bikes-pin-bubble {
   --pin: var(--bikes-closed);
@@ -249,8 +234,9 @@
 }
 
 /*
-  The tab bar floating on the map: dark on the cream, the tab showing a dark pill. Behind it the map is frosted, the
-  blur and a wash of the cream fading out down the bar's height, so the bar reads over busy streets without a hard edge.
+  The tab bar floating on the map: dark on the cream, the tab showing a dark pill. Behind it the map is frosted in a
+  band centred on the bar, the blur and a wash of the cream fading out evenly above and below it, so the bar reads over
+  busy streets without a hard edge.
 */
 .floating-bar.on-map {
   --text: #2b2418;
@@ -258,11 +244,11 @@
 .floating-bar.on-map::before {
   content: '';
   position: absolute;
-  inset: 0 0 -28px;
+  inset: -32px 0;
   z-index: -1;
-  background: linear-gradient(rgb(242 234 214 / 70%), rgb(242 234 214 / 0%));
+  background: rgb(242 234 214 / 55%);
   backdrop-filter: blur(10px);
-  mask-image: linear-gradient(#000 45%, transparent);
+  mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent);
   pointer-events: none;
 }
 .floating-bar.on-map .shadowed {

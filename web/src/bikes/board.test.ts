@@ -10,10 +10,9 @@ if (!midtown || !oslo || !london) throw new Error('bikes.json has changed');
 const fetched = (bikes: StoredBikes) => new Date(Date.parse(bikes.fetched_at) + 60_000);
 
 describe('the bikes card from what the server stored', () => {
-  it("heads Midtown's card with 25 bikes and lists its three nearest stations, their bikes and e-bikes apart", () => {
+  it("lists Midtown's three nearest stations, their bikes and e-bikes apart", () => {
     const board = bikesBoard(midtown, fetched(midtown));
     expect(board?.id).toBe('bikes');
-    expect(board?.nearby).toBe(25);
     expect(board?.stations.map(({ name, bikes, ebikes }) => ({ name, bikes, ebikes }))).toEqual([
       { name: 'W 45 St & 8 Ave', bikes: 6, ebikes: 2 },
       { name: 'Broadway & W 41 St', bikes: 0, ebikes: 1 },
@@ -25,7 +24,6 @@ describe('the bikes card from what the server stored', () => {
 
   it("gives Oslo's card its two stations renting and its scooters and e-bike", () => {
     const board = bikesBoard(oslo, fetched(oslo));
-    expect(board?.nearby).toBe(9);
     expect(board?.stations.map(station => station.name)).toEqual(['Olaf Ryes plass', 'Birkelunden']);
     expect(board?.dockless?.counts).toEqual([
       { kind: 'scooter', count: 3 },
