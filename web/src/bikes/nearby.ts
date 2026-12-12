@@ -27,16 +27,6 @@ export function stationLevel(station: BikeStation): BikeLevel {
   return count <= FEW_AT_MOST ? 'few' : 'plenty';
 }
 
-/** The kinds the card counts as bikes. */
-const BIKE_KINDS: readonly BikeKind[] = ['bike', 'ebike', 'cargo_bike'];
-
-/** The bikes docked at renting stations no more than `minutes` away on foot. */
-export function bikesWithin(bikes: StoredBikes, minutes: number): number {
-  return bikes.stations
-    .filter(station => station.renting && walkingMinutes(station.distance) <= minutes)
-    .reduce((sum, station) => sum + BIKE_KINDS.reduce((kinds, kind) => kinds + station.available[kind], 0), 0);
-}
-
 /** The `count` nearest stations renting anything now, nearest first. */
 export function nearestRentable(bikes: StoredBikes, count: number): BikeStation[] {
   return bikes.stations.filter(station => station.renting && rentableCount(station) > 0).slice(0, count);

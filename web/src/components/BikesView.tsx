@@ -114,8 +114,8 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
             );
           })}
           {/*
-            Under the stations, so home never hides the count of a dock by the door, and stretched on a stem to rise
-            clear of one; over the parked vehicles.
+            Under the stations, so home never hides the count of a dock by the door, its tail stretched into a longer
+            arrow to rise clear of one; over the parked vehicles.
           */}
           <div
             className="bikes-pin bikes-home"

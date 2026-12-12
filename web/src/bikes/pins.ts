@@ -1,5 +1,5 @@
-// How tall the Bikes tab's home pin stands: as short as a station's while nothing is in its way, and stretched on a stem
-// just far enough that its bubble rises clear of any station's bubble over it (stations are drawn over home, so their
+// How tall the Bikes tab's home pin stands: as short as a station's while nothing is in its way, its tail stretched just
+// far enough that its bubble rises clear of any station's bubble over it (stations are drawn over home, so their
 // counts stay in view). The pins' boxes here are those bikes.css draws, in pixels from the point a pin stands on.
 
 /** A pin's place on screen, in pixels: the point its tail stands on. */
@@ -13,10 +13,13 @@ export interface StationPinPoint extends PinPoint {
   ebikes: number;
 }
 
-/** A pin's bubble, as bikes.css draws it: 60 by 46, its bottom 12 above the point. */
+/** A station's bubble, as bikes.css draws it: 60 by 46, its bottom 12 above the point. */
 const BUBBLE_HALF_WIDTH = 30;
 const BUBBLE_HEIGHT = 46;
 const BUBBLE_BOTTOM = 12;
+/** Home's bubble, a size bigger: 72 by 56, its bottom as high. */
+const HOME_HALF_WIDTH = 36;
+const HOME_HEIGHT = 56;
 /** The e-bike badge on a bubble's top right corner: 14 above it and out to some 46 right of the point. */
 const BADGE_RISE = 14;
 const BADGE_RIGHT = 46;
@@ -51,11 +54,11 @@ export function homeStem(home: PinPoint, stations: readonly StationPinPoint[]): 
   let stem = 0;
   for (;;) {
     const bottom = home.y - BUBBLE_BOTTOM - stem;
-    const top = bottom - BUBBLE_HEIGHT;
+    const top = bottom - HOME_HEIGHT;
     const hit = boxes.find(
       box =>
-        box.left < home.x + BUBBLE_HALF_WIDTH &&
-        box.right > home.x - BUBBLE_HALF_WIDTH &&
+        box.left < home.x + HOME_HALF_WIDTH &&
+        box.right > home.x - HOME_HALF_WIDTH &&
         box.top < bottom + GAP &&
         box.bottom > top - GAP
     );

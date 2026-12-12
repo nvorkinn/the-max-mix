@@ -2,15 +2,7 @@
 import type { BikeStation, StoredBikes } from 'countdown-api';
 import { describe, expect, it } from 'vitest';
 import fixture from '../../../vendor/countdown-api/src/countdown_api/fixtures/bikes.json';
-import {
-  bikesWithin,
-  docklessSummary,
-  hasAnything,
-  nearestRentable,
-  rentableCount,
-  stationLevel,
-  walkingMinutes
-} from './nearby';
+import { docklessSummary, hasAnything, nearestRentable, rentableCount, stationLevel, walkingMinutes } from './nearby';
 
 const stored = (key: string): StoredBikes => {
   const position = fixture.positions.find(entry => entry.key === key);
@@ -67,15 +59,6 @@ describe('stationLevel', () => {
 });
 
 describe('the bikes card', () => {
-  it("counts Midtown's docked bikes within a 5-minute walk: 8, 1 and 16, not the station 6 minutes away", () => {
-    expect(bikesWithin(midtown, 5)).toBe(25);
-  });
-
-  it('counts only stations that are renting', () => {
-    // Olaf Ryes plass (7) and Birkelunden (2); Sofienbergparken nord is shut for the night.
-    expect(bikesWithin(oslo, 5)).toBe(9);
-  });
-
   it('lists the three nearest stations with something to rent', () => {
     expect(nearestRentable(midtown, 3).map(item => item.name)).toEqual([
       'W 45 St & 8 Ave',
