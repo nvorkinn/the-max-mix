@@ -73,7 +73,7 @@
     "lint-staged": "^17.6.3",
     "lockfile-lint": "5.1.1",
     "markdownlint-cli2": "0.24.2",
-    "npm-package-json-lint": "11.4.0",
+    "npm-package-json-lint": "11.5.0",
     "prettier": "^3.10.1",
     "stylelint": "18.2.0",
     "stylelint-config-standard": "41.1.0",
