@@ -1,4 +1,4 @@
-// cspell:ignore Birkelunden Bysykkel Grønland Grünerløkka's maplibregl nord Olaf Ryes Sofienbergparken
+// cspell:ignore Bysykkel Grønland maplibregl nord Sofienbergparken
 import type { StoredBikes } from 'countdown-api';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
@@ -30,6 +30,13 @@ function bikesAt(key: string): StoredBikes {
   if (!position) throw new Error(`no ${key} in bikes.json`);
   return { ...(position.value as StoredBikes), fetched_at: DASHBOARD_NOW.toISOString() };
 }
+
+/**
+ * The two samples the screenshots show, from countdown-api's examples. One has a dock by home's door, a closed dock, one
+ * under the tab bar and two scooter companies; the other has docks with e-bikes and none by the door.
+ */
+const DOCK_BY_HOME = bikesAt('v1:bikes:59.9227,10.7586');
+const EBIKE_DOCKS = bikesAt('v1:bikes:40.7580,-73.9855');
 
 /** Oslo 0184, Grønland, the middle of test/fixtures/oslo-0184.pmtiles: Protomaps' map round it, cut as countdown-server cuts a kiosk's. */
 const HOME_0184 = { latitude: 59.9122, longitude: 10.758 };
@@ -90,8 +97,8 @@ const pinOf = (container: HTMLElement, level: string) =>
   );
 
 describe('BikesView', () => {
-  it("shows Grünerløkka's stations, scooters and home on the map, home in the middle under the tab bar", async () => {
-    const screen = await render(<BikesOnMap bikes={bikesAt('v1:bikes:59.9227,10.7586')} />);
+  it('stretches home above the dock by its door, greys the closed dock and colours each scooter company', async () => {
+    const screen = await render(<BikesOnMap bikes={DOCK_BY_HOME} />);
     // Only the map: no panel over it.
     expect(screen.container.querySelector('aside')).toBeNull();
 
@@ -110,12 +117,12 @@ describe('BikesView', () => {
       `${STATIONS}:not([data-level='closed']) .bikes-pin-bubble`
     );
     expect(new Set([...open].map(pin => getComputedStyle(pin).backgroundColor))).toEqual(new Set(['rgb(231, 96, 79)']));
-    // Olaf Ryes plass is by the door: home stretches on its stem, its bubble clear above the station's.
+    // One dock is by the door: home stretches on its stem, its bubble clear above the station's.
     const byTheDoor = defined(pinOf(screen.container, 'plenty')[0]);
     expect(homePin).toHaveAttribute('data-stem');
     expect(home.bottom).toBeLessThan(byTheDoor.top);
     expect(pinOf(screen.container, 'plenty')).toHaveLength(1);
-    // Birkelunden, the station with a few, would stand under the tab bar, so it isn't drawn.
+    // The station with a few would stand under the tab bar, so it isn't drawn.
     expect(pinOf(screen.container, 'few')).toHaveLength(0);
     expect(pinOf(screen.container, 'empty')).toHaveLength(1);
     expect(pinOf(screen.container, 'closed')).toHaveLength(1);
@@ -129,11 +136,11 @@ describe('BikesView', () => {
 
     await expect.element(screen.getByText('Oslo Bysykkel · Voi · Ryde · Map: Protomaps © OpenStreetMap')).toBeVisible();
     await expect.element(screen.getByText('Sofienbergparken nord is closed')).toBeVisible();
-    await expectScreenshot(screen.container, 'bikes-tab-oslo');
+    await expectScreenshot(screen.container, 'bikes-tab-dock-by-home');
   });
 
   it("badges each station's e-bikes on its pin", async () => {
-    const screen = await render(<BikesOnMap bikes={bikesAt('v1:bikes:40.7580,-73.9855')} />);
+    const screen = await render(<BikesOnMap bikes={EBIKE_DOCKS} />);
     // Nothing by the door: home stands as short as the stations.
     expect(screen.container.querySelector('.bikes-home')).not.toHaveAttribute('data-stem');
     // A badge on every station with e-bikes, none on those without.
@@ -142,11 +149,11 @@ describe('BikesView', () => {
     );
     // The two stations without that would stand under the tab bar aren't drawn.
     expect(badges).toEqual(['2', '1', '4', '3']);
-    await expectScreenshot(screen.container, 'bikes-tab-midtown');
+    await expectScreenshot(screen.container, 'bikes-tab-ebike-badges');
   });
 
   it("hops a pin's bubble when its count changes and its e-bike badge when its e-bikes do, each a beat apart", async () => {
-    const before = bikesAt('v1:bikes:40.7580,-73.9855');
+    const before = EBIKE_DOCKS;
     const screen = await render(<BikesTab bikes={before} />);
     const pin = (name: string) => {
       const index = before.stations.findIndex(station => station.name === name);
@@ -182,7 +189,7 @@ describe('BikesView', () => {
   });
 
   it("draws the tab bar as a cream capsule, the Bikes tab's pill dark, each tab big enough for a finger", async () => {
-    const screen = await render(<BikesTab bikes={bikesAt('v1:bikes:40.7580,-73.9855')} />);
+    const screen = await render(<BikesTab bikes={EBIKE_DOCKS} />);
     const bikes = screen.getByRole('tab', { name: 'Bikes' });
     await expect.element(bikes).toHaveAttribute('aria-selected', 'true');
     await expect.element(bikes).toHaveStyle({ backgroundColor: 'rgb(43, 36, 24)', color: 'rgb(242, 234, 214)' });
@@ -218,7 +225,7 @@ describe('BikesView', () => {
     // No extract to read: the map stays empty, but its box is what's measured.
     answerFetches(() => ({ status: 404 }));
     const tiles = { url: 'https://api.countdown.build/api/devices/bikes/map', headers: new Headers() };
-    const screen = await render(<BikesTab bikes={bikesAt('v1:bikes:40.7580,-73.9855')} tiles={tiles} />);
+    const screen = await render(<BikesTab bikes={EBIKE_DOCKS} tiles={tiles} />);
     const view = defined(screen.container.querySelector('.bikes-view'));
     const map = await vi.waitFor(() => defined(screen.container.querySelector('.bikes-map.maplibregl-map')), {
       timeout: 10_000
