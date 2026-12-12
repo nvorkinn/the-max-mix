@@ -69,9 +69,27 @@
   background: var(--bikes-teal);
 }
 
-/* Home: a pin like a station's, in navy so it stands out from them, waddling with them. */
+/*
+  Home: a pin like a station's, in navy so it stands out from them, waddling with them. It stands taller, its bubble on
+  a stem, so it rises clear of a station's bubble by the door: those are drawn over it, and keep their counts in view.
+*/
+.bikes-home {
+  --stem: 52px;
+}
 .bikes-home .bikes-pin-bubble {
   --pin: var(--bikes-home);
+
+  bottom: calc(12px + var(--stem));
+}
+.bikes-home .bikes-pin-bubble::after {
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: 6px;
+  height: calc(12px + var(--stem));
+  border: 1.5px solid #fff;
+  border-top: 0;
+  border-radius: 0 0 3px 3px;
+  background: var(--pin);
 }
 .bikes-home .bikes-pin-bubble > svg {
   width: 24px;

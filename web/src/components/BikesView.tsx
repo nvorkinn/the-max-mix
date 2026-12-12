@@ -107,7 +107,7 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
               />
             );
           })}
-          {/* Under the stations, so home never hides the count of a dock by the door; over the parked vehicles. */}
+          {/* Under the stations, its bubble raised on a stem above a dock by the door; over the parked vehicles. */}
           <div
             className="bikes-pin bikes-home"
             style={{ translate: `${String(homeAt.x)}px ${String(homeAt.y)}px`, '--beat': 0 } as CSSProperties}
