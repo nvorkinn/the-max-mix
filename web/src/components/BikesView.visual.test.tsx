@@ -165,8 +165,11 @@ describe('BikesView', () => {
     expect(view.right - box.right).toBe(12);
     const floating = defined(screen.container.querySelector('.floating-bar'));
     expect(getComputedStyle(floating, '::before').content).toBe('none');
-    // The bar morphs between tabs: it is lifted out of the screen's fade under its own name.
+    // The bar morphs between tabs: while a tab change runs it is lifted out of the screen's fade under its own name.
+    expect(getComputedStyle(bar).viewTransitionName).toBe('none');
+    document.documentElement.dataset['tabChange'] = '';
     expect(getComputedStyle(bar).viewTransitionName).toBe('tab-bar');
+    delete document.documentElement.dataset['tabChange'];
     // No pin is drawn even partly under the capsule.
     for (const pin of screen.container.querySelectorAll(
       ':scope .bikes-pins .bikes-pin-bubble, :scope .bikes-pins .bikes-vehicle'

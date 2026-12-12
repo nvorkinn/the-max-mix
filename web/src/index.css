@@ -407,8 +407,9 @@
 }
 /* The tab bar stays out of the fade: between two tabs it morphs from one tab's look into the other's (the Bikes tab's
   cream capsule from the bars laid on a photo, and back), its box moving and its looks fading across in the same 500 ms.
-  Only the shown tab's bar is drawn, so the name is never on two at once. */
-.dashboard-bar {
+  Only while a tab change runs (data-tab-change, see utils/crossfade.ts), as the name makes the bar a layer of its
+  own. Only the shown tab's bar is drawn, so the name is never on two at once. */
+:root[data-tab-change] .dashboard-bar {
   view-transition-name: tab-bar;
 }
 ::view-transition-group(tab-bar) {
