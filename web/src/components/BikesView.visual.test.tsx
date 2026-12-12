@@ -79,7 +79,13 @@ describe('BikesView', () => {
     expect(pinOf(screen.container, 'few')).toHaveLength(1);
     expect(pinOf(screen.container, 'empty')).toHaveLength(1);
     expect(pinOf(screen.container, 'closed')).toHaveLength(1);
-    expect(screen.container.querySelectorAll('.bikes-vehicle')).toHaveLength(4);
+    expect(screen.container.querySelectorAll(':scope .bikes-pins .bikes-vehicle')).toHaveLength(4);
+    // Each company's vehicles in its brand's colours, named in the legend in the corner: Ryde green ringed in black.
+    await expect.element(screen.getByRole('list')).toHaveTextContent('RydeVoi');
+    const ryde = defined(
+      screen.container.querySelector<HTMLElement>(':scope .bikes-legend li:first-child .bikes-vehicle')
+    );
+    expect(getComputedStyle(ryde).borderColor).toBe('rgb(17, 17, 17)');
 
     await expect.element(screen.getByText('Oslo Bysykkel · Voi · Ryde')).toBeVisible();
     await expect.element(screen.getByText('Sofienbergparken nord is closed')).toBeVisible();

@@ -108,8 +108,11 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
               <span
                 key={vehicle.key}
                 className="bikes-vehicle"
-                data-kind={vehicle.kind}
-                style={{ translate: `${String(x)}px ${String(y)}px` }}
+                style={{
+                  translate: `${String(x)}px ${String(y)}px`,
+                  backgroundColor: vehicle.fill,
+                  borderColor: vehicle.ring
+                }}
               />
             );
           })}
@@ -136,6 +139,20 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
             <StationPin key={station.key} station={station} x={x} y={y} />
           ))}
         </div>
+      )}
+      {tab.brands.length > 0 && (
+        <ul className="bikes-legend">
+          {tab.brands.map(brand => (
+            <li key={brand.id}>
+              <span
+                className="bikes-vehicle"
+                aria-hidden="true"
+                style={{ backgroundColor: brand.fill, borderColor: brand.ring }}
+              />
+              {brand.name}
+            </li>
+          ))}
+        </ul>
       )}
       {credits.length > 0 && <p className="bikes-credits">{credits.join(' · ')}</p>}
       {tab.closed && (
