@@ -3,7 +3,7 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { bikesZoom, projector } from '../bikes/camera';
 import type { MapTiles } from '../bikes/mapTiles';
-import { homeStem } from '../bikes/pins';
+import { homeStem, stationClearOf, vehicleClearOf } from '../bikes/pins';
 import type { BikesTabProps, BikeTabStation } from '../dashboard/props';
 import { useChangeCount } from '../hooks/useChangeCount';
 import { useT } from '../i18n/translate';
@@ -11,8 +11,11 @@ import './bikes/bikes.css';
 
 const BikesMap = lazy(() => import('./bikes/BikesMap'));
 
-/** What the tab bar on top takes, which the map centres home below. */
-const BAR_INSET = 64;
+/**
+ * Where the screen counts as beginning: below the tab bar's capsule (12px from the top, 64px tall) and a margin. The map
+ * centres home in what's below it, and no pin is drawn above it.
+ */
+const BAR_INSET = 88;
 
 /**
  * Where in its waddle a pin is, from 0 to 1: the same for a station's key every time, and spread across the stations,
@@ -87,7 +90,13 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
   const zoom = bikesZoom(tab.home.latitude, (size.height - BAR_INSET) / 2);
   const project = projector(tab.home, zoom, view);
   const homeAt = project(tab.home);
-  const stationsAt = tab.stations.map(station => ({ station, ...project(station) }));
+  // Where the tab bar lies is left out, as if the screen began below it: no pin is drawn even partly under it.
+  const stationsAt = tab.stations
+    .map(station => ({ station, ...project(station) }))
+    .filter(({ station, x, y }) => stationClearOf(BAR_INSET, { x, y, ebikes: station.ebikes }));
+  const vehiclesAt = tab.vehicles
+    .map(vehicle => ({ vehicle, ...project(vehicle) }))
+    .filter(({ x, y }) => vehicleClearOf(BAR_INSET, { x, y }));
   const stem = homeStem(
     homeAt,
     stationsAt.map(({ station, x, y }) => ({ x, y, ebikes: station.ebikes }))
@@ -102,20 +111,17 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
       )}
       {size.width > 0 && (
         <div className="bikes-pins" aria-hidden="true">
-          {tab.vehicles.map(vehicle => {
-            const { x, y } = project(vehicle);
-            return (
-              <span
-                key={vehicle.key}
-                className="bikes-vehicle"
-                style={{
-                  translate: `${String(x)}px ${String(y)}px`,
-                  backgroundColor: vehicle.fill,
-                  borderColor: vehicle.ring
-                }}
-              />
-            );
-          })}
+          {vehiclesAt.map(({ vehicle, x, y }) => (
+            <span
+              key={vehicle.key}
+              className="bikes-vehicle"
+              style={{
+                translate: `${String(x)}px ${String(y)}px`,
+                backgroundColor: vehicle.fill,
+                borderColor: vehicle.ring
+              }}
+            />
+          ))}
           {/*
             Under the stations, so home never hides the count of a dock by the door, its tail stretched into a longer
             arrow to rise clear of one; over the parked vehicles.

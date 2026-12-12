@@ -1,10 +1,17 @@
 import { flushSync } from 'react-dom';
 
+/** How many fades have started: the latest one alone takes the mark off when it ends. */
+let fades = 0;
+
 /**
  * Runs a screen change as a full-screen crossfade (the View Transitions API: the browser snapshots the old screen,
  * applies `update`, and fades to the new one over 500 ms, see index.css). Chromium cuts the previous fade
  * short when a new one starts, so rapid taps cannot leave a fade half done. Without the API, or when the person asks
  * for less motion, the screen changes at once.
+ *
+ * While it runs the page carries `data-tab-change`, which lifts the tab bar out of the fade to morph between the two
+ * tabs' bars (index.css). Only then: the name that lifts it also makes it a layer of its own, which would keep what
+ * the bar holds (the song playing) under a notice's backdrop the rest of the time.
  */
 export function crossfade(update: () => void) {
   // Older browsers and jsdom lack the API, which the DOM types take for granted.
@@ -13,9 +20,18 @@ export function crossfade(update: () => void) {
     update();
     return;
   }
+  fades += 1;
+  const mine = fades;
+  const root = document.documentElement;
+  root.dataset['tabChange'] = '';
   // flushSync: the new screen has to be in the DOM when the callback returns, or the fade would end on the old one.
   // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the snapshot of the new screen is taken when this returns
-  start(() => flushSync(update));
+  const transition = start(() => flushSync(update));
+  const done = () => {
+    if (mine === fades) delete root.dataset['tabChange'];
+  };
+  // A fade cut short by the next rejects `finished` only where the update itself threw; either way it has ended.
+  void transition.finished.then(done).catch(done);
 }
 
 /**
