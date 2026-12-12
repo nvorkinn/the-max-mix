@@ -1,4 +1,4 @@
-// Where the Bikes tab looks: its map centred on home in the space the panel and the tab bar leave, zoomed to show a few
+// Where the Bikes tab looks: its map centred on home in the space the tab bar leaves, zoomed to show a few
 // minutes' walk round it, and where any place falls on screen. The projection is Web Mercator as MapLibre draws it (the
 // world 512 pixels wide at zoom 0), so the pins drawn over the map land where its streets are, and they need no map to
 // be drawn: with none, or none yet, they stand on the cream ground in the same places.
@@ -14,7 +14,7 @@ export const MAX_ZOOM = 17;
 const WORLD_PX = 512;
 const EARTH_CIRCUMFERENCE_METRES = 40_075_016.686;
 
-/** The space the map shows home in: the screen's, less the panel on the left and the tab bar on top. */
+/** The space the map shows home in: the screen's, less what lies over it (the tab bar on top). */
 export interface MapView {
   width: number;
   height: number;

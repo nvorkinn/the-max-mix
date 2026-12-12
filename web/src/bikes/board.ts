@@ -2,15 +2,7 @@
 
 import type { StoredBikes } from 'countdown-api';
 import type { BikesBoardProps } from '../dashboard/props';
-import {
-  bikesWithin,
-  docklessSummary,
-  hasAnything,
-  metresFrom,
-  nearestRentable,
-  rentableCount,
-  stationLevel
-} from './nearby';
+import { bikesWithin, docklessSummary, hasAnything, nearestRentable, rentableCount } from './nearby';
 
 /** The card's header counts the bikes within this walk. */
 export const CARD_WALK_MINUTES = 5;
@@ -22,18 +14,15 @@ export const BIKES_STALE_MS = 180_000;
 /** The bikes card at `now`, or null when there is no station or vehicle near to show. */
 export function bikesBoard(bikes: StoredBikes, now: Date): BikesBoardProps | null {
   if (!hasAnything(bikes)) return null;
-  const home = bikes.position;
   return {
     id: 'bikes',
     nearby: bikesWithin(bikes, CARD_WALK_MINUTES),
     stations: nearestRentable(bikes, CARD_STATIONS).map(station => ({
       key: `${station.system_id}/${station.id}`,
       name: station.name,
-      count: rentableCount(station),
-      level: stationLevel(station) === 'plenty' ? 'plenty' : 'few',
-      ...metresFrom(home, station.latitude, station.longitude)
+      bikes: rentableCount(station) - station.available.ebike,
+      ebikes: station.available.ebike
     })),
-    vehicles: bikes.vehicles.map(vehicle => metresFrom(home, vehicle.latitude, vehicle.longitude)),
     dockless: docklessSummary(bikes),
     now,
     stale: now.getTime() - Date.parse(bikes.fetched_at) > BIKES_STALE_MS

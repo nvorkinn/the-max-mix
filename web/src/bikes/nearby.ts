@@ -5,7 +5,7 @@ import type { BikePosition, BikeStation, StoredBikes } from 'countdown-api';
 import type { BikeKind, BikeLevel, MetresFromHome } from '../dashboard/props';
 
 /** An unhurried walk, in metres a minute, which turns a distance as the crow flies into minutes on foot. */
-export const WALK_METRES_PER_MINUTE = 80;
+const WALK_METRES_PER_MINUTE = 80;
 /** The most a station can have to rent and still have only a few; one more is plenty. */
 const FEW_AT_MOST = 3;
 

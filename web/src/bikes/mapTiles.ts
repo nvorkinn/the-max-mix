@@ -30,3 +30,10 @@ export function bikeMapTiles(): MapTiles | null {
     headers: new Headers({ Authorization: `Bearer ${credentials.secret}` })
   };
 }
+
+/** Whether two lookups name the same extract, read the same way: the map need not be drawn again for the second. */
+export function sameTiles(first: MapTiles | null, second: MapTiles | null): boolean {
+  return first === null || second === null
+    ? first === second
+    : first.url === second.url && first.headers.get('Authorization') === second.headers.get('Authorization');
+}

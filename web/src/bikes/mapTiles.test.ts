@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubRuntimeConfig } from '../config/runtimeConfig';
 import * as registration from '../countdown/registration';
-import { bikeMapTiles } from './mapTiles';
+import { bikeMapTiles, sameTiles } from './mapTiles';
 
 beforeEach(() => {
   stubRuntimeConfig('countdownApi', 'https://api.countdown.build');
@@ -38,5 +38,20 @@ describe('bikeMapTiles', () => {
 
     vi.stubEnv('VITE_BIKE_MAP_TILES', '');
     expect(bikeMapTiles()).toBeNull();
+  });
+});
+
+describe('sameTiles', () => {
+  const tiles = (url: string, secret: string) => ({ url, headers: new Headers({ Authorization: `Bearer ${secret}` }) });
+
+  it('takes two lookups of the same extract with the same secret as one, so the map is kept', () => {
+    expect(sameTiles(tiles('https://a/map', 's1'), tiles('https://a/map', 's1'))).toBe(true);
+    expect(sameTiles(null, null)).toBe(true);
+  });
+
+  it('tells apart another extract, another secret, and none', () => {
+    expect(sameTiles(tiles('https://a/map', 's1'), tiles('https://b/map', 's1'))).toBe(false);
+    expect(sameTiles(tiles('https://a/map', 's1'), tiles('https://a/map', 's2'))).toBe(false);
+    expect(sameTiles(tiles('https://a/map', 's1'), null)).toBe(false);
   });
 });

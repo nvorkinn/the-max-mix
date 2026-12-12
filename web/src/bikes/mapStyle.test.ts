@@ -4,6 +4,7 @@ import path from 'node:path';
 import { featureFilter, validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import type { FilterSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { describe, expect, it } from 'vitest';
+import { defined } from '../test/defined';
 import { MAP_FONT, toyMapStyle } from './mapStyle';
 
 const style = toyMapStyle(
@@ -75,8 +76,18 @@ describe("the Bikes tab's map style", () => {
     expect(drawnBy({ kind: 'major_road', kind_detail: 'primary', is_tunnel: true })).toEqual([]);
   });
 
-  it('names only the parks and the water, not the streets', () => {
+  it('names the parks, the water and the streets it draws, the big roads first and the streets kept apart', () => {
     const named = style.layers.filter(layer => layer.type === 'symbol').map(layer => layer['source-layer']);
-    expect(named).toEqual(['pois', 'water']);
+    expect(named).toEqual(['roads', 'pois', 'water']);
+    const streets = defined(style.layers.find(layer => layer.id === 'street-names'));
+    const filter = featureFilter('filter' in streets ? streets.filter : undefined, 'street-names.filter');
+    const names = (properties: Record<string, unknown>) =>
+      filter.filter({ zoom: 16 }, { type: 2, properties: { name: '9th Avenue', ...properties } });
+    expect(names({ kind: 'major_road', kind_detail: 'primary' })).toBe(true);
+    expect(names({ kind: 'minor_road', kind_detail: 'residential' })).toBe(true);
+    expect(names({ kind: 'minor_road', kind_detail: 'service' })).toBe(false);
+    expect(names({ kind: 'path', kind_detail: 'footway' })).toBe(false);
+    expect(names({ kind: 'major_road', kind_detail: 'primary', is_tunnel: true })).toBe(false);
+    expect(streets.type === 'symbol' && streets.layout?.['symbol-placement']).toBe('line');
   });
 });

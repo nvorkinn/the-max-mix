@@ -194,8 +194,6 @@ export const STRINGS = {
   // The bikes card among the boards: the shared bikes and scooters near the kiosk.
   'bikes.nearby': { en: 'Bikes nearby', nb: 'Sykler i nærheten' },
   'bikes.within': { en: 'within {minutes} min', nb: 'innen {minutes} min' },
-  'bikes.map': { en: 'Map of the bikes around home', nb: 'Kart over syklene rundt hjemmet' },
-  'bikes.to_rent': { en: '{count} to rent', nb: '{count} å leie' },
   'bikes.dockless': { en: '{vehicles} within {minutes} min', nb: '{vehicles} innen {minutes} min' },
   'bikes.kind.bike': {
     en: '{count, plural, one {# bike} other {# bikes}}',
@@ -222,34 +220,8 @@ export const STRINGS = {
     nb: '{count, plural, one {# annet kjøretøy} other {# andre kjøretøy}}'
   },
 
-  // The Bikes tab: a map of the bikes and scooters round home, and a panel summing them.
+  // The Bikes tab: a map of the bikes and scooters round home.
   'bikes.open': { en: 'Show the bikes on the map', nb: 'Vis syklene på kartet' },
-  'bikes.grab': { en: 'Grab a ride', nb: 'Ta en tur' },
-  'bikes.nearest': { en: 'Nearest to rent', nb: 'Nærmest å leie' },
-  'bikes.tile.bikes': {
-    en: '{count, plural, one {bike} other {bikes}}',
-    nb: '{count, plural, one {sykkel} other {sykler}}'
-  },
-  'bikes.tile.scooters': {
-    en: '{count, plural, one {scooter} other {scooters}}',
-    nb: '{count, plural, one {sparkesykkel} other {sparkesykler}}'
-  },
-  'bikes.tile.ebikes': {
-    en: '{count, plural, one {e-bike} other {e-bikes}}',
-    nb: '{count, plural, one {elsykkel} other {elsykler}}'
-  },
-  'bikes.noun.bike': { en: 'bike', nb: 'sykkel' },
-  'bikes.noun.ebike': { en: 'e-bike', nb: 'elsykkel' },
-  'bikes.noun.scooter': { en: 'scooter', nb: 'sparkesykkel' },
-  'bikes.noun.cargo_bike': { en: 'cargo bike', nb: 'lastesykkel' },
-  'bikes.noun.moped': { en: 'moped', nb: 'moped' },
-  'bikes.noun.other': { en: 'vehicle', nb: 'kjøretøy' },
-  'bikes.free_docks': {
-    en: '{count, plural, one {# free dock} other {# free docks}}',
-    nb: '{count, plural, one {# ledig plass} other {# ledige plasser}}'
-  },
-  'bikes.battery': { en: '{km} km of battery', nb: '{km} km batteri' },
-  'bikes.minutes': { en: '{minutes} min', nb: '{minutes} min' },
   'bikes.closed': { en: '{name} is closed', nb: '{name} er stengt' },
   'bikes.map_credit': { en: 'Map: Protomaps © OpenStreetMap', nb: 'Kart: Protomaps © OpenStreetMap' },
 

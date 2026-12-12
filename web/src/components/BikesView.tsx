@@ -1,26 +1,17 @@
-import { Bike, House, Scooter, X, Zap } from 'lucide-react';
+import { House, X, Zap } from 'lucide-react';
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { bikesZoom, projector } from '../bikes/camera';
 import type { MapTiles } from '../bikes/mapTiles';
-import type { BikeKind, BikesTabProps, BikeTabRow, BikeTabStation } from '../dashboard/props';
+import type { BikesTabProps, BikeTabStation } from '../dashboard/props';
 import { useChangeCount } from '../hooks/useChangeCount';
 import { useT } from '../i18n/translate';
-import type { Translate } from '../i18n/translate';
 import './bikes/bikes.css';
 
 const BikesMap = lazy(() => import('./bikes/BikesMap'));
 
-/** What the panel on the left and the tab bar on top take, which the map centres home beside and below. */
-const PANEL_INSET = 408;
+/** What the tab bar on top takes, which the map centres home below. */
 const BAR_INSET = 64;
-
-const KIND_ICONS: Partial<Record<BikeKind, ReactNode>> = {
-  bike: <Bike aria-hidden="true" />,
-  cargo_bike: <Bike aria-hidden="true" />,
-  ebike: <Zap aria-hidden="true" />,
-  scooter: <Scooter aria-hidden="true" />
-};
 
 /**
  * Where in its waddle a pin is, from 0 to 1: the same for a station's key every time, and spread across the stations,
@@ -66,72 +57,12 @@ function StationPin({ station, x, y }: Readonly<{ station: BikeTabStation; x: nu
   );
 }
 
-function rowName(row: BikeTabRow, t: Translate): string {
-  if (row.type === 'station') return row.name;
-  const noun = t(`bikes.noun.${row.kind}`);
-  return `${row.system} ${noun}`;
-}
-
-function rowDetail(row: BikeTabRow, t: Translate): string | null {
-  if (row.type === 'vehicle') {
-    return row.range === null ? null : t('bikes.battery', { km: Math.round(row.range / 1000) });
-  }
-  const bikes = row.count - row.ebikes;
-  return [
-    ...(bikes > 0 ? [t('bikes.kind.bike', { count: bikes })] : []),
-    ...(row.ebikes > 0 ? [t('bikes.kind.ebike', { count: row.ebikes })] : []),
-    ...(row.docks === null ? [] : [t('bikes.free_docks', { count: row.docks })])
-  ].join(' · ');
-}
-
-/** The panel on the left: what there is to rent, in three tiles, and the nearest of it. */
-function Panel({ tab }: Readonly<{ tab: BikesTabProps }>) {
-  const t = useT();
-  return (
-    <aside className="bikes-panel" aria-labelledby="bikes-panel-title">
-      <h2 id="bikes-panel-title">{t('bikes.grab')}</h2>
-      <div className="bikes-totals">
-        {(['bikes', 'scooters', 'ebikes'] as const).map(kind => (
-          <div key={kind} className="bikes-total" data-kind={kind}>
-            <strong>{tab.totals[kind]}</strong>
-            <span>{t(`bikes.tile.${kind}`, { count: tab.totals[kind] })}</span>
-          </div>
-        ))}
-      </div>
-      {tab.nearest.length > 0 && (
-        <ol className="bikes-nearest" aria-label={t('bikes.nearest')}>
-          {tab.nearest.map(row => {
-            const detail = rowDetail(row, t);
-            return (
-              <li key={row.key}>
-                {row.type === 'station' ? (
-                  <span className="bikes-badge" data-level={row.level}>
-                    {row.count}
-                  </span>
-                ) : (
-                  <span className="bikes-badge" data-kind={row.kind}>
-                    {KIND_ICONS[row.kind]}
-                  </span>
-                )}
-                <span className="bikes-row-text">
-                  <span className="bikes-row-name">{rowName(row, t)}</span>
-                  {detail && <span className="bikes-row-detail">{detail}</span>}
-                </span>
-                <span className="bikes-row-walk">{t('bikes.minutes', { minutes: row.minutes })}</span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </aside>
-  );
-}
-
 /**
  * The Bikes tab (design B, "toy town", of the Max Mix bike share canvas): a map round home in a toy style, with the
- * stations as bubbles of their counts, the vehicles parked away from them as dots by kind, and home; the panel summing
- * them on the left; and the systems' and the map's credits under it all. Without `tiles` (no map extract to read yet)
- * the pins stand on the plain ground, where they would be on the map.
+ * stations as bubbles of their counts, the vehicles parked away from them as dots by kind, and home in the middle; and
+ * the systems' and the map's credits under it all. Without `tiles` (no map extract to read yet) the pins stand on the
+ * plain ground, where they would be on the map. It stays mounted while other tabs show, so the map isn't drawn again
+ * each time the tab comes back: while hidden its box measures nothing, which it keeps out of its size.
  */
 export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps; tiles: MapTiles | null }>) {
   const t = useT();
@@ -140,7 +71,10 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    const measure = () => setSize({ width: element.clientWidth, height: element.clientHeight });
+    const measure = () => {
+      if (element.clientWidth === 0 || element.clientHeight === 0) return;
+      setSize({ width: element.clientWidth, height: element.clientHeight });
+    };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
@@ -148,7 +82,7 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
     return () => observer.disconnect();
   }, []);
 
-  const view = { ...size, left: PANEL_INSET, top: BAR_INSET };
+  const view = { ...size, left: 0, top: BAR_INSET };
   const zoom = bikesZoom(tab.home.latitude, (size.height - BAR_INSET) / 2);
   const project = projector(tab.home, zoom, view);
   const homeAt = project(tab.home);
@@ -157,7 +91,7 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
     <div ref={ref} className="bikes-view" data-stale={tab.stale || undefined}>
       {tiles && size.height > 0 && (
         <Suspense fallback={null}>
-          <BikesMap tiles={tiles} home={tab.home} zoom={zoom} padding={{ left: PANEL_INSET, top: BAR_INSET }} />
+          <BikesMap tiles={tiles} home={tab.home} zoom={zoom} padding={{ left: 0, top: BAR_INSET }} />
         </Suspense>
       )}
       {size.width > 0 && (
@@ -173,17 +107,21 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
               />
             );
           })}
+          {/* Under the stations, so home never hides the count of a dock by the door; over the parked vehicles. */}
+          <div
+            className="bikes-pin bikes-home"
+            style={{ translate: `${String(homeAt.x)}px ${String(homeAt.y)}px`, '--beat': 0 } as CSSProperties}
+          >
+            <span className="bikes-pin-bubble">
+              <House aria-hidden="true" />
+            </span>
+          </div>
           {tab.stations.map(station => {
             const { x, y } = project(station);
             return <StationPin key={station.key} station={station} x={x} y={y} />;
           })}
-          {/* Over the pins, so a station by the door doesn't hide it. */}
-          <span className="bikes-home" style={{ translate: `${String(homeAt.x)}px ${String(homeAt.y)}px` }}>
-            <House />
-          </span>
         </div>
       )}
-      <Panel tab={tab} />
       {credits.length > 0 && <p className="bikes-credits">{credits.join(' · ')}</p>}
       {tab.closed && (
         <p className="bikes-closed">

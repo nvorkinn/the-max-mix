@@ -10,16 +10,15 @@ if (!midtown || !oslo || !london) throw new Error('bikes.json has changed');
 const fetched = (bikes: StoredBikes) => new Date(Date.parse(bikes.fetched_at) + 60_000);
 
 describe('the bikes card from what the server stored', () => {
-  it("heads Midtown's card with 25 bikes and lists its three nearest stations with something to rent", () => {
+  it("heads Midtown's card with 25 bikes and lists its three nearest stations, their bikes and e-bikes apart", () => {
     const board = bikesBoard(midtown, fetched(midtown));
     expect(board?.id).toBe('bikes');
     expect(board?.nearby).toBe(25);
-    expect(board?.stations.map(({ name, count, level }) => ({ name, count, level }))).toEqual([
-      { name: 'W 45 St & 8 Ave', count: 8, level: 'plenty' },
-      { name: 'Broadway & W 41 St', count: 1, level: 'few' },
-      { name: 'W 43 St & 6 Ave', count: 16, level: 'plenty' }
+    expect(board?.stations.map(({ name, bikes, ebikes }) => ({ name, bikes, ebikes }))).toEqual([
+      { name: 'W 45 St & 8 Ave', bikes: 6, ebikes: 2 },
+      { name: 'Broadway & W 41 St', bikes: 0, ebikes: 1 },
+      { name: 'W 43 St & 6 Ave', bikes: 12, ebikes: 4 }
     ]);
-    expect(board?.vehicles).toHaveLength(3);
     expect(board?.dockless).toEqual({ counts: [{ kind: 'ebike', count: 3 }], minutes: 4 });
     expect(board?.stale).toBe(false);
   });
@@ -39,7 +38,7 @@ describe('the bikes card from what the server stored', () => {
   });
 
   it('places each station east and north of home, about as far as the provider measured it', () => {
-    // The examples' distances are made up to within a percent; a pin on the mini map is some 30 metres wide.
+    // The examples' distances are made up to within a percent.
     for (const bikes of [midtown, oslo]) {
       for (const station of bikes.stations) {
         const { east, north } = metresFrom(bikes.position, station.latitude, station.longitude);

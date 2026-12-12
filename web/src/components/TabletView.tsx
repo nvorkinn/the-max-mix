@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { crossfade } from '../utils/crossfade';
 import { useSpotifyPlayer } from '../hooks/useSpotifyPlayer';
@@ -55,7 +55,8 @@ import {
 } from '../utils/themeColour';
 import { useLights } from '../hooks/useLights';
 import { useClipInbox } from '../hooks/useClipInbox';
-import { bikeMapTiles } from '../bikes/mapTiles';
+import { bikeMapTiles, sameTiles } from '../bikes/mapTiles';
+import type { MapTiles } from '../bikes/mapTiles';
 import { bikesTab } from '../bikes/tab';
 import { useBikes } from '../bikes/useBikes';
 import { hasCamera as askHasCamera } from '../utils/kioskCamera';
@@ -444,9 +445,21 @@ export default function TabletView() {
   const hasBikes = bikes !== null;
   // A kiosk whose bike share was switched off while its tab was open goes back to the Dashboard.
   if (screen === 'bikes' && !hasBikes) setScreen('dashboard');
-  // The map extract the Bikes tab's map reads, looked up each time the tab opens: the kiosk may have registered since.
+  // The map extract the Bikes tab's map reads, looked up each time the tab opens (the kiosk may have registered since),
+  // and kept while it names the same one, so the map isn't drawn again. The tab stays mounted once opened: the map
+  // never moves, so coming back to it shows it as it was, with the pins brought up to date.
   const bikesOpen = screen === 'bikes';
-  const bikeTiles = useMemo(() => (bikesOpen ? bikeMapTiles() : null), [bikesOpen]);
+  const [bikesSeen, setBikesSeen] = useState(false);
+  const [bikeTiles, setBikeTiles] = useState<MapTiles | null>(null);
+  const [bikesWasOpen, setBikesWasOpen] = useState(false);
+  if (bikesOpen !== bikesWasOpen) {
+    setBikesWasOpen(bikesOpen);
+    if (bikesOpen) {
+      setBikesSeen(true);
+      const tiles = bikeMapTiles();
+      if (!sameTiles(tiles, bikeTiles)) setBikeTiles(tiles);
+    }
+  }
   let screenState = 'Awake';
   if (sleep.asleep) screenState = 'Asleep';
   else if (sleep.dimmed) screenState = 'Dimmed';
@@ -952,7 +965,7 @@ export default function TabletView() {
             <div className="floating-bar on-map">
               <TabBar {...tabBar} onSearch={null} />
             </div>
-            {screen === 'bikes' && <BikesView tab={bikesTab(bikes, tabBar.now)} tiles={bikeTiles} />}
+            {bikesSeen && <BikesView tab={bikesTab(bikes, tabBar.now)} tiles={bikeTiles} />}
           </section>
         )}
         {hasMessages && (
