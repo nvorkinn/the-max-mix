@@ -1,4 +1,4 @@
-// cspell:ignore Bysykkel Grünerløkka's maplibregl nord Sofienbergparken
+// cspell:ignore Bysykkel Grünerløkka's maplibregl nord Olaf Ryes Sofienbergparken
 import type { StoredBikes } from 'countdown-api';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
@@ -62,7 +62,12 @@ describe('BikesView', () => {
     const home = bubble.getBoundingClientRect();
     const view = defined(screen.container.querySelector('.bikes-view')).getBoundingClientRect();
     expect(home.left + home.width / 2).toBeCloseTo(view.left + view.width / 2, 0);
+    expect(homePin.style.getPropertyValue('--stem')).not.toBe('0px');
     await expect.element(bubble).toHaveStyle({ backgroundColor: 'rgb(31, 58, 138)' });
+    // Olaf Ryes plass is by the door: home stretches on its stem, its bubble clear above the station's.
+    const byTheDoor = defined(pinOf(screen.container, 'plenty')[0]);
+    expect(homePin).toHaveAttribute('data-stem');
+    expect(home.bottom).toBeLessThan(byTheDoor.top);
     expect(pinOf(screen.container, 'plenty')).toHaveLength(1);
     expect(pinOf(screen.container, 'few')).toHaveLength(1);
     expect(pinOf(screen.container, 'empty')).toHaveLength(1);
@@ -78,6 +83,8 @@ describe('BikesView', () => {
 
   it("badges each station's e-bikes on its pin", async () => {
     const screen = await render(<BikesTab bikes={bikesAt('v1:bikes:40.7580,-73.9855')} />);
+    // Nothing by the door: home stands as short as the stations.
+    expect(screen.container.querySelector('.bikes-home')).not.toHaveAttribute('data-stem');
     // A badge on every station with e-bikes, none on those without.
     const badges = [...screen.container.querySelectorAll(STATIONS)].map(
       pin => pin.querySelector('.bikes-pin-ebikes')?.textContent

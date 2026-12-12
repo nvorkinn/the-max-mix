@@ -3,6 +3,7 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { bikesZoom, projector } from '../bikes/camera';
 import type { MapTiles } from '../bikes/mapTiles';
+import { homeStem } from '../bikes/pins';
 import type { BikesTabProps, BikeTabStation } from '../dashboard/props';
 import { useChangeCount } from '../hooks/useChangeCount';
 import { useT } from '../i18n/translate';
@@ -86,6 +87,11 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
   const zoom = bikesZoom(tab.home.latitude, (size.height - BAR_INSET) / 2);
   const project = projector(tab.home, zoom, view);
   const homeAt = project(tab.home);
+  const stationsAt = tab.stations.map(station => ({ station, ...project(station) }));
+  const stem = homeStem(
+    homeAt,
+    stationsAt.map(({ station, x, y }) => ({ x, y, ebikes: station.ebikes }))
+  );
   const credits = [...tab.credits, ...(tiles ? [t('bikes.map_credit')] : [])];
   return (
     <div ref={ref} className="bikes-view" data-stale={tab.stale || undefined}>
@@ -107,19 +113,28 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
               />
             );
           })}
-          {/* Under the stations, so home never hides the count of a dock by the door; over the parked vehicles. */}
+          {/*
+            Under the stations, so home never hides the count of a dock by the door, and stretched on a stem to rise
+            clear of one; over the parked vehicles.
+          */}
           <div
             className="bikes-pin bikes-home"
-            style={{ translate: `${String(homeAt.x)}px ${String(homeAt.y)}px`, '--beat': 0 } as CSSProperties}
+            data-stem={stem > 0 || undefined}
+            style={
+              {
+                translate: `${String(homeAt.x)}px ${String(homeAt.y)}px`,
+                '--beat': 0,
+                '--stem': `${String(stem)}px`
+              } as CSSProperties
+            }
           >
             <span className="bikes-pin-bubble">
               <House aria-hidden="true" />
             </span>
           </div>
-          {tab.stations.map(station => {
-            const { x, y } = project(station);
-            return <StationPin key={station.key} station={station} x={x} y={y} />;
-          })}
+          {stationsAt.map(({ station, x, y }) => (
+            <StationPin key={station.key} station={station} x={x} y={y} />
+          ))}
         </div>
       )}
       {credits.length > 0 && <p className="bikes-credits">{credits.join(' · ')}</p>}
