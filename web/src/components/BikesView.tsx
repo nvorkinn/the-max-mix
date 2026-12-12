@@ -107,11 +107,7 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
               />
             );
           })}
-          {tab.stations.map(station => {
-            const { x, y } = project(station);
-            return <StationPin key={station.key} station={station} x={x} y={y} />;
-          })}
-          {/* Over the pins, so a station by the door doesn't hide it. */}
+          {/* Under the stations, so home never hides the count of a dock by the door; over the parked vehicles. */}
           <div
             className="bikes-pin bikes-home"
             style={{ translate: `${String(homeAt.x)}px ${String(homeAt.y)}px`, '--beat': 0 } as CSSProperties}
@@ -120,6 +116,10 @@ export default function BikesView({ tab, tiles }: Readonly<{ tab: BikesTabProps;
               <House aria-hidden="true" />
             </span>
           </div>
+          {tab.stations.map(station => {
+            const { x, y } = project(station);
+            return <StationPin key={station.key} station={station} x={x} y={y} />;
+          })}
         </div>
       )}
       {credits.length > 0 && <p className="bikes-credits">{credits.join(' · ')}</p>}
