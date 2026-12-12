@@ -1,4 +1,4 @@
-// cspell:ignore Birkelunden Bysykkel Grünerløkka's maplibregl nord Olaf Ryes Sofienbergparken
+// cspell:ignore Birkelunden Bysykkel Grønland Grünerløkka's maplibregl nord Olaf Ryes Sofienbergparken
 import type { StoredBikes } from 'countdown-api';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
@@ -8,6 +8,7 @@ import { bikesTab } from '../bikes/tab';
 import type { TabBarProps } from '../dashboard/props';
 import { defined } from '../test/defined';
 import type { MapTiles } from '../bikes/mapTiles';
+import extract from '../test/fixtures/oslo-0184.pmtiles?url';
 import { answerFetches, expectNoSideScroll, expectTouchTargets, Tab } from '../test/visual';
 import BikesView from './BikesView';
 import TabBar from './dashboard/TabBar';
@@ -28,6 +29,26 @@ function bikesAt(key: string): StoredBikes {
   const position = fixture.positions.find(entry => entry.key === key);
   if (!position) throw new Error(`no ${key} in bikes.json`);
   return { ...(position.value as StoredBikes), fetched_at: DASHBOARD_NOW.toISOString() };
+}
+
+/**
+ * `bikes` moved, stations and vehicles alike, so its home is at `latitude`, `longitude`: the same layout round another
+ * home, such as one a map extract here covers.
+ */
+function movedTo(bikes: StoredBikes, latitude: number, longitude: number): StoredBikes {
+  const north = latitude - bikes.position.latitude;
+  const east = longitude - bikes.position.longitude;
+  const move = <T extends { latitude: number; longitude: number }>(place: T): T => ({
+    ...place,
+    latitude: place.latitude + north,
+    longitude: place.longitude + east
+  });
+  return {
+    ...bikes,
+    position: move(bikes.position),
+    stations: bikes.stations.map(station => move(station)),
+    vehicles: bikes.vehicles.map(vehicle => move(vehicle))
+  };
 }
 
 /** The Bikes tab as TabletView draws it: with no map extract to read (`tiles`), the pins on the plain ground. */
@@ -177,6 +198,19 @@ describe('BikesView', () => {
       expect(pin.getBoundingClientRect().top).toBeGreaterThan(box.bottom);
     }
     expectNoSideScroll();
+  });
+
+  it('draws the streets round home from a real map extract under the pins, once every tile in view is drawn', async () => {
+    // Oslo 0184, Grønland: test/fixtures/oslo-0184.pmtiles is Protomaps' map of the streets round it, cut as
+    // countdown-server cuts a kiosk's, with Grünerløkka's stations and vehicles moved there.
+    const tiles = { url: new URL(extract, location.href).href, headers: new Headers() };
+    const screen = await render(
+      <BikesTab bikes={movedTo(bikesAt('v1:bikes:59.9227,10.7586'), 59.9122, 10.758)} tiles={tiles} />
+    );
+    await vi.waitFor(() => defined(screen.container.querySelector('.bikes-map[data-drawn]')), { timeout: 15_000 });
+    await expect
+      .element(defined(screen.container.querySelector<HTMLElement>('.tablet-container')))
+      .toMatchScreenshot('bikes-tab-map-0184');
   });
 
   it("lays MapLibre's map over the whole view, under the pins, after MapLibre's own style sheet comes", async () => {
