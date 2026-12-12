@@ -67,16 +67,17 @@ describe('BikesView', () => {
     // A size bigger than a station's bubble.
     expect(home.width).toBeGreaterThan(defined(pinOf(screen.container, 'plenty')[0]).width);
     // Every station red, open or empty; only the closed one grey.
-    const colours = [...screen.container.querySelectorAll<HTMLElement>(`${STATIONS} .bikes-pin-bubble`)].map(
-      pin => getComputedStyle(pin).backgroundColor
+    const open = screen.container.querySelectorAll<HTMLElement>(
+      `${STATIONS}:not([data-level='closed']) .bikes-pin-bubble`
     );
-    expect(new Set(colours.slice(0, 3))).toEqual(new Set(['rgb(231, 96, 79)']));
+    expect(new Set([...open].map(pin => getComputedStyle(pin).backgroundColor))).toEqual(new Set(['rgb(231, 96, 79)']));
     // Olaf Ryes plass is by the door: home stretches on its stem, its bubble clear above the station's.
     const byTheDoor = defined(pinOf(screen.container, 'plenty')[0]);
     expect(homePin).toHaveAttribute('data-stem');
     expect(home.bottom).toBeLessThan(byTheDoor.top);
     expect(pinOf(screen.container, 'plenty')).toHaveLength(1);
-    expect(pinOf(screen.container, 'few')).toHaveLength(1);
+    // Birkelunden, the station with a few, would stand under the tab bar, so it isn't drawn.
+    expect(pinOf(screen.container, 'few')).toHaveLength(0);
     expect(pinOf(screen.container, 'empty')).toHaveLength(1);
     expect(pinOf(screen.container, 'closed')).toHaveLength(1);
     expect(screen.container.querySelectorAll(':scope .bikes-pins .bikes-vehicle')).toHaveLength(4);
@@ -102,7 +103,8 @@ describe('BikesView', () => {
     const badges = [...screen.container.querySelectorAll(STATIONS)].map(
       pin => pin.querySelector('.bikes-pin-ebikes')?.textContent
     );
-    expect(badges).toEqual(['2', '1', '4', '3', undefined, undefined]);
+    // The two stations without that would stand under the tab bar aren't drawn.
+    expect(badges).toEqual(['2', '1', '4', '3']);
     await expect
       .element(defined(screen.container.querySelector<HTMLElement>('.tablet-container')))
       .toMatchScreenshot('bikes-tab-midtown');
@@ -144,7 +146,7 @@ describe('BikesView', () => {
     expect(new Set(beats).size).toBe(beats.length);
   });
 
-  it("draws the tab bar dark on frosted cream, the Bikes tab's pill dark, each tab big enough for a finger", async () => {
+  it("draws the tab bar as a cream capsule, the Bikes tab's pill dark, each tab big enough for a finger", async () => {
     const screen = await render(<BikesTab bikes={bikesAt('v1:bikes:40.7580,-73.9855')} />);
     const bikes = screen.getByRole('tab', { name: 'Bikes' });
     await expect.element(bikes).toHaveAttribute('aria-selected', 'true');
@@ -153,14 +155,24 @@ describe('BikesView', () => {
     await expect.element(screen.getByText('Citi Bike · Data: Lime')).toBeVisible();
     expect(screen.container.querySelector('.bikes-closed')).toBeNull();
     expectTouchTargets(defined(screen.container.querySelector('.floating-bar')));
-    // Frosted behind, the blur fading out down the bar.
-    const frost = getComputedStyle(defined(screen.container.querySelector('.floating-bar')), '::before');
-    expect(frost.backdropFilter).toBe('blur(10px)');
-    // A band centred on the bar, fading out evenly above and below it.
-    expect(frost.maskImage).toBe(
-      'linear-gradient(rgba(0, 0, 0, 0), rgb(0, 0, 0) 35%, rgb(0, 0, 0) 65%, rgba(0, 0, 0, 0))'
-    );
-    expect(frost.top).toBe(frost.bottom);
+    // A cream capsule inset from the screen's edges, and nothing frosted behind it.
+    const bar = defined(screen.container.querySelector<HTMLElement>(':scope .floating-bar .dashboard-bar'));
+    await expect.element(bar).toHaveStyle({ backgroundColor: 'rgb(255, 250, 240)', borderRadius: '32px' });
+    const box = bar.getBoundingClientRect();
+    const view = defined(screen.container.querySelector('.bikes-view')).getBoundingClientRect();
+    expect(box.top - view.top).toBe(12);
+    expect(box.left - view.left).toBe(12);
+    expect(view.right - box.right).toBe(12);
+    const floating = defined(screen.container.querySelector('.floating-bar'));
+    expect(getComputedStyle(floating, '::before').content).toBe('none');
+    // The bar morphs between tabs: it is lifted out of the screen's fade under its own name.
+    expect(getComputedStyle(bar).viewTransitionName).toBe('tab-bar');
+    // No pin is drawn even partly under the capsule.
+    for (const pin of screen.container.querySelectorAll(
+      ':scope .bikes-pins .bikes-pin-bubble, :scope .bikes-pins .bikes-vehicle'
+    )) {
+      expect(pin.getBoundingClientRect().top).toBeGreaterThan(box.bottom);
+    }
     expectNoSideScroll();
   });
 

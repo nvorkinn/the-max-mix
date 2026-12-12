@@ -251,22 +251,31 @@
 }
 
 /*
-  The tab bar floating on the map: dark on the cream, the tab showing a dark pill. Behind it the map is frosted in a
-  band centred on the bar, the blur and a wash of the cream fading out evenly above and below it, so the bar reads over
-  busy streets without a hard edge.
+  The tab bar floating on the map: a cream capsule, inset from the screen's edges with a soft shadow, the tabs in a
+  sunken track and the tab showing a dark pill. Changing tab morphs it to and from the other tabs' bars (index.css).
 */
 .floating-bar.on-map {
   --text: #2b2418;
 }
-.floating-bar.on-map::before {
-  content: '';
-  position: absolute;
-  inset: -32px 0;
-  z-index: -1;
-  background: rgb(242 234 214 / 55%);
-  backdrop-filter: blur(10px);
-  mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent);
-  pointer-events: none;
+.floating-bar.on-map .dashboard-bar {
+  margin: 12px 12px 0;
+  padding: 0 20px 0 10px;
+  border-radius: 32px;
+  background: #fffaf0;
+  box-shadow:
+    0 6px 20px rgb(43 36 24 / 20%),
+    0 0 0 1.5px rgb(110 98 80 / 25%);
+}
+.floating-bar.on-map .dashboard-tabs {
+  padding: 4px;
+  border-radius: 999px;
+  background: #efe5cd;
+}
+/* The tabs a little shorter, so their track sits inside the capsule with a margin. The small screen keeps its own sizes. */
+@media (height > 640px) {
+  .floating-bar.on-map .dashboard-tab {
+    height: 48px;
+  }
 }
 .floating-bar.on-map .shadowed {
   text-shadow: none;

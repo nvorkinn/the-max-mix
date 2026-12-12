@@ -23,6 +23,8 @@ const HOME_HEIGHT = 56;
 /** The e-bike badge on a bubble's top right corner: 14 above it and out to some 46 right of the point. */
 const BADGE_RISE = 14;
 const BADGE_RIGHT = 46;
+/** A parked vehicle's dot: 22 across, centred on its point. */
+const VEHICLE_RADIUS = 11;
 /** The space kept between home's bubble and a station's under it, and the most home stretches. */
 const GAP = 6;
 const MAX_STEM = 160;
@@ -67,4 +69,14 @@ export function homeStem(home: PinPoint, stations: readonly StationPinPoint[]): 
     if (next <= stem || next > MAX_STEM) return Math.min(Math.max(stem, next), MAX_STEM);
     stem = next;
   }
+}
+
+/** Whether all of a station's pin, its e-bike badge too, is drawn below `top`: none of it under the tab bar. */
+export function stationClearOf(top: number, station: StationPinPoint): boolean {
+  return stationBox(station).top >= top;
+}
+
+/** Whether all of a parked vehicle's dot is drawn below `top`. */
+export function vehicleClearOf(top: number, vehicle: PinPoint): boolean {
+  return vehicle.y - VEHICLE_RADIUS >= top;
 }

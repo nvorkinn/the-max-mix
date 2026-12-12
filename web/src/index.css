@@ -405,6 +405,15 @@
 ::view-transition-new(root) {
   animation-duration: 500ms;
 }
+/* The tab bar stays out of the fade: between two tabs it morphs from one tab's look into the other's (the Bikes tab's
+  cream capsule from the bars laid on a photo, and back), its box moving and its looks crossfading in the same 500 ms.
+  Only the shown tab's bar is drawn, so the name is never on two at once. */
+.dashboard-bar {
+  view-transition-name: tab-bar;
+}
+::view-transition-group(tab-bar) {
+  animation-duration: 500ms;
+}
 /* Search shows on the Spotify tab only. It is lifted out of the fade, and when a tab change takes it away it slides up
   out of the top of the screen; when one brings it back it slides down into place, in the fade's 500 ms. Between two
   tabs that both have it, it stays put. */
