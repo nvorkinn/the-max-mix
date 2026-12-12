@@ -1,0 +1,67 @@
+// How tall the Bikes tab's home pin stands: as short as a station's while nothing is in its way, and stretched on a stem
+// just far enough that its bubble rises clear of any station's bubble over it (stations are drawn over home, so their
+// counts stay in view). The pins' boxes here are those bikes.css draws, in pixels from the point a pin stands on.
+
+/** A pin's place on screen, in pixels: the point its tail stands on. */
+export interface PinPoint {
+  x: number;
+  y: number;
+}
+
+/** A station's pin on screen, and whether it wears an e-bike badge, which stands out past its bubble. */
+export interface StationPinPoint extends PinPoint {
+  ebikes: number;
+}
+
+/** A pin's bubble, as bikes.css draws it: 60 by 46, its bottom 12 above the point. */
+const BUBBLE_HALF_WIDTH = 30;
+const BUBBLE_HEIGHT = 46;
+const BUBBLE_BOTTOM = 12;
+/** The e-bike badge on a bubble's top right corner: 14 above it and out to some 46 right of the point. */
+const BADGE_RISE = 14;
+const BADGE_RIGHT = 46;
+/** The space kept between home's bubble and a station's under it, and the most home stretches. */
+const GAP = 6;
+const MAX_STEM = 160;
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+function stationBox(station: StationPinPoint): Box {
+  const badge = station.ebikes > 0;
+  return {
+    left: station.x - BUBBLE_HALF_WIDTH,
+    right: station.x + (badge ? BADGE_RIGHT : BUBBLE_HALF_WIDTH),
+    top: station.y - BUBBLE_BOTTOM - BUBBLE_HEIGHT - (badge ? BADGE_RISE : 0),
+    bottom: station.y - BUBBLE_BOTTOM
+  };
+}
+
+/**
+ * The extra height, in pixels, home's pin stands at so its bubble is clear of every station's: 0 with none in the way.
+ * Each station whose bubble meets home's lifts it to just above that station's top, which may bring it up against
+ * another higher up, until none meets it (or it reaches MAX_STEM).
+ */
+export function homeStem(home: PinPoint, stations: readonly StationPinPoint[]): number {
+  const boxes = stations.map(station => stationBox(station));
+  let stem = 0;
+  for (;;) {
+    const bottom = home.y - BUBBLE_BOTTOM - stem;
+    const top = bottom - BUBBLE_HEIGHT;
+    const hit = boxes.find(
+      box =>
+        box.left < home.x + BUBBLE_HALF_WIDTH &&
+        box.right > home.x - BUBBLE_HALF_WIDTH &&
+        box.top < bottom + GAP &&
+        box.bottom > top - GAP
+    );
+    if (!hit) return stem;
+    const next = home.y - BUBBLE_BOTTOM - (hit.top - GAP);
+    if (next <= stem || next > MAX_STEM) return Math.min(Math.max(stem, next), MAX_STEM);
+    stem = next;
+  }
+}

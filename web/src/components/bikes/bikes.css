@@ -69,9 +69,25 @@
   background: var(--bikes-teal);
 }
 
-/* Home: a pin like a station's, in navy so it stands out from them, waddling with them. */
+/*
+  Home: a pin like a station's, in navy so it stands out from them, waddling with them. Where a station's bubble would
+  cover it (they are drawn over home), its bubble rises on a stem (--stem, from BikesView) just clear of it.
+*/
 .bikes-home .bikes-pin-bubble {
   --pin: var(--bikes-home);
+}
+.bikes-home[data-stem] .bikes-pin-bubble {
+  bottom: calc(12px + var(--stem));
+}
+.bikes-home[data-stem] .bikes-pin-bubble::after {
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: 6px;
+  height: calc(12px + var(--stem));
+  border: 1.5px solid #fff;
+  border-top: 0;
+  border-radius: 0 0 3px 3px;
+  background: var(--pin);
 }
 .bikes-home .bikes-pin-bubble > svg {
   width: 24px;
