@@ -340,7 +340,18 @@ export interface BikeTabStation extends LatLon {
 export interface BikeTabVehicle extends LatLon {
   /** Where it is, which tells it apart (GBFS gives a vehicle a new id each trip). */
   key: string;
-  kind: BikeKind;
+  /** Its company's brand colours (bikes/brands.ts): the dot's fill and the ring round it. */
+  fill: string;
+  ring: string;
+}
+
+/** @public A company with vehicles parked round home, as the legend names it in its colours. */
+export interface BikeTabBrand {
+  /** Its system's id. */
+  id: string;
+  name: string;
+  fill: string;
+  ring: string;
 }
 
 /** @public The Bikes tab: a map of the bikes and scooters round home. */
@@ -349,6 +360,8 @@ export interface BikesTabProps {
   home: LatLon;
   stations: BikeTabStation[];
   vehicles: BikeTabVehicle[];
+  /** The companies those vehicles are of, by name: the legend in the corner. */
+  brands: BikeTabBrand[];
   /** What each system's terms ask to be credited with, or its name where they ask for nothing. */
   credits: string[];
   /** The nearest station that is closed altogether, named under the map; null with none. */

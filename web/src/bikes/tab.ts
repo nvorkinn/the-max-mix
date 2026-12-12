@@ -3,6 +3,7 @@
 import type { BikeVehicle, StoredBikes } from 'countdown-api';
 import type { BikesTabProps } from '../dashboard/props';
 import { BIKES_STALE_MS } from './board';
+import { brandColours } from './brands';
 import { rentableCount, stationLevel } from './nearby';
 
 const vehicleKey = (vehicle: BikeVehicle) =>
@@ -10,6 +11,10 @@ const vehicleKey = (vehicle: BikeVehicle) =>
 
 /** The Bikes tab at `now`. */
 export function bikesTab(bikes: StoredBikes, now: Date): BikesTabProps {
+  // The companies with vehicles parked here, each in its brand's colours, for the dots and the legend.
+  const parking = bikes.systems.filter(system => bikes.vehicles.some(vehicle => vehicle.system_id === system.id));
+  const colours = brandColours(parking);
+  const coloursOf = (id: string) => colours.get(id) ?? { fill: '#fff', ring: '#fff' };
   return {
     home: bikes.position,
     stations: bikes.stations.map(station => ({
@@ -23,10 +28,13 @@ export function bikesTab(bikes: StoredBikes, now: Date): BikesTabProps {
     })),
     vehicles: bikes.vehicles.map(vehicle => ({
       key: vehicleKey(vehicle),
-      kind: vehicle.kind,
+      ...coloursOf(vehicle.system_id),
       latitude: vehicle.latitude,
       longitude: vehicle.longitude
     })),
+    brands: parking
+      .map(system => ({ id: system.id, name: system.name, ...coloursOf(system.id) }))
+      .toSorted((a, b) => a.name.localeCompare(b.name)),
     credits: bikes.systems.map(system => system.attribution ?? system.name),
     closed: bikes.stations.find(station => stationLevel(station) === 'closed')?.name ?? null,
     stale: now.getTime() - Date.parse(bikes.fetched_at) > BIKES_STALE_MS
