@@ -84,6 +84,8 @@ export default defineConfig({
       {
         // The app's own Vite config, so the components get its CSS (index.css, through Tailwind) and fonts.
         extends: './web/vite.config.ts',
+        // The app's public folder, as `npm run dev` serves it from web/: the map's glyphs are there.
+        publicDir: 'web/public',
         test: {
           name: 'visual',
           include: [VISUAL_TESTS],

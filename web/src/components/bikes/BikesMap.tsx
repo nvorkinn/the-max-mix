@@ -20,6 +20,7 @@ let registered = false;
  * The map round `home` at `zoom`, with home in the middle of what `padding` (the tab bar) leaves, as the pins'
  * projection (bikes/camera.ts) puts it. It doesn't move: the tab is to look at, not to pan. Nor does it follow its
  * box's size: the screen's is fixed, and the box measures nothing while the tab is hidden, which would empty the map.
+ * Once it has drawn every tile in view its box carries `data-drawn`, which a test waits for before it looks.
  */
 export default function BikesMap({
   tiles,
@@ -56,11 +57,17 @@ export default function BikesMap({
       debugLog('warn', 'bikes', `Could not draw the map: ${errorMessage(caught)}`);
       return;
     }
+    map.once('idle', () => {
+      container.dataset['drawn'] = '';
+    });
     map.on('error', event => {
       debugLog('warn', 'bikes', `The map: ${errorMessage(event.error)}`);
     });
     map.jumpTo({ center: [longitude, latitude], zoom, padding: { left, top, right: 0, bottom: 0 } });
-    return () => map.remove();
+    return () => {
+      delete container.dataset['drawn'];
+      map.remove();
+    };
   }, [tiles, latitude, longitude, zoom, left, top]);
   return <div ref={ref} className="bikes-map" aria-hidden="true" />;
 }
