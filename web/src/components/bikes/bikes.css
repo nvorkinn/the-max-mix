@@ -1,6 +1,6 @@
 /*
   The Bikes tab (BikesView.tsx), in a toy town's colours: design B of the Max Mix bike share canvas. The map fills the
-  tab under the floating tab bar; the pins, home, the panel and the credits lie on it.
+  tab under the floating tab bar; the pins, home and the credits lie on it.
 */
 .bikes-view {
   --bikes-ink: #2b2418;
@@ -15,6 +15,7 @@
   --bikes-empty: #d8ceb6;
   --bikes-empty-ink: #7d7260;
   --bikes-closed: #b9b2a3;
+  --bikes-home: #1f3a8a;
 
   position: relative;
   flex: 1;
@@ -44,7 +45,7 @@
   top: 0;
   left: 0;
 }
-.bikes-view[data-stale] :is(.bikes-pins, .bikes-nearest) {
+.bikes-view[data-stale] .bikes-pins {
   opacity: 0.55;
 }
 
@@ -68,19 +69,14 @@
   background: var(--bikes-teal);
 }
 
-.bikes-home {
-  width: 40px;
-  height: 40px;
-  margin: -20px 0 0 -20px;
-  border-radius: 50%;
-  background: var(--bikes-ink);
-  color: var(--bikes-ground);
-  display: grid;
-  place-items: center;
+/* Home: a pin like a station's, in navy so it stands out from them, waddling with them. */
+.bikes-home .bikes-pin-bubble {
+  --pin: var(--bikes-home);
 }
-.bikes-home svg {
-  width: 20px;
-  height: 20px;
+.bikes-home .bikes-pin-bubble > svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2.5;
 }
 
 /*
@@ -204,134 +200,6 @@
   }
 }
 
-/* The panel on the left: what there is to rent, and the nearest of it. */
-.bikes-panel {
-  position: absolute;
-  top: calc(var(--float-bar) + 16px);
-  left: 24px;
-  box-sizing: border-box;
-  width: 360px;
-  max-height: calc(100% - var(--float-bar) - 72px);
-  overflow: hidden;
-  padding: 22px;
-  border-radius: 28px;
-  background: var(--bikes-paper);
-  box-shadow: 0 6px 0 var(--bikes-edge);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.bikes-panel h2 {
-  margin: 0;
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-.bikes-totals {
-  display: flex;
-  gap: 10px;
-}
-.bikes-total {
-  flex: 1;
-  min-width: 0;
-  padding: 12px 14px;
-  border-radius: 20px;
-  background: var(--bikes-red);
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-}
-.bikes-total[data-kind='scooters'] {
-  background: var(--bikes-teal);
-}
-.bikes-total[data-kind='ebikes'] {
-  background: var(--bikes-amber);
-  color: var(--bikes-amber-ink);
-}
-.bikes-total strong {
-  font-size: 34px;
-  font-weight: 800;
-  line-height: 1;
-}
-.bikes-total span {
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bikes-nearest {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.bikes-nearest li {
-  height: 56px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  border-bottom: 2px dashed var(--bikes-edge);
-}
-.bikes-nearest li:last-child {
-  border-bottom: 0;
-}
-.bikes-badge {
-  box-sizing: border-box;
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--bikes-red);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-}
-.bikes-badge[data-level='few'] {
-  border: 3px solid var(--bikes-ink);
-  background: var(--bikes-paper);
-  color: var(--bikes-ink);
-}
-.bikes-badge[data-kind='scooter'] {
-  background: var(--bikes-teal);
-}
-.bikes-badge[data-kind='ebike'] {
-  background: var(--bikes-amber);
-  color: var(--bikes-amber-ink);
-}
-.bikes-badge:is([data-kind='moped'], [data-kind='other']) {
-  background: var(--bikes-muted);
-}
-.bikes-badge svg {
-  width: 20px;
-  height: 20px;
-}
-.bikes-row-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.bikes-row-name,
-.bikes-row-detail {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.bikes-row-name {
-  font-size: 18px;
-  font-weight: 700;
-}
-.bikes-row-detail {
-  font-size: 13px;
-  color: var(--bikes-muted);
-}
-.bikes-row-walk {
-  flex-shrink: 0;
-  font-size: 15px;
-  font-weight: 600;
-}
-
 /* Under the map: the systems' and the map's credits on the left, a closed station on the right. */
 .bikes-credits {
   position: absolute;
@@ -364,9 +232,22 @@
   background: var(--bikes-closed);
 }
 
-/* The tab bar floating on the map: dark on the cream, the tab showing a dark pill. */
+/*
+  The tab bar floating on the map: dark on the cream, the tab showing a dark pill. Behind it the map is frosted, the
+  blur and a wash of the cream fading out down the bar's height, so the bar reads over busy streets without a hard edge.
+*/
 .floating-bar.on-map {
   --text: #2b2418;
+}
+.floating-bar.on-map::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -28px;
+  z-index: -1;
+  background: linear-gradient(rgb(242 234 214 / 70%), rgb(242 234 214 / 0%));
+  backdrop-filter: blur(10px);
+  mask-image: linear-gradient(#000 45%, transparent);
+  pointer-events: none;
 }
 .floating-bar.on-map .shadowed {
   text-shadow: none;

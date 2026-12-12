@@ -17,8 +17,9 @@ const protocol = new Protocol();
 let registered = false;
 
 /**
- * The map round `home` at `zoom`, with home in the middle of what `padding` (the panel and the tab bar) leaves, as the
- * pins' projection (bikes/camera.ts) puts it. It doesn't move: the tab is to look at, not to pan.
+ * The map round `home` at `zoom`, with home in the middle of what `padding` (the tab bar) leaves, as the pins'
+ * projection (bikes/camera.ts) puts it. It doesn't move: the tab is to look at, not to pan. Nor does it follow its
+ * box's size: the screen's is fixed, and the box measures nothing while the tab is hidden, which would empty the map.
  */
 export default function BikesMap({
   tiles,
@@ -46,6 +47,7 @@ export default function BikesMap({
         center: [longitude, latitude],
         zoom,
         interactive: false,
+        trackResize: false,
         attributionControl: false,
         fadeDuration: 0
       });

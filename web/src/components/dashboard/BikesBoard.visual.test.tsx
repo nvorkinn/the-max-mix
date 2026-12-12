@@ -6,6 +6,7 @@ import fixture from '../../../../vendor/countdown-api/src/countdown_api/fixtures
 import { DASHBOARD_NOW, stationsAt } from '../../../../e2e/fake-countdown';
 import { LanguageContext } from '../../i18n/language';
 import { departuresIn, OwnedDashboard } from '../../test/visualDashboard';
+import { defined } from '../../test/defined';
 import { boxOf, lineCount } from '../../test/visual';
 
 /** countdown-api's example at `key`, as if the provider fetched it at DASHBOARD_NOW. */
@@ -19,18 +20,25 @@ function bikesAt(key: string): StoredBikes {
 const oneStop = { arrivals: () => stationsAt(DASHBOARD_NOW, 1) };
 
 describe('BikesBoard', () => {
-  it("shows Midtown's bikes beside a stop: the bikes within 5 minutes, a mini map, three stations and the e-bikes", async () => {
+  it("shows Midtown's bikes beside a stop: the bikes within 5 minutes, three stations with bikes and e-bikes apart", async () => {
     const screen = await render(<OwnedDashboard feed={oneStop} bikes={bikesAt('v1:bikes:40.7580,-73.9855')} />);
     const card = screen.getByRole('region', { name: 'Bikes nearby' });
     await expect.element(card).toBeVisible();
     await expect.element(card.getByText('25', { exact: true })).toBeVisible();
-    await expect.element(card.getByRole('img', { name: 'Map of the bikes around home' })).toBeVisible();
-    expect(
-      card
-        .getByRole('listitem')
-        .elements()
-        .map(item => item.getAttribute('aria-label'))
-    ).toEqual(['W 45 St & 8 Ave, 8 to rent', 'Broadway & W 41 St, 1 to rent', 'W 43 St & 6 Ave, 16 to rent', null]);
+    expect(card.getByRole('img').query()).toBeNull();
+    const rows = card.getByRole('listitem').elements();
+    expect(rows.map(item => item.getAttribute('aria-label'))).toEqual([
+      'W 45 St & 8 Ave, 6 bikes, 2 e-bikes',
+      'Broadway & W 41 St, 0 bikes, 1 e-bike',
+      'W 43 St & 6 Ave, 12 bikes, 4 e-bikes',
+      null
+    ]);
+    // The bikes and the e-bikes each in a column, lined up down the rows.
+    const columns = rows.slice(0, 3).map(row => [...row.querySelectorAll('.dashboard-bikes-count')]);
+    for (const column of [0, 1]) {
+      const rights = columns.map(counts => defined(counts[column]).getBoundingClientRect().right);
+      expect(Math.max(...rights) - Math.min(...rights)).toBeLessThan(1);
+    }
     await expect.element(card.getByText('3 e-bikes within 4 min')).toBeVisible();
     // In the right-hand place, beside the stop's board, as tall as it.
     const stop = screen.getByRole('region', { name: /^TfL / });

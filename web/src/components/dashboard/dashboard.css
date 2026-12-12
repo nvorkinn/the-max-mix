@@ -1225,7 +1225,7 @@ button.dashboard-notice {
 
 /*
   The bikes card (BikesBoard.tsx), after the stops' boards: its heading and rows are a board's lines, so it turns in and
-  out of its place like one; its mini map fades over while they change.
+  out of its place like one. Each station's row has its bikes and its e-bikes in two columns on the right.
 */
 .dashboard-bikes-mark {
   width: 32px;
@@ -1257,45 +1257,6 @@ button.dashboard-notice {
 .dashboard-bikes-total[data-none] strong {
   color: var(--text);
 }
-.dashboard-bikes-body {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  gap: 16px;
-  padding-top: 12px;
-}
-.dashboard-bikes-map {
-  flex: none;
-  border-radius: 16px;
-  background: #1d2a24;
-}
-.dashboard-bikes-ring {
-  fill: none;
-  stroke: rgb(247 244 236 / 30%);
-  stroke-width: 1.5;
-  stroke-dasharray: 3 5;
-}
-.dashboard-bikes-vehicle {
-  fill: var(--disruption);
-}
-.dashboard-bikes-home {
-  fill: var(--text);
-}
-.dashboard-bikes-home-roof {
-  fill: #11151a;
-}
-/* A station's pin: plenty in green, a few in white, its count in dark on it. */
-.dashboard-bikes-pin circle {
-  fill: var(--text);
-}
-.dashboard-bikes-pin[data-level='plenty'] circle {
-  fill: var(--soon);
-}
-.dashboard-bikes-pin text {
-  font-size: 13px;
-  font-weight: 800;
-  fill: #11151a;
-}
 .dashboard-bikes-rows li {
   gap: 8px;
 }
@@ -1310,11 +1271,22 @@ button.dashboard-notice {
 }
 .dashboard-bikes-count {
   flex-shrink: 0;
+  width: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   font-size: 26px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
-.dashboard-bikes-count[data-level='plenty'] {
-  color: var(--soon);
+.dashboard-bikes-count .lucide {
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+.dashboard-bikes-count[data-none] {
+  color: var(--muted);
+  font-weight: 500;
 }
 .dashboard-bikes-rows li.dashboard-bikes-dockless {
   font-size: 15px;
@@ -1344,20 +1316,6 @@ button.dashboard-notice {
   outline: 2px solid var(--text);
   outline-offset: 4px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .dashboard-board-layer[data-leaving] .dashboard-bikes-map {
-    animation: dashboard-bikes-map-out 300ms ease both;
-  }
-  .dashboard-departures-slot[data-turning] .dashboard-board-layer:not([data-leaving]) .dashboard-bikes-map {
-    animation: dashboard-fade-in 400ms ease 300ms both;
-  }
-}
-@keyframes dashboard-bikes-map-out {
-  to {
-    opacity: 0;
-  }
-}
-
 .dashboard-rows {
   position: relative;
   list-style: none;

@@ -1,6 +1,7 @@
 // The Bikes tab's map, drawn like a theme park's map of a toy town: a cream ground, bold green parks and blue water
 // each inked round with a darker line, and only the real streets, as fat white roads with a dark edge. No paths, no
-// service roads, no tunnels, no buildings and no street names: the only labels are the parks' and the water's names.
+// service roads, no tunnels and no buildings. The labels are the parks' and the water's names, and sparse street names
+// along the roads: kept well apart, so where streets run close together only some are named, the big roads first.
 // Hand-written over the layers of Protomaps' basemap (schema version 4: earth, landuse, water, roads, pois), which
 // countdown-server cuts round each kiosk's position. Its one font's glyphs are the app's own (web/public/map/fonts), so
 // the map asks nothing of anyone but our servers.
@@ -21,6 +22,7 @@ const WATER_EDGE = '#1c6aab';
 const WATER_LABEL = '#134f82';
 const ROAD = '#ffffff';
 const ROAD_EDGE = '#6e6250';
+const ROAD_LABEL = '#4a4032';
 const LABEL_HALO = '#fffaf0';
 
 /** The landuse kinds drawn green: parks and anything else you could sit on the grass in. */
@@ -114,6 +116,30 @@ const label = (colour: string) => ({
   paint: { 'text-color': colour, 'text-halo-color': LABEL_HALO, 'text-halo-width': 3 }
 });
 
+/**
+ * The streets' names, along them: small, the big roads placed before the small ones, and each name kept clear of the
+ * next by a wide margin, so on a grid of close streets only every other one or so is named, and a long road is named
+ * once or twice in the view rather than block by block.
+ */
+const STREET_NAMES: LayerSpecification = {
+  id: 'street-names',
+  type: 'symbol',
+  source: SOURCE,
+  'source-layer': 'roads',
+  filter: ['all', ['any', MAJOR, MINOR], ['has', 'name']],
+  layout: {
+    'symbol-placement': 'line',
+    'symbol-spacing': 600,
+    'symbol-sort-key': ['match', ['get', 'kind'], ['highway', 'major_road'], 0, 1],
+    'text-field': ['get', 'name'],
+    'text-font': [MAP_FONT],
+    'text-size': 13,
+    'text-padding': 40,
+    'text-max-angle': 30
+  },
+  paint: { 'text-color': ROAD_LABEL, 'text-halo-color': ROAD, 'text-halo-width': 1.5 }
+};
+
 const ROADS = [
   inked('minor-roads', 'roads', MINOR, 20, ROAD, ROAD_EDGE),
   inked('major-roads', 'roads', MAJOR, 30, ROAD, ROAD_EDGE)
@@ -161,6 +187,7 @@ const LAYERS: LayerSpecification[] = [
   // Every road's edge before any road, so where streets meet they join into one white shape.
   ...ROADS.map(([edges]) => edges),
   ...ROADS.map(([, roads]) => roads),
+  STREET_NAMES,
   {
     id: 'park-names',
     type: 'symbol',

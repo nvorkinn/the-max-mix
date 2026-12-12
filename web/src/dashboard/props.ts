@@ -285,14 +285,14 @@ export interface MetresFromHome {
 }
 
 /** @public A docking station on the bikes card: one renting something now. */
-export interface BikeCardStation extends MetresFromHome {
+export interface BikeCardStation {
   /** Its system's id and its own, unique on the card. */
   key: string;
   name: string;
-  /** Everything it has to rent now, whatever its kind. */
-  count: number;
-  /** A few (1 to 3) or plenty (4 or more), which colours its pin and its count. */
-  level: 'few' | 'plenty';
+  /** What it has to rent now that isn't an e-bike: pedalled bikes, cargo bikes, scooters docked there. */
+  bikes: number;
+  /** The e-bikes it has to rent now. */
+  ebikes: number;
 }
 
 /** @public The bikes card, after the stops' boards: the shared bikes and scooters near the kiosk. */
@@ -302,9 +302,7 @@ export interface BikesBoardProps {
   nearby: number;
   /** The three nearest stations with something to rent, nearest first; fewer where there aren't three. */
   stations: BikeCardStation[];
-  /** The vehicles parked away from any station, nearest first: dots on the mini map. */
-  vehicles: MetresFromHome[];
-  /** Those vehicles as one line, how many of each kind (most first) and the walk to the farthest; null with none. */
+  /** The vehicles parked away from any station as one line, how many of each kind (most first) and the walk to the farthest; null with none. */
   dockless: { counts: { kind: BikeKind; count: number }[]; minutes: number } | null;
   now: Date;
   /** True once what it shows is older than the provider keeps it, the server having nothing newer. */
@@ -347,20 +345,10 @@ export interface BikeTabVehicle extends LatLon {
   kind: BikeKind;
 }
 
-/** @public A row of the Bikes tab's nearest list: a station with something to rent, or the nearest of a system's kind. */
-export type BikeTabRow = { key: string; system: string; minutes: number } & (
-  | { type: 'station'; name: string; count: number; ebikes: number; level: BikeLevel; docks: number | null }
-  | { type: 'vehicle'; kind: BikeKind; range: number | null }
-);
-
-/** @public The Bikes tab: a map of the bikes and scooters round home, and a panel summing them. */
+/** @public The Bikes tab: a map of the bikes and scooters round home. */
 export interface BikesTabProps {
   /** Home, the position the provider looked round, which the map is centred on. */
   home: LatLon;
-  /** What there is to rent: bikes (pedalled), scooters and e-bikes, at renting stations and parked. */
-  totals: { bikes: number; scooters: number; ebikes: number };
-  /** Five at most, nearest first. */
-  nearest: BikeTabRow[];
   stations: BikeTabStation[];
   vehicles: BikeTabVehicle[];
   /** What each system's terms ask to be credited with, or its name where they ask for nothing. */
