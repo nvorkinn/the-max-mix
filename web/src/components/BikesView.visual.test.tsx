@@ -1,4 +1,4 @@
-// cspell:ignore Bysykkel Grünerløkka's maplibregl nord Olaf Ryes Sofienbergparken
+// cspell:ignore Birkelunden Bysykkel Grünerløkka's maplibregl nord Olaf Ryes Sofienbergparken
 import type { StoredBikes } from 'countdown-api';
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-react';
